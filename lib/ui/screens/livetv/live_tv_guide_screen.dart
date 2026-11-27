@@ -36,6 +36,7 @@ import '../../../util/clock_format.dart';
 import 'epg/epg_genre.dart';
 import 'epg/widgets/epg_channel_cell.dart';
 import 'epg/widgets/epg_filter_rail.dart';
+import '../../widgets/plus_vpn_chip.dart';
 import 'epg/widgets/epg_hero_preview.dart';
 import 'epg/widgets/epg_now_next_card.dart';
 import 'epg/widgets/epg_program_cell.dart';
@@ -1638,6 +1639,9 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
               onNavigateDown: _focusWindowBarFromGenres,
             ),
           ),
+          // Moonfin Plus: the connection's country, and ExpressVPN.
+          const SizedBox(width: 8),
+          const PlusVpnChip(),
         ],
       ),
     );

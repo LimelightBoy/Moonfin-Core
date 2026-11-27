@@ -110,3 +110,58 @@ jobs:
             --prerelease \
             --title "Last failed build" \
             --notes "Commit $GITHUB_SHA failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  # An unsigned iPhone and iPad build, added to the same release. It needs
+  # re-signing to install (Sideloadly or AltStore with an Apple ID). It may
+  # fail on a runner without a new enough Xcode without holding up Android.
+  ios:
+    needs: android
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Show Xcode
+        run: xcodebuild -version | tee -a "$LOG"
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Provision the bundled libretro cores
+        run: |
+          chmod +x ios/game_host/fetch_cores.sh ios/game_host/wrap_frameworks.sh
+          ./ios/game_host/fetch_cores.sh
+          ./ios/game_host/wrap_frameworks.sh
+
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          flutter build ipa --release --no-codesign \
+            --dart-define=DISTRIBUTION_CHANNEL=ios_unsigned 2>&1 | tee -a "$LOG"
+          APP_PATH=$(find build/ios/archive -type d -path '*/Products/Applications/*.app' | head -1)
+          TMP=$(mktemp -d)
+          mkdir -p "$TMP/Payload"
+          cp -R "$APP_PATH" "$TMP/Payload/"
+          (cd "$TMP" && zip -qry "$GITHUB_WORKSPACE/MoonfinPlus-iOS-unsigned.ipa" Payload)
+
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')
+          gh release upload "v${base}.${{ github.run_number }}" MoonfinPlus-iOS-unsigned.ipa --clobber
+
+      - name: Publish the iOS failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          touch "$LOG"
+          gh release delete build-log-ios --yes --cleanup-tag || true
+          gh release create build-log-ios "$LOG" --target "$GITHUB_SHA" --prerelease \
+            --title "Last failed iOS build" --notes "Commit $GITHUB_SHA"

@@ -7,6 +7,7 @@ import '../../../data/services/plus_presets.dart';
 import '../../../preference/user_preferences.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
+import '../../widgets/plus_vpn_chip.dart';
 
 /// Moonfin Plus: the M3U playlists Live TV adds to a Plex server.
 class LiveTvPlaylistsScreen extends StatefulWidget {
@@ -201,6 +202,14 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 "Channels from these lists join Plex's own free channels in "
                 'Live TV. Star a channel to keep it in Favourite Channels on '
                 'the home screen.',
+              ),
+            ),
+            _header('Connection'),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PlusVpnChip(),
               ),
             ),
             _header('Streaming service rows'),

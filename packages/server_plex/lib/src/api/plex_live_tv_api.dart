@@ -267,7 +267,12 @@ class PlexLiveTvApi implements LiveTvApi {
       for (final channel in await iptv.channels())
         {
           'Id': _channelId(plexIptvSource, channel.key),
-          'Name': channel.name,
+          // The flag of the channel's country leads its name in the guide.
+          'Name': switch (plexIptvFlag(channel.country)) {
+            '' => channel.name,
+            final flag => '$flag ${channel.name}',
+          },
+          'PlusCountry': ?channel.country,
           'Type': 'TvChannel',
           'ChannelNumber': ?channel.number,
           'ChannelGroup': ?channel.group,

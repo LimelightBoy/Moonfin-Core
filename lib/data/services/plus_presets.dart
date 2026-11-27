@@ -9,6 +9,7 @@ class PlusPreset {
     this.guideService,
     this.region,
     this.onlyHosts = const [],
+    this.country,
   });
 
   final String name;
@@ -26,6 +27,9 @@ class PlusPreset {
 
   /// Keeps only streams from these hosts, like the broadcaster's own.
   final List<String> onlyHosts;
+
+  /// Where the channels come from, when a channel doesn't say.
+  final String? country;
 
   String get url =>
       'https://raw.githubusercontent.com/iptv-org/iptv/master/streams/$file.m3u';
@@ -47,6 +51,7 @@ class PlusPreset {
     meta: meta,
     region: region,
     onlyHosts: onlyHosts,
+    country: country ?? region,
   );
 }
 
@@ -58,6 +63,7 @@ const plusUkPresets = [
     'BBC One, Two, Three, Four, News and more, from the BBC. Needs a TV licence',
     'uk_bbc',
     onlyHosts: ['akamaized.net', 'bbci.co.uk'],
+    country: 'gb',
   ),
   PlusPreset(
     'Pluto TV',
@@ -73,21 +79,28 @@ const plusUkPresets = [
     guideService: 'SamsungTVPlus',
     region: 'gb',
   ),
-  PlusPreset('Rakuten TV', 'UK channels', 'uk_rakuten'),
+  PlusPreset('Rakuten TV', 'UK channels', 'uk_rakuten', country: 'gb'),
 ];
 
 const plusUsPresets = [
-  PlusPreset('Tubi', 'US channels, may not play outside the US', 'us_tubi'),
+  PlusPreset(
+    'Tubi',
+    'US channels, may not play outside the US',
+    'us_tubi',
+    country: 'us',
+  ),
   PlusPreset(
     'Xumo Play',
     'US channels, the same ones behind Google TV Freeplay',
     'us_xumo',
+    country: 'us',
   ),
   PlusPreset(
     'The Roku Channel',
     'US channels with TV guide, may not play outside the US',
     'us_roku',
     guideService: 'Roku',
+    country: 'us',
   ),
   PlusPreset(
     'Pluto TV (US)',
@@ -103,7 +116,12 @@ const plusUsPresets = [
     guideService: 'SamsungTVPlus',
     region: 'us',
   ),
-  PlusPreset('TCL Channel', 'US channels, may not play outside the US', 'us_tcl'),
+  PlusPreset(
+    'TCL Channel',
+    'US channels, may not play outside the US',
+    'us_tcl',
+    country: 'us',
+  ),
 ];
 
 const plusPresets = [...plusUkPresets, ...plusUsPresets];

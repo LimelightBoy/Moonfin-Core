@@ -259,7 +259,11 @@ https://cdn.example.com/unknown.m3u8
       final liveTv = PlexLiveTvApi(plex, iptv: iptv);
 
       final channels = (await liveTv.getChannels())['Items'] as List;
-      expect(channels.map((c) => c['Name']), ['Daily News, Live', 'Movies 24']);
+      expect(channels.map((c) => c['Name']), [
+        '\u{1F1EC}\u{1F1E7} Daily News, Live',
+        'Movies 24',
+      ]);
+      expect(channels.first['PlusCountry'], 'uk');
       expect(channels.first['Id'], newsId);
       expect(channels.first['ChannelNumber'], '7');
       expect(channels.first['ImageTags'], {
@@ -303,6 +307,7 @@ https://cdn.example.com/unknown.m3u8
       await store.saveHiddenChannels({newsId: 'Daily News, Live'});
       final shown = (await liveTv.getChannels())['Items'] as List;
       expect(shown.map((c) => c['Name']), ['Movies 24']);
+      expect(plexIptvFlag('us'), '\u{1F1FA}\u{1F1F8}');
       await store.saveHiddenChannels({});
 
       final library = PlexUserLibraryApi(plex, _NoItems(), channelStore: store);

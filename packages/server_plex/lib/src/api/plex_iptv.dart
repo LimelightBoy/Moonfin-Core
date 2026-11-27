@@ -17,10 +17,14 @@ class PlexIptvPlaylist {
     this.meta,
     this.region,
     this.onlyHosts = const [],
+    this.country,
   });
 
   final String name;
   final String url;
+
+  /// The country its channels come from when they don't say, like `gb`.
+  final String? country;
   final String? epg;
 
   /// A channel list (`.channels.json.gz`, by region) that gives each
@@ -40,6 +44,7 @@ class PlexIptvPlaylist {
         meta: meta ?? this.meta,
         region: region ?? this.region,
         onlyHosts: onlyHosts,
+        country: country,
       );
 
   factory PlexIptvPlaylist.fromJson(Map<String, dynamic> json) =>
@@ -54,6 +59,7 @@ class PlexIptvPlaylist {
         onlyHosts: [
           for (final host in json['onlyHosts'] as List? ?? const []) '$host',
         ],
+        country: json['country'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -63,6 +69,7 @@ class PlexIptvPlaylist {
     if (meta != null) 'meta': meta,
     if (region != null) 'region': region,
     if (onlyHosts.isNotEmpty) 'onlyHosts': onlyHosts,
+    if (country != null) 'country': country,
   };
 }
 
@@ -112,6 +119,7 @@ class PlexIptvChannel {
     this.number,
     this.group,
     this.guideId,
+    this.country,
   });
 
   PlexIptvChannel copyWith({
@@ -119,6 +127,7 @@ class PlexIptvChannel {
     String? logo,
     String? group,
     String? guideId,
+    String? country,
   }) => PlexIptvChannel(
     key: key,
     name: name,
@@ -129,6 +138,7 @@ class PlexIptvChannel {
     number: number,
     group: group ?? this.group,
     guideId: guideId ?? this.guideId,
+    country: country ?? this.country,
   );
 
   /// Stable across refreshes: it comes from the playlist and the channel's
@@ -146,6 +156,9 @@ class PlexIptvChannel {
 
   /// The `tvg-id` the XMLTV guide lists the channel's programmes under.
   final String? guideId;
+
+  /// The country the channel comes from, as a two-letter code like `gb`.
+  final String? country;
 }
 
 /// One programme from an XMLTV guide.
@@ -236,12 +249,35 @@ List<PlexIptvChannel> parseM3u(String text, {required String playlistUrl}) {
         number: nonEmpty(attributes['tvg-chno'] ?? attributes['channel-number']),
         group: nonEmpty(attributes['group-title']),
         guideId: nonEmpty(guideId),
+        country: _countryOf(attributes['tvg-country'], guideId),
       ),
     );
     attributes = null;
     title = null;
   }
   return channels;
+}
+
+/// A channel's country from its `tvg-country`, or from an iptv-org style
+/// `tvg-id` such as `BBCOne.uk@East`, as a lower-case two-letter code.
+String? _countryOf(String? tvgCountry, String? tvgId) {
+  final listed = tvgCountry?.trim().toLowerCase() ?? '';
+  if (RegExp(r'^[a-z]{2}').hasMatch(listed)) return listed.substring(0, 2);
+  final match = RegExp(r'\.([a-z]{2})(?:@|$)').firstMatch(
+    tvgId?.toLowerCase() ?? '',
+  );
+  return match?.group(1);
+}
+
+/// A two-letter country code as its flag, `uk` counting as Britain.
+String plexIptvFlag(String? code) {
+  if (code == null) return '';
+  var c = code.trim().toUpperCase();
+  if (c == 'UK') c = 'GB';
+  if (!RegExp(r'^[A-Z]{2}$').hasMatch(c)) return '';
+  return String.fromCharCodes([
+    for (final unit in c.codeUnits) 0x1F1E6 + unit - 0x41,
+  ]);
 }
 
 /// An XMLTV time, `20261127210000 +0000`, as UTC.
@@ -466,7 +502,11 @@ class PlexIptv {
 
     final named = [
       for (final channel in channels)
-        if (allowed(channel)) channel.copyWith(service: playlist.name),
+        if (allowed(channel))
+          channel.copyWith(
+            service: playlist.name,
+            country: channel.country ?? playlist.country,
+          ),
     ];
     final metaUrl = playlist.meta;
     if (metaUrl == null) return named;

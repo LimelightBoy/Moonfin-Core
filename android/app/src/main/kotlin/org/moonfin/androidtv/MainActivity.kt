@@ -470,6 +470,21 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 "isTvDevice" -> {
                     result.success(isTvDevice())
                 }
+                // Moonfin Plus: whether a VPN carries the connection.
+                "isVpnActive" -> {
+                    val cm = getSystemService(Context.CONNECTIVITY_SERVICE)
+                        as android.net.ConnectivityManager
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                        result.success(null)
+                    } else {
+                        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+                        result.success(
+                            caps?.hasTransport(
+                                android.net.NetworkCapabilities.TRANSPORT_VPN,
+                            ) == true,
+                        )
+                    }
+                }
                 // Moonfin Plus: a streaming service row opens the service's
                 // app, on a search for the title where it takes one.
                 "openStreamingApp" -> {
