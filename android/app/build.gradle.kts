@@ -71,8 +71,11 @@ android {
             versionCode = flutter.versionCode
             versionName = flutter.versionName
             ndk { abiFilters += abis }
+            // MOONFIN_APP_NAME names a build installed alongside under its own
+            // id (Moonfin Plus), instead of the generic "Test" label.
             manifestPlaceholders["appName"] =
-                if (testIdSuffix.isEmpty()) baseAppName else "$baseAppName Test"
+                System.getenv("MOONFIN_APP_NAME")?.takeIf { it.isNotBlank() }
+                    ?: if (testIdSuffix.isEmpty()) baseAppName else "$baseAppName Test"
         }
         create("mobile-beta") {
             dimension = "device"

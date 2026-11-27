@@ -5,6 +5,7 @@ import 'package:server_plex/src/api/plex_admin_items_api.dart';
 import 'package:server_plex/src/api/plex_apis.dart';
 import 'package:server_plex/src/api/plex_items_api.dart';
 import 'package:server_plex/src/api/plex_trickplay_api.dart';
+import 'package:server_plex/src/api/the_intro_db.dart';
 import 'package:server_plex/src/plex_item_mapper.dart' show plexSectionPrefix;
 import 'package:test/test.dart';
 
@@ -1528,6 +1529,93 @@ void main() {
     },
   );
 
+  test(
+    'an episode with no Plex markers gets TheIntroDB community segments',
+    () async {
+      final plexRequests = <RequestOptions>[];
+      final plex = Dio()
+        ..interceptors.add(
+          _FakeServer((options, handler) {
+            plexRequests.add(options);
+            final metadata = options.path == '/library/metadata/900'
+                ? {
+                    'ratingKey': '900',
+                    'type': 'show',
+                    'Guid': [
+                      {'id': 'imdb://tt0903747'},
+                      {'id': 'tmdb://1396'},
+                      {'id': 'tvdb://81189'},
+                    ],
+                  }
+                : {
+                    'ratingKey': '3061',
+                    'type': 'episode',
+                    'grandparentRatingKey': '900',
+                    'parentIndex': 2,
+                    'index': 5,
+                    'duration': 2820000,
+                  };
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                data: {
+                  'MediaContainer': {
+                    'Metadata': [metadata],
+                  },
+                },
+              ),
+            );
+          }),
+        );
+      final tidbRequests = <RequestOptions>[];
+      final tidb = Dio()
+        ..interceptors.add(
+          _FakeServer((options, handler) {
+            tidbRequests.add(options);
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'tvdb_id': 81189,
+                  'type': 'tv',
+                  'intro': [
+                    {'start_ms': null, 'end_ms': 62000},
+                  ],
+                  'credits': [
+                    {'start_ms': 2760000, 'end_ms': null},
+                  ],
+                },
+              ),
+            );
+          }),
+        );
+      final api = PlexItemsApi(plex, introDb: TheIntroDb(tidb));
+
+      final segments = await api.getMediaSegments('3061');
+
+      expect(tidbRequests.single.path, '/media');
+      expect(tidbRequests.single.queryParameters, {
+        'tvdb_id': 81189,
+        'season': 2,
+        'episode': 5,
+        'duration_ms': 2820000,
+      });
+      expect(segments.map((s) => (s['Type'], s['StartTicks'], s['EndTicks'])), [
+        ('Intro', 0, 620000000),
+        ('Outro', 27600000000, 28200000000),
+      ]);
+
+      // The show's ids and the episode's segments are both remembered.
+      await api.getMediaSegments('3061');
+      expect(tidbRequests, hasLength(1));
+      expect(
+        plexRequests.where((r) => r.path == '/library/metadata/900'),
+        hasLength(1),
+      );
+    },
+  );
+
   test('intro and credits markers become skip segments', () async {
     final (dio, requests) = _recordingDio({
       'Metadata': [
@@ -1550,7 +1638,10 @@ void main() {
 
     final segments = await api.getMediaSegments('3060');
 
-    expect(requests.single.queryParameters, {'includeMarkers': 1});
+    expect(requests.single.queryParameters, {
+      'includeMarkers': 1,
+      'includeGuids': 1,
+    });
     expect(segments.map((s) => (s['Type'], s['StartTicks'], s['EndTicks'])), [
       ('Intro', 50000000, 600000000),
       ('Outro', 13800000000, 14205120000),

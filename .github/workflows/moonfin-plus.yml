@@ -1,0 +1,112 @@
+name: Moonfin Plus (Android)
+
+# Builds the Moonfin Plus APK for Fire TV and Google TV on every push to main,
+# and publishes it as the latest GitHub release so it can be installed with:
+#   https://github.com/LimelightBoy/moonfin-core/releases/latest/download/MoonfinPlus.apk
+# A failed run publishes its log as the "build-log" pre-release instead.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: moonfin-plus
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.9'
+  # A separate application id and name, so it installs next to the official
+  # Moonfin instead of replacing it.
+  MOONFIN_TEST_ID_SUFFIX: .plus
+  MOONFIN_APP_NAME: Moonfin Plus
+  LOG: ${{ github.workspace }}/build.log
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Work out the version
+        id: version
+        run: |
+          base=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')
+          echo "name=${base}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "Moonfin Plus ${base}.${{ github.run_number }}" | tee -a "$LOG"
+
+      - name: Plex package tests
+        working-directory: packages/server_plex
+        run: |
+          set -o pipefail
+          flutter pub get 2>&1 | tee -a "$LOG"
+          flutter test 2>&1 | tee -a "$LOG"
+
+      - name: Set up signing
+        run: |
+          cp android/plus/plus.keystore android/app/release.keystore
+          cat > android/keystore.properties <<'EOF'
+          storeFile=../release.keystore
+          storeType=PKCS12
+          storePassword=moonfinplus
+          keyAlias=moonfinplus
+          keyPassword=moonfinplus
+          EOF
+
+      - name: Limit Gradle memory
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=256m
+          kotlin.daemon.jvmargs=-Xmx2G
+          EOF
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          flutter pub get 2>&1 | tee -a "$LOG"
+          flutter build apk --release \
+            --flavor mobile \
+            --build-name "${{ steps.version.outputs.name }}" \
+            --build-number "${{ github.run_number }}" \
+            --dart-define=DISTRIBUTION_CHANNEL=apk 2>&1 | tee -a "$LOG"
+          cp build/app/outputs/flutter-apk/app-mobile-release.apk MoonfinPlus.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.version.outputs.name }}"
+          gh release create "$tag" MoonfinPlus.apk \
+            --target "$GITHUB_SHA" \
+            --title "Moonfin Plus ${{ steps.version.outputs.name }}" \
+            --notes "$(git log -1 --format=%B)" \
+            --latest
+          gh release delete build-log --yes --cleanup-tag || true
+
+      - name: Publish the failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          touch "$LOG"
+          gh release delete build-log --yes --cleanup-tag || true
+          gh release create build-log "$LOG" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Last failed build" \
+            --notes "Commit $GITHUB_SHA failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -3,14 +3,23 @@ import 'package:server_core/server_core.dart';
 
 import '../plex_item_mapper.dart';
 import 'plex_apis.dart';
+import 'the_intro_db.dart';
 
 class PlexItemsApi implements ItemsApi {
   final Dio _dio;
   final bool Function() _mayDeleteMedia;
   String? _machineId;
+  final TheIntroDb _introDb;
 
-  PlexItemsApi(this._dio, {bool Function()? mayDeleteMedia})
-    : _mayDeleteMedia = mayDeleteMedia ?? (() => false);
+  /// A show's provider ids by its rating key, for TheIntroDB lookups.
+  final Map<String, Map<String, String>> _showIds = {};
+
+  PlexItemsApi(
+    this._dio, {
+    bool Function()? mayDeleteMedia,
+    TheIntroDb? introDb,
+  }) : _mayDeleteMedia = mayDeleteMedia ?? (() => false),
+       _introDb = introDb ?? TheIntroDb();
 
   /// Stands in for a collection made with nothing in it yet.
   static const _newCollectionPrefix = 'new-collection:';
@@ -883,9 +892,10 @@ class PlexItemsApi implements ItemsApi {
     if (plexPartOf(itemId) != null) return const [];
     final container = await plexContainer(_dio, '/library/metadata/$itemId', {
       'includeMarkers': 1,
+      'includeGuids': 1,
     });
     final item = (container['Metadata'] as List? ?? const []).firstOrNull;
-    return [
+    final segments = <Map<String, dynamic>>[
       for (final marker in item?['Marker'] as List? ?? const [])
         if ((_segmentTypes[marker['type']], marker) case (
           final type?,
@@ -899,6 +909,78 @@ class PlexItemsApi implements ItemsApi {
             'EndTicks': end * 10000,
           },
     ];
+    if (item is! Map) return segments;
+
+    // Plex only finds intros and credits with a Plex Pass. Whatever it has no
+    // marker for is filled in from TheIntroDB's community timestamps.
+    final community = await _communitySegments(itemId, item);
+    final covered = {for (final segment in segments) segment['Type']};
+    return [
+      ...segments,
+      for (final segment in community)
+        if (!covered.contains(segment['Type'])) segment,
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _communitySegments(
+    String itemId,
+    Map<dynamic, dynamic> item,
+  ) async {
+    try {
+      final duration = (item['duration'] as num?)?.toInt();
+      switch (item['type']) {
+        case 'episode':
+          final showKey = item['grandparentRatingKey']?.toString();
+          final season = (item['parentIndex'] as num?)?.toInt();
+          final episode = (item['index'] as num?)?.toInt();
+          if (showKey == null || season == null || episode == null) {
+            return const [];
+          }
+          final ids = await _showProviderIds(showKey);
+          return _introDb.segments(
+            itemId: itemId,
+            ids: ids,
+            season: season,
+            episode: episode,
+            durationMs: duration,
+          );
+        case 'movie':
+          return _introDb.segments(
+            itemId: itemId,
+            ids: _guidIds(item['Guid']),
+            durationMs: duration,
+          );
+        default:
+          return const [];
+      }
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, String>> _showProviderIds(String showKey) async {
+    final cached = _showIds[showKey];
+    if (cached != null) return cached;
+    final container = await plexContainer(
+      _dio,
+      '/library/metadata/$showKey',
+      {'includeGuids': 1},
+    );
+    final show = (container['Metadata'] as List? ?? const []).firstOrNull;
+    final ids = show is Map ? _guidIds(show['Guid']) : <String, String>{};
+    return _showIds[showKey] = ids;
+  }
+
+  /// Plex's `Guid` list (`tvdb://123`, `tmdb://456`, `imdb://tt789`) as ids
+  /// by provider name.
+  static Map<String, String> _guidIds(Object? guids) {
+    final ids = <String, String>{};
+    for (final guid in guids as List? ?? const []) {
+      if (guid is! Map) continue;
+      final parts = '${guid['id']}'.split('://');
+      if (parts.length == 2 && parts[1].isNotEmpty) ids[parts[0]] = parts[1];
+    }
+    return ids;
   }
 
   /// Plex's markers as the app's segment types. A bookmark is a spot a user
