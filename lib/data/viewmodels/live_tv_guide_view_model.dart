@@ -10,6 +10,7 @@ import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
 import '../repositories/item_mutation_repository.dart';
 import '../services/user_data_sync.dart';
+import '../services/media_server_client_factory.dart' show plusIptvStore;
 import '../models/live_tv_recording_state.dart';
 import '../models/series_recording_episodes.dart';
 
@@ -454,6 +455,12 @@ class LiveTvGuideViewModel extends ChangeNotifier {
   DateTime get windowEnd => _windowEnd;
 
   List<GuideChannel> get filteredChannels {
+    final byFilter = _filteredByGuideFilter;
+    if (_channelFilter == null) return byFilter;
+    return byFilter.where(_passesChannelFilter).toList();
+  }
+
+  List<GuideChannel> get _filteredByGuideFilter {
     if (_filter == GuideFilter.all) return _channels;
     if (_filter == GuideFilter.favorites) {
       return _channels.where((ch) => ch.isFavorite).toList();
@@ -462,6 +469,65 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     return _channels
         .where((ch) => _categoryPrograms.containsKey(ch.id))
         .toList();
+  }
+
+  /// Moonfin Plus: a service ("Pluto TV") or genre ("News") the channels are
+  /// narrowed to, on top of the guide's own filter.
+  ({String kind, String value})? _channelFilter;
+  ({String kind, String value})? get channelFilter => _channelFilter;
+
+  /// The services and genres the lineup's channels carry, services first.
+  /// Empty when there's nothing to choose between.
+  List<({String kind, String value})> get channelFilters {
+    final services = <String>{};
+    final genres = <String>{};
+    for (final channel in _channels) {
+      if (channel.rawData['PlusService'] case final String service) {
+        services.add(service);
+      }
+      if (channel.rawData['PlusGenre'] case final String genre) {
+        genres.add(genre);
+      }
+    }
+    return [
+      if (services.length > 1)
+        for (final service in services) (kind: 'service', value: service),
+      for (final genre in genres.toList()..sort()) (kind: 'genre', value: genre),
+    ];
+  }
+
+  bool _passesChannelFilter(GuideChannel channel) {
+    final filter = _channelFilter;
+    if (filter == null) return true;
+    final key = filter.kind == 'service' ? 'PlusService' : 'PlusGenre';
+    return channel.rawData[key] == filter.value;
+  }
+
+  void setChannelFilter(({String kind, String value})? value) {
+    if (_channelFilter == value) return;
+    _channelFilter = value;
+    _notifyListeners();
+    unawaited(
+      ensureProgramsForChannels([for (final c in filteredChannels) c.id]),
+    );
+  }
+
+  /// Moonfin Plus: hides a channel from Live TV until it's shown again in
+  /// settings.
+  Future<void> hideChannel(String channelId) async {
+    final index = _channels.indexWhere((c) => c.id == channelId);
+    if (index < 0) return;
+    final channel = _channels[index];
+    _channels = [
+      for (final c in _channels)
+        if (c.id != channelId) c,
+    ];
+    _notifyListeners();
+    final store = plusIptvStore();
+    await store.saveHiddenChannels({
+      ...store.hiddenChannels(),
+      channelId: channel.name,
+    });
   }
 
   List<GuideProgram> programsForChannel(String channelId) {

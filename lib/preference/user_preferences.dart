@@ -4238,6 +4238,18 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: '',
   );
 
+  /// Moonfin Plus: Live TV channels the user hid, as a JSON map of id to name.
+  static const plusIptvHiddenChannels = Preference(
+    key: 'plus_iptv_hidden_channels',
+    defaultValue: '',
+  );
+
+  /// Moonfin Plus: the channels last watched, newest first, as a JSON list.
+  static const plusIptvRecentChannels = Preference(
+    key: 'plus_iptv_recent_channels',
+    defaultValue: '',
+  );
+
   /// A Plex user's Library Visibility and Library Order, as JSON, since Plex
   /// has nowhere to keep them. Empty until the user saves one.
   static Preference<String> plexUserConfiguration(

@@ -53,10 +53,16 @@ PlexIptvStore _store(
   Set<String>? favorites,
 ]) {
   var saved = favorites ?? <String>{};
+  var hidden = <String, String>{};
+  var recent = <String>[];
   return (
     playlists: () => playlists,
     favoriteChannels: () => saved,
     saveFavoriteChannels: (ids) async => saved = ids,
+    hiddenChannels: () => hidden,
+    saveHiddenChannels: (channels) async => hidden = channels,
+    recentChannels: () => recent,
+    saveRecentChannels: (ids) async => recent = ids,
   );
 }
 
@@ -98,6 +104,81 @@ Dio _web({bool gzipGuide = false}) => Dio(
 );
 
 void main() {
+  test('channel names match across services', () {
+    expect(plexIptvNameKey('BBC News (720p)'), 'bbcnews');
+    expect(plexIptvNameKey('bbc news [Geo-blocked]'), 'bbcnews');
+  });
+
+  test('a channel list gives playlist channels their genre and guide id', () async {
+    const m3u = '''#EXTM3U
+#EXTINF:-1 tvg-id="Cops.us@UK",5 Cops
+https://jmp2.uk/plu-5d2c571faeb3e2738ae27933.m3u8
+#EXTINF:-1 tvg-id="",Cartoon Club (720p)
+https://cdn.example.com/cartoons.m3u8
+#EXTINF:-1,Unknown Channel
+https://cdn.example.com/unknown.m3u8
+''';
+    final meta = jsonEncode({
+      'regions': {
+        'gb': {
+          'channels': {
+            '5d2c571faeb3e2738ae27933': {
+              'name': '5 Cops',
+              'group': 'True Crime',
+              'logo': 'https://example.com/cops.png',
+            },
+            'GB123': {'name': 'Cartoon Club', 'group': 'Kids'},
+          },
+        },
+      },
+    });
+    final web = Dio(BaseOptions(responseType: ResponseType.bytes))
+      ..interceptors.add(
+        _FakeServer((options, handler) {
+          final body = options.path.endsWith('.m3u') ? m3u : meta;
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: utf8.encode(body),
+            ),
+          );
+        }),
+      );
+    final store = _store([
+      const PlexIptvPlaylist(
+        name: 'Pluto TV',
+        url: 'https://example.com/pluto.m3u',
+        meta: 'https://example.com/.channels.json.gz',
+        region: 'gb',
+      ),
+    ]);
+    final channels = await PlexIptv(store, web).channels();
+
+    expect(channels.map((c) => c.guideId), [
+      '5d2c571faeb3e2738ae27933',
+      'GB123',
+      null,
+    ]);
+    expect(channels.map((c) => c.group), ['True Crime', 'Kids', null]);
+    expect(channels.first.logo, 'https://example.com/cops.png');
+    expect(channels.every((c) => c.service == 'Pluto TV'), isTrue);
+
+    final liveTv = PlexLiveTvApi(
+      Dio()
+        ..interceptors.add(
+          _FakeServer(
+            (options, handler) => handler.reject(
+              DioException(requestOptions: options, message: 'offline'),
+            ),
+          ),
+        ),
+      iptv: PlexIptv(store, web),
+    );
+    final items = (await liveTv.getChannels())['Items'] as List;
+    expect(items.map((c) => c['PlusGenre']), ['True Crime', 'Kids', null]);
+  });
+
   test('an M3U playlist becomes channels with stable keys', () {
     final channels = parseM3u(_m3u, playlistUrl: 'https://example.com/a.m3u');
 
@@ -212,6 +293,17 @@ void main() {
         (info['MediaSources'] as List).single['TranscodingUrl'],
         'https://cdn.example.com/news/index.m3u8',
       );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(store.recentChannels(), [newsId]);
+      final watched = (await liveTv.getChannels())['Items'] as List;
+      expect(watched.first['UserData']['LastPlayedDate'], isNotNull);
+      expect(watched.first['PlusService'], 'Mine');
+
+      await store.saveHiddenChannels({newsId: 'Daily News, Live'});
+      final shown = (await liveTv.getChannels())['Items'] as List;
+      expect(shown.map((c) => c['Name']), ['Movies 24']);
+      await store.saveHiddenChannels({});
 
       final library = PlexUserLibraryApi(plex, _NoItems(), channelStore: store);
       await library.unmarkFavorite(newsId);

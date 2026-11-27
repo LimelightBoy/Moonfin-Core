@@ -1258,17 +1258,31 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     VoidCallback? onNavigateDown,
   }) {
     final filters = _vm.filters;
+    // Moonfin Plus: the lineup's services and genres follow the guide's own
+    // filters in the same rail. Picking one keeps the guide filter at All.
+    final channelFilters = _vm.channelFilters;
+    final channelFilter = _vm.channelFilter;
     return Padding(
       padding: padding,
       child: EpgFilterRail(
-        labels: [for (final f in filters) _filterLabel(f)],
-        selectedIndex: filters.indexOf(_vm.filter),
+        labels: [
+          for (final f in filters) _filterLabel(f),
+          for (final f in channelFilters) f.value,
+        ],
+        selectedIndex: channelFilter != null &&
+                channelFilters.contains(channelFilter)
+            ? filters.length + channelFilters.indexOf(channelFilter)
+            : filters.indexOf(_vm.filter),
         onSelect: (i) {
           _cancelPendingVerticalMove();
-          if (_vm.filter != filters[i]) {
-            _lastFocusedRowIndex = 0;
-            _focusedChannel.value = null;
+          _lastFocusedRowIndex = 0;
+          _focusedChannel.value = null;
+          if (i >= filters.length) {
+            _vm.setFilter(GuideFilter.all);
+            _vm.setChannelFilter(channelFilters[i - filters.length]);
+            return;
           }
+          _vm.setChannelFilter(null);
           _vm.setFilter(filters[i]);
         },
         apple: _apple,
@@ -2857,6 +2871,27 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                     ? l10n.unfavoriteChannel
                     : l10n.favoriteChannel,
               ),
+            ),
+            // Moonfin Plus: hide a channel the user never watches.
+            adaptiveDialogAction(
+              onPressed: channel == null
+                  ? null
+                  : () async {
+                      if (dialogActionInProgress) return;
+                      dialogActionInProgress = true;
+                      Navigator.of(dialogContext).pop();
+                      await _vm.hideChannel(program.channelId);
+                      if (!pageContext.mounted) return;
+                      ScaffoldMessenger.of(pageContext).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${channel.name} hidden. Show it again in '
+                            'Settings, Moonfin Plus.',
+                          ),
+                        ),
+                      );
+                    },
+              child: const Text('Hide channel'),
             ),
             adaptiveDialogAction(
               autofocus: !isRecordingNow,

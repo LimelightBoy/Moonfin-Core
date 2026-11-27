@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
@@ -140,6 +141,12 @@ class PlexPlaybackApi implements PlaybackApi {
     ({String source, String channel}) channel,
     Map<String, dynamic> request,
   ) async {
+    // Moonfin Plus keeps the channels last watched for its home row.
+    if (_iptv?.store case final store?) {
+      unawaited(
+        plexIptvRememberWatched(store, itemId).catchError((Object _) {}),
+      );
+    }
     Map<String, dynamic> source(String url) => {
       'Id': itemId,
       'SupportsDirectPlay': false,

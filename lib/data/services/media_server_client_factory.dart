@@ -17,6 +17,7 @@ import '../offline/offline_catalog.dart';
 import '../repositories/offline_repository.dart';
 import 'pending_rating_store.dart';
 import 'plex_games_api.dart';
+import 'plus_presets.dart';
 import 'storage_path_service.dart';
 
 class MediaServerClientFactory {
@@ -245,7 +246,38 @@ PlexIptvStore plusIptvStore() {
       UserPreferences.plusIptvFavoriteChannels,
       jsonEncode(ids.toList()),
     ),
+    hiddenChannels: () => readPlusHiddenChannels(prefs()),
+    saveHiddenChannels: (channels) async => prefs()?.set(
+      UserPreferences.plusIptvHiddenChannels,
+      jsonEncode(channels),
+    ),
+    recentChannels: () {
+      final json = prefs()?.get(UserPreferences.plusIptvRecentChannels);
+      if (json == null || json.isEmpty) return <String>[];
+      try {
+        return [for (final id in jsonDecode(json) as List) '$id'];
+      } catch (_) {
+        return <String>[];
+      }
+    },
+    saveRecentChannels: (ids) async => prefs()?.set(
+      UserPreferences.plusIptvRecentChannels,
+      jsonEncode(ids),
+    ),
   );
+}
+
+Map<String, String> readPlusHiddenChannels(UserPreferences? prefs) {
+  final json = prefs?.get(UserPreferences.plusIptvHiddenChannels);
+  if (json == null || json.isEmpty) return <String, String>{};
+  try {
+    return {
+      for (final MapEntry(:key, :value) in (jsonDecode(json) as Map).entries)
+        '$key': '$value',
+    };
+  } catch (_) {
+    return <String, String>{};
+  }
 }
 
 List<PlexIptvPlaylist> readPlusIptvPlaylists(UserPreferences? prefs) {
@@ -254,7 +286,8 @@ List<PlexIptvPlaylist> readPlusIptvPlaylists(UserPreferences? prefs) {
   try {
     return [
       for (final entry in jsonDecode(json) as List)
-        if (entry is Map<String, dynamic>) PlexIptvPlaylist.fromJson(entry),
+        if (entry is Map<String, dynamic>)
+          withPlusPresetGuide(PlexIptvPlaylist.fromJson(entry)),
     ];
   } catch (_) {
     return const [];

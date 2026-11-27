@@ -1821,6 +1821,11 @@ class HomeViewModel extends ChangeNotifier {
           }
           final favorites = await _dataSource.loadFavoritesChannels(_serverId);
           if (favorites.items.isNotEmpty) rows.add(favorites);
+          // Moonfin Plus: the channels last watched, next to the favourites.
+          try {
+            final recent = await _dataSource.loadRecentChannels(_serverId);
+            if (recent.items.isNotEmpty) rows.add(recent);
+          } catch (_) {}
         } catch (_) {}
         return rows;
       case HomeSectionType.onNow:

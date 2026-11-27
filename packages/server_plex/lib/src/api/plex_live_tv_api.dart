@@ -150,9 +150,10 @@ class PlexLiveTvApi implements LiveTvApi {
       );
       for (final channel in lineup['Channel'] as List? ?? const []) {
         if (channel is Map) {
-          channels.add(
-            _channel(dvr.key, channel, number: '${channel['vcn'] ?? ''}'),
-          );
+          channels.add({
+            ..._channel(dvr.key, channel, number: '${channel['vcn'] ?? ''}'),
+            'PlusService': 'Antenna',
+          });
         }
       }
     }
@@ -171,7 +172,15 @@ class PlexLiveTvApi implements LiveTvApi {
         return [
           for (final channel in container?['Channel'] as List? ?? const [])
             if (channel is Map && channel['drm'] != true)
-              _channel(plexCloudSource, channel),
+              {
+                ..._channel(plexCloudSource, channel),
+                'PlusService': 'Plex',
+                'PlusGenre': ?_genre(
+                  (channel['Genre'] as List?)?.firstOrNull is Map
+                      ? '${((channel['Genre'] as List).first as Map)['tag']}'
+                      : null,
+                ),
+              },
         ];
       });
 
@@ -199,15 +208,56 @@ class PlexLiveTvApi implements LiveTvApi {
       _dvrChannels().catchError((_) => <Map<String, dynamic>>[]),
       _freeChannels().catchError((_) => <Map<String, dynamic>>[]),
     ]);
-    final favorites = _iptv?.store.favoriteChannels() ?? const <String>{};
+    final store = _iptv?.store;
+    final favorites = store?.favoriteChannels() ?? const <String>{};
+    final hidden = store?.hiddenChannels() ?? const <String, String>{};
+    final recent = store?.recentChannels() ?? const <String>[];
+    final now = DateTime.now().toUtc();
+    // The same channel often comes from more than one service. The first copy
+    // stays, so a starred or hidden copy keeps its place.
+    final seen = <String>{};
     return [
       for (final channels in results)
         for (final channel in channels)
-          {
-            ...channel,
-            'UserData': {'IsFavorite': favorites.contains(channel['Id'])},
-          },
+          if (!hidden.containsKey(channel['Id']) &&
+              seen.add(plexIptvNameKey('${channel['Name'] ?? channel['Id']}')))
+            {
+              ...channel,
+              'UserData': {
+                'IsFavorite': favorites.contains(channel['Id']),
+                // Newest first, a minute apart, so a row can sort on it.
+                if (recent.indexOf('${channel['Id']}') case final i when i >= 0)
+                  'LastPlayedDate': now
+                      .subtract(Duration(minutes: i))
+                      .toIso8601String(),
+              },
+            },
     ];
+  }
+
+  /// Genres a channel's service files it under, reduced to the guide's own
+  /// ones where they match.
+  static String? _genre(String? group) {
+    if (group == null || group.isEmpty) return null;
+    final g = group.toLowerCase();
+    if (g.contains('movie') || g.contains('film')) return 'Movies';
+    if (g.contains('news')) return 'News';
+    if (g.contains('sport')) return 'Sports';
+    if (g.contains('kid') || g.contains('children') || g.contains('famil')) {
+      return 'Kids';
+    }
+    if (g.contains('music')) return 'Music';
+    if (g.contains('crime')) return 'True Crime';
+    if (g.contains('comedy')) return 'Comedy';
+    if (g.contains('docu') || g.contains('nature') || g.contains('science')) {
+      return 'Documentaries';
+    }
+    if (g.contains('reality') || g.contains('food') || g.contains('living') ||
+        g.contains('travel') || g.contains('lifestyle')) {
+      return 'Lifestyle';
+    }
+    if (g.contains('classic') || g.contains('retro')) return 'Classic TV';
+    return 'Entertainment';
   }
 
   Future<List<Map<String, dynamic>>> _iptvChannels() async {
@@ -221,6 +271,8 @@ class PlexLiveTvApi implements LiveTvApi {
           'Type': 'TvChannel',
           'ChannelNumber': ?channel.number,
           'ChannelGroup': ?channel.group,
+          'PlusService': channel.service ?? 'Your playlists',
+          'PlusGenre': ?_genre(channel.group),
           'ImageTags': {'Primary': ?channel.logo},
           'UserData': {'IsFavorite': false},
         },
@@ -253,8 +305,11 @@ class PlexLiveTvApi implements LiveTvApi {
   ) {
     final beginsAt = _seconds(programme.start);
     final endsAt = _seconds(programme.stop);
+    // The channel's own genre counts too, as many guides leave programmes
+    // without categories.
     final categories = [
       for (final category in programme.categories) category.toLowerCase(),
+      ?channel.group?.toLowerCase(),
     ];
     bool any(List<String> words) =>
         categories.any((c) => words.any((w) => c.contains(w)));

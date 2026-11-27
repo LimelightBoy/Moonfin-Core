@@ -10,11 +10,37 @@ const plexIptvSource = 'm3u';
 
 /// One M3U playlist the user added, with its optional XMLTV guide.
 class PlexIptvPlaylist {
-  const PlexIptvPlaylist({required this.name, required this.url, this.epg});
+  const PlexIptvPlaylist({
+    required this.name,
+    required this.url,
+    this.epg,
+    this.meta,
+    this.region,
+    this.onlyHosts = const [],
+  });
 
   final String name;
   final String url;
   final String? epg;
+
+  /// A channel list (`.channels.json.gz`, by region) that gives each
+  /// channel its genre and guide id, for playlists without them.
+  final String? meta;
+  final String? region;
+
+  /// When not empty, only channels streamed from one of these hosts (or
+  /// hosts ending in them) are kept, such as a broadcaster's own servers.
+  final List<String> onlyHosts;
+
+  PlexIptvPlaylist copyWith({String? epg, String? meta, String? region}) =>
+      PlexIptvPlaylist(
+        name: name,
+        url: url,
+        epg: epg ?? this.epg,
+        meta: meta ?? this.meta,
+        region: region ?? this.region,
+        onlyHosts: onlyHosts,
+      );
 
   factory PlexIptvPlaylist.fromJson(Map<String, dynamic> json) =>
       PlexIptvPlaylist(
@@ -23,12 +49,20 @@ class PlexIptvPlaylist {
         epg: (json['epg'] as String?)?.trim().isEmpty ?? true
             ? null
             : (json['epg'] as String).trim(),
+        meta: json['meta'] as String?,
+        region: json['region'] as String?,
+        onlyHosts: [
+          for (final host in json['onlyHosts'] as List? ?? const []) '$host',
+        ],
       );
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'url': url,
     if (epg != null) 'epg': epg,
+    if (meta != null) 'meta': meta,
+    if (region != null) 'region': region,
+    if (onlyHosts.isNotEmpty) 'onlyHosts': onlyHosts,
   };
 }
 
@@ -38,7 +72,33 @@ typedef PlexIptvStore = ({
   List<PlexIptvPlaylist> Function() playlists,
   Set<String> Function() favoriteChannels,
   Future<void> Function(Set<String> channelIds) saveFavoriteChannels,
+
+  /// Channels the user hid from Live TV, by id, with their names.
+  Map<String, String> Function() hiddenChannels,
+  Future<void> Function(Map<String, String> channels) saveHiddenChannels,
+
+  /// The channels last watched, newest first.
+  List<String> Function() recentChannels,
+  Future<void> Function(List<String> channelIds) saveRecentChannels,
 });
+
+/// Puts [channelId] at the front of the recently watched channels.
+Future<void> plexIptvRememberWatched(PlexIptvStore store, String channelId) {
+  final recent = [
+    channelId,
+    for (final id in store.recentChannels())
+      if (id != channelId) id,
+  ];
+  return store.saveRecentChannels(recent.take(20).toList());
+}
+
+/// A channel name reduced to what tells channels apart, so the same channel
+/// from two services or two lists matches: "BBC News (720p)" and "bbc news"
+/// both become "bbcnews".
+String plexIptvNameKey(String name) => name
+    .toLowerCase()
+    .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), '')
+    .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
 /// A channel from a playlist.
 class PlexIptvChannel {
@@ -47,11 +107,29 @@ class PlexIptvChannel {
     required this.name,
     required this.url,
     required this.playlist,
+    this.service,
     this.logo,
     this.number,
     this.group,
     this.guideId,
   });
+
+  PlexIptvChannel copyWith({
+    String? service,
+    String? logo,
+    String? group,
+    String? guideId,
+  }) => PlexIptvChannel(
+    key: key,
+    name: name,
+    url: url,
+    playlist: playlist,
+    service: service ?? this.service,
+    logo: logo ?? this.logo,
+    number: number,
+    group: group ?? this.group,
+    guideId: guideId ?? this.guideId,
+  );
 
   /// Stable across refreshes: it comes from the playlist and the channel's
   /// guide id or name, not its stream address, which can change.
@@ -59,6 +137,9 @@ class PlexIptvChannel {
   final String name;
   final String url;
   final String playlist;
+
+  /// The name of the playlist it came from, like "Pluto TV".
+  final String? service;
   final String? logo;
   final String? number;
   final String? group;
@@ -333,6 +414,86 @@ class PlexIptv {
       <String, ({DateTime at, Future<List<PlexIptvChannel>> channels})>{};
   final _guides =
       <String, ({DateTime at, Future<List<PlexIptvProgramme>> programmes})>{};
+  final _metas =
+      <String, ({DateTime at, Future<Map<String, Map<String, dynamic>>> channels})>{};
+
+  /// A channel list's channels for [region], by id.
+  Future<Map<String, Map<String, dynamic>>> _meta(String url, String? region) {
+    final cacheKey = '$url|$region';
+    final cached = _metas[cacheKey];
+    if (cached != null && DateTime.now().difference(cached.at) < _life) {
+      return cached.channels;
+    }
+    final channels = _text(url).then((text) {
+      final json = jsonDecode(text);
+      final regions = json is Map ? json['regions'] : null;
+      final picked = regions is Map
+          ? (region != null ? regions[region] : regions.values.firstOrNull)
+          : null;
+      // Some lists have no regions, only their channels.
+      final list = picked is Map
+          ? picked['channels']
+          : json is Map
+          ? json['channels']
+          : null;
+      return <String, Map<String, dynamic>>{
+        if (list is Map)
+          for (final MapEntry(:key, :value) in list.entries)
+            if (value is Map<String, dynamic>) '$key': value,
+      };
+    });
+    _metas[cacheKey] = (at: DateTime.now(), channels: channels);
+    channels.catchError((Object _) {
+      _metas.remove(cacheKey);
+      return <String, Map<String, dynamic>>{};
+    });
+    return channels;
+  }
+
+  static final _plutoId = RegExp(r'plu-([0-9a-f]{24})');
+
+  /// [channels] with the genre, guide id and logo [playlist]'s channel list
+  /// gives them, matched by the id in a Pluto TV address or else by name.
+  Future<List<PlexIptvChannel>> _enrich(
+    PlexIptvPlaylist playlist,
+    List<PlexIptvChannel> channels,
+  ) async {
+    bool allowed(PlexIptvChannel channel) {
+      if (playlist.onlyHosts.isEmpty) return true;
+      final host = Uri.tryParse(channel.url)?.host.toLowerCase() ?? '';
+      return playlist.onlyHosts.any((h) => host == h || host.endsWith('.$h'));
+    }
+
+    final named = [
+      for (final channel in channels)
+        if (allowed(channel)) channel.copyWith(service: playlist.name),
+    ];
+    final metaUrl = playlist.meta;
+    if (metaUrl == null) return named;
+    Map<String, Map<String, dynamic>> meta;
+    try {
+      meta = await _meta(metaUrl, playlist.region);
+    } catch (_) {
+      return named;
+    }
+    final byName = <String, String>{
+      for (final MapEntry(:key, :value) in meta.entries)
+        if (value['name'] case final String name) plexIptvNameKey(name): key,
+    };
+    return [
+      for (final channel in named)
+        if ((_plutoId.firstMatch(channel.url)?.group(1) ??
+                byName[plexIptvNameKey(channel.name)])
+            case final id? when meta.containsKey(id))
+          channel.copyWith(
+            guideId: id,
+            group: meta[id]!['group'] as String?,
+            logo: channel.logo ?? meta[id]!['logo'] as String?,
+          )
+        else
+          channel,
+    ];
+  }
 
   Future<String> _text(String url) async {
     final response = await _dio.get<List<int>>(url);
@@ -365,9 +526,9 @@ class PlexIptv {
     final lists = await Future.wait([
       for (final playlist in playlists)
         if (playlist.url.isNotEmpty)
-          _playlist(
-            playlist.url,
-          ).catchError((Object _) => const <PlexIptvChannel>[]),
+          _playlist(playlist.url)
+              .then((channels) => _enrich(playlist, channels))
+              .catchError((Object _) => const <PlexIptvChannel>[]),
     ]);
     return [for (final list in lists) ...list];
   }

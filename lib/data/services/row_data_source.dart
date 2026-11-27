@@ -212,6 +212,29 @@ class RowDataSource {
     );
   }
 
+  /// Moonfin Plus: the channels last watched, newest first, from the
+  /// LastPlayedDate the server gives them.
+  Future<HomeRow> loadRecentChannels(String serverId) async {
+    final response = await _client.liveTvApi.getChannels(
+      fields: 'ImageTags,UserData',
+    );
+    final items = [
+      for (final item in _parseItems(response, serverId))
+        if ((item.rawData['UserData'] as Map?)?['LastPlayedDate'] is String)
+          item,
+    ];
+    String played(AggregatedItem item) =>
+        (item.rawData['UserData'] as Map)['LastPlayedDate'] as String;
+    items.sort((a, b) => played(b).compareTo(played(a)));
+    return HomeRow(
+      id: 'liveTvRecent',
+      title: 'Recently watched channels',
+      items: items,
+      rowType: HomeRowType.liveTvFavorites,
+      totalCount: items.length,
+    );
+  }
+
   Future<HomeRow> loadOnNow(String serverId) async {
     final response = await _client.liveTvApi.getRecommendedPrograms(
       limit: _defaultLimit,

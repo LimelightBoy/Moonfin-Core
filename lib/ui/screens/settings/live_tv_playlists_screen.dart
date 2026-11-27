@@ -3,45 +3,10 @@ import 'package:get_it/get_it.dart';
 import 'package:server_plex/server_plex.dart';
 
 import '../../../data/services/media_server_client_factory.dart';
+import '../../../data/services/plus_presets.dart';
 import '../../../preference/user_preferences.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
-
-/// A free channel list offered with one switch.
-class _Preset {
-  const _Preset(this.name, this.note, this.file);
-
-  final String name;
-  final String note;
-
-  /// The list's file in iptv-org's community playlists.
-  final String file;
-
-  String get url =>
-      'https://raw.githubusercontent.com/iptv-org/iptv/master/streams/$file.m3u';
-}
-
-/// Lists of free, ad-supported channels that services stream publicly,
-/// gathered by the iptv-org community project. Plex's own free channels are
-/// already in Live TV, so they aren't here.
-const _ukPresets = [
-  _Preset('Pluto TV', 'UK channels', 'uk_pluto'),
-  _Preset('Samsung TV Plus', 'UK channels', 'uk_samsung'),
-  _Preset('Rakuten TV', 'UK channels', 'uk_rakuten'),
-];
-
-const _usPresets = [
-  _Preset('Tubi', 'US channels, may not play outside the US', 'us_tubi'),
-  _Preset(
-    'Xumo Play',
-    'US channels, the same ones behind Google TV Freeplay',
-    'us_xumo',
-  ),
-  _Preset('The Roku Channel', 'US channels, may not play outside the US', 'us_roku'),
-  _Preset('Pluto TV (US)', 'US channels, may not play outside the US', 'us_pluto'),
-  _Preset('Samsung TV Plus (US)', 'US channels, may not play outside the US', 'us_samsung'),
-  _Preset('TCL Channel', 'US channels, may not play outside the US', 'us_tcl'),
-];
 
 /// Moonfin Plus: the M3U playlists Live TV adds to a Plex server.
 class LiveTvPlaylistsScreen extends StatefulWidget {
@@ -54,18 +19,25 @@ class LiveTvPlaylistsScreen extends StatefulWidget {
 class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   final _prefs = GetIt.instance<UserPreferences>();
   late List<PlexIptvPlaylist> _playlists = readPlusIptvPlaylists(_prefs);
+  late Map<String, String> _hidden = readPlusHiddenChannels(_prefs);
 
-  bool _isOn(_Preset preset) => _playlists.any((p) => p.url == preset.url);
+  Future<void> _unhide(String? id) async {
+    final next = id == null ? <String, String>{} : ({..._hidden}..remove(id));
+    setState(() => _hidden = next);
+    await plusIptvStore().saveHiddenChannels(next);
+  }
+
+  bool _isOn(PlusPreset preset) => _playlists.any((p) => p.url == preset.url);
 
   Future<void> _save(List<PlexIptvPlaylist> playlists) async {
     setState(() => _playlists = playlists);
     await writePlusIptvPlaylists(_prefs, playlists);
   }
 
-  Future<void> _toggle(_Preset preset, bool on) => _save([
+  Future<void> _toggle(PlusPreset preset, bool on) => _save([
     for (final playlist in _playlists)
       if (playlist.url != preset.url) playlist,
-    if (on) PlexIptvPlaylist(name: preset.name, url: preset.url),
+    if (on) preset.playlist,
   ]);
 
   Future<void> _remove(PlexIptvPlaylist playlist) => _save([
@@ -197,7 +169,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     ),
   );
 
-  List<Widget> _presetTiles(List<_Preset> presets, {bool first = false}) => [
+  List<Widget> _presetTiles(List<PlusPreset> presets, {bool first = false}) => [
     for (final (i, preset) in presets.indexed)
       SwitchListTile(
         autofocus: first && i == 0,
@@ -211,7 +183,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   @override
   Widget build(BuildContext context) {
     final presetUrls = {
-      for (final preset in [..._ukPresets, ..._usPresets]) preset.url,
+      for (final preset in [...plusUkPresets, ...plusUsPresets]) preset.url,
     };
     final custom = [
       for (final playlist in _playlists)
@@ -243,9 +215,9 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               onTap: _editTmdbKey,
             ),
             _header('Free channels in the UK'),
-            ..._presetTiles(_ukPresets, first: true),
+            ..._presetTiles(plusUkPresets, first: true),
             _header('Free channels in the US'),
-            ..._presetTiles(_usPresets),
+            ..._presetTiles(plusUsPresets),
             _header('Your playlists'),
             for (final playlist in custom)
               ListTile(
@@ -268,6 +240,30 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               subtitle: const Text('Any M3U link, with an optional TV guide'),
               onTap: _add,
             ),
+            _header('Hidden channels'),
+            if (_hidden.isEmpty)
+              const ListTile(
+                title: Text('No hidden channels'),
+                subtitle: Text(
+                  'Hide a channel from its menu in the Live TV guide',
+                ),
+              )
+            else ...[
+              for (final MapEntry(key: id, value: name) in _hidden.entries)
+                ListTile(
+                  leading: const Icon(Icons.visibility_off_outlined),
+                  title: Text(name),
+                  trailing: TextButton(
+                    onPressed: () => _unhide(id),
+                    child: const Text('Show again'),
+                  ),
+                ),
+              ListTile(
+                leading: const Icon(Icons.visibility_outlined),
+                title: const Text('Show all hidden channels'),
+                onTap: () => _unhide(null),
+              ),
+            ],
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: Text(
