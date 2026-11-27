@@ -146,6 +146,47 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     ]);
   }
 
+  Future<void> _editTmdbKey() async {
+    final key = TextEditingController(
+      text: _prefs.get(UserPreferences.tmdbApiKey),
+    );
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('TMDB API key'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Free from themoviedb.org: sign up, then Settings, then API. '
+              'Copy the "API Key", not the read access token.',
+            ),
+            TextField(
+              controller: key,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'API key'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(key.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    key.dispose();
+    if (saved == null || !mounted) return;
+    await _prefs.set(UserPreferences.tmdbApiKey, saved);
+    setState(() {});
+  }
+
   Widget _header(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
     child: Text(
@@ -179,7 +220,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     return withCleanSettingsTypography(
       context,
       Scaffold(
-        appBar: buildSettingsAppBar(context, const Text('Live TV playlists')),
+        appBar: buildSettingsAppBar(context, const Text('Moonfin Plus')),
         body: ListView(
           children: [
             const Padding(
@@ -189,6 +230,17 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 'Live TV. Star a channel to keep it in Favourite Channels on '
                 'the home screen.',
               ),
+            ),
+            _header('Streaming service rows'),
+            ListTile(
+              leading: const Icon(Icons.key),
+              title: const Text('TMDB API key'),
+              subtitle: Text(
+                _prefs.get(UserPreferences.tmdbApiKey).trim().isEmpty
+                    ? 'Needed for the Netflix, Prime Video, Disney+ and Apple TV rows'
+                    : 'Saved. Add the "Popular on ..." rows in Home screen settings',
+              ),
+              onTap: _editTmdbKey,
             ),
             _header('Free channels in the UK'),
             ..._presetTiles(_ukPresets, first: true),

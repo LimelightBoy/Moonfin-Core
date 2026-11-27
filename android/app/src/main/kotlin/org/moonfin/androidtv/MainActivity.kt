@@ -211,6 +211,53 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
         audioEmit.cancel()
     }
 
+    /** Opens the first installed app of [packages]: a link in it, then its
+     * search, then just the app. Answers "search", "app" or "missing". */
+    private fun openStreamingApp(
+        packages: List<String>,
+        uris: List<String>,
+        query: String?,
+    ): String {
+        val installed = packages.firstOrNull { pkg ->
+            try {
+                packageManager.getPackageInfo(pkg, 0)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        } ?: return "missing"
+        val attempts = mutableListOf<Intent>()
+        for (uri in uris) {
+            attempts += Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(installed)
+        }
+        if (!query.isNullOrBlank()) {
+            attempts += Intent(Intent.ACTION_SEARCH)
+                .setPackage(installed)
+                .putExtra(android.app.SearchManager.QUERY, query)
+        }
+        for (intent in attempts) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(packageManager) != null) {
+                try {
+                    startActivity(intent)
+                    return "search"
+                } catch (e: Exception) {
+                    // Try the next way in.
+                }
+            }
+        }
+        val launch = packageManager.getLeanbackLaunchIntentForPackage(installed)
+            ?: packageManager.getLaunchIntentForPackage(installed)
+            ?: return "missing"
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            startActivity(launch)
+            "app"
+        } catch (e: Exception) {
+            "missing"
+        }
+    }
+
     companion object {
         private var engineHandedToActivity: FlutterEngine? = null
         private const val CHANNEL = "org.moonfin.androidtv/pip"
@@ -422,6 +469,17 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 }
                 "isTvDevice" -> {
                     result.success(isTvDevice())
+                }
+                // Moonfin Plus: a streaming service row opens the service's
+                // app, on a search for the title where it takes one.
+                "openStreamingApp" -> {
+                    result.success(
+                        openStreamingApp(
+                            call.argument<List<String>>("packages") ?: emptyList(),
+                            call.argument<List<String>>("uris") ?: emptyList(),
+                            call.argument<String>("query"),
+                        ),
+                    )
                 }
                 "supportsTouchLayout" -> result.success(supportsTouchLayoutOrNull(this))
                 "displayHdrTypes" -> result.success(getDisplayHdrTypes())

@@ -25,6 +25,7 @@ import '../../ui/widgets/navigation_layout.dart';
 import '../../preference/home_section_config.dart';
 import '../../l10n/current_app_localizations.dart';
 import '../../preference/preference_constants.dart' as prefs;
+import 'plus_streaming.dart';
 import '../../preference/seerr_preferences.dart';
 import '../../preference/seerr_row_config.dart';
 import '../../preference/user_preferences.dart';
@@ -142,6 +143,11 @@ class PluginSyncService extends ChangeNotifier {
     bool Function()? serverBuildsSeasonal,
   }) {
     if (prefs.imdbChartSections.contains(type)) return _pluginAvailable;
+    // Moonfin Plus fills the streaming service rows itself with a TMDB key.
+    if (plusStreamingServices.containsKey(type) &&
+        _prefs.get(UserPreferences.tmdbApiKey).trim().isNotEmpty) {
+      return true;
+    }
     if (prefs.externalCharts[type] case final chart?) {
       if (!_pluginAvailable ||
           (chart.needsDiscoverCharts && !_discoverChartsSupported)) {

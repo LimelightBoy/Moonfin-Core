@@ -50,6 +50,7 @@ import '../../widgets/seerr/seerr_shortcuts.dart';
 import '../../../data/services/custom_external_lists_service.dart';
 import '../../../data/utils/blocked_ratings.dart';
 import '../../../util/seasonal_country.dart';
+import '../../../data/services/plus_streaming.dart';
 import '../../../util/seerr_genre_art.dart';
 import '../../util/home_row_title_localizer.dart';
 import '../../navigation/app_router.dart' show PlayerRouteObserver;
@@ -1584,6 +1585,30 @@ class HomeViewModel extends ChangeNotifier {
           HomeSectionType.tmdbHboMax ||
           HomeSectionType.tmdbAppleTv ||
           HomeSectionType.tmdbParamountPlus:
+        // Moonfin Plus: the streaming service rows come straight from TMDB
+        // with the user's own key, so they work without Moonbase.
+        final plusService = plusStreamingServices[section];
+        final plusKey = _prefs.get(UserPreferences.tmdbApiKey).trim();
+        if (plusService != null && plusKey.isNotEmpty) {
+          try {
+            final items = await _dataSource.withLibraryCopies(
+              _serverId,
+              await loadPlusStreamingRow(plusService, plusKey),
+            );
+            if (items.isEmpty) return const [];
+            return [
+              HomeRow(
+                id: section.serializedName,
+                title: 'New and popular on ${plusService.name}',
+                rowType: HomeRowType.pluginDynamic,
+                items: withoutUnratedOrBlockedItems(items),
+              ),
+            ];
+          } catch (e) {
+            debugPrint('[PlusStreaming] ${plusService.name} row: $e');
+            return const [];
+          }
+        }
         final chart = externalCharts[section]!;
         return _loadChartRow(section, chart.title, section.serializedName, {
           'source': chart.source,

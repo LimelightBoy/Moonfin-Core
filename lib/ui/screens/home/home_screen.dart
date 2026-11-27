@@ -34,6 +34,7 @@ import '../../widgets/modern_row.dart';
 import '../../../data/services/theme_music_service.dart';
 import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/services/plugin_sync_service.dart';
+import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/row_data_source.dart';
 import '../../../data/services/user_data_sync.dart';
 import '../../../data/services/youtube_stream_resolver.dart';
@@ -6896,6 +6897,26 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   static void _navigateToSeerrItem(BuildContext context, AggregatedItem item) {
+    // Moonfin Plus: a title from a streaming service row opens that
+    // service's app.
+    final streaming = plusStreamingServiceNamed(
+      item.rawData['PlusStreamingService'] as String?,
+    );
+    if (streaming != null) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      unawaited(
+        openPlusStreamingApp(streaming, item.name).then((result) {
+          if (result == 'missing') {
+            messenger?.showSnackBar(
+              SnackBar(
+                content: Text("${streaming.name} isn't installed on this device"),
+              ),
+            );
+          }
+        }),
+      );
+      return;
+    }
     final shortcut = SeerrShortcut.fromName(
       item.rawData['SeerrShortcut'] as String?,
     );

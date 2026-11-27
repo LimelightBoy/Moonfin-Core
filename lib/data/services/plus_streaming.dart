@@ -1,0 +1,202 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../../preference/preference_constants.dart';
+import '../../util/seasonal_country.dart';
+import '../models/aggregated_item.dart';
+
+/// Moonfin Plus: a streaming service whose new and popular titles get a home
+/// row, and whose app opens when one is picked.
+class PlusStreamingService {
+  const PlusStreamingService({
+    required this.name,
+    required this.tmdbProvider,
+    required this.packages,
+    required this.searchUrl,
+  });
+
+  final String name;
+
+  /// TMDB's watch provider id.
+  final int tmdbProvider;
+
+  /// The service's Android app, by device: TV and Fire TV first, then phone.
+  final List<String> packages;
+
+  /// A web search on the service, which its app may take over and open on.
+  final String Function(String title) searchUrl;
+}
+
+String _q(String title) => Uri.encodeQueryComponent(title);
+
+/// The rows Moonfin Plus fills straight from TMDB, so they work on Plex
+/// without the Moonbase companion.
+final plusStreamingServices = <HomeSectionType, PlusStreamingService>{
+  HomeSectionType.tmdbNetflix: PlusStreamingService(
+    name: 'Netflix',
+    tmdbProvider: 8,
+    packages: const ['com.netflix.ninja', 'com.netflix.mediaclient'],
+    searchUrl: (t) => 'https://www.netflix.com/search?q=${_q(t)}',
+  ),
+  HomeSectionType.tmdbPrimeVideo: PlusStreamingService(
+    name: 'Prime Video',
+    tmdbProvider: 9,
+    packages: const [
+      'com.amazon.amazonvideo.livingroom',
+      'com.amazon.avod',
+      'com.amazon.firebat',
+      'com.amazon.avod.thirdpartyclient',
+    ],
+    searchUrl: (t) =>
+        'https://www.primevideo.com/search/ref=atv_nb_sug?phrase=${_q(t)}',
+  ),
+  HomeSectionType.tmdbDisneyPlus: PlusStreamingService(
+    name: 'Disney+',
+    tmdbProvider: 337,
+    packages: const ['com.disney.disneyplus'],
+    searchUrl: (t) => 'https://www.disneyplus.com/search?q=${_q(t)}',
+  ),
+  HomeSectionType.tmdbAppleTv: PlusStreamingService(
+    name: 'Apple TV',
+    tmdbProvider: 350,
+    packages: const [
+      'com.apple.atve.androidtv.appletv',
+      'com.apple.atve.amazon.appletv',
+      'com.apple.atve.androidphone',
+    ],
+    searchUrl: (t) => 'https://tv.apple.com/search?term=${_q(t)}',
+  ),
+};
+
+/// The service a card came from, by name, for opening its app.
+PlusStreamingService? plusStreamingServiceNamed(String? name) {
+  for (final service in plusStreamingServices.values) {
+    if (service.name == name) return service;
+  }
+  return null;
+}
+
+String _date(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// New and popular films and shows on [service] in the viewer's country:
+/// films out in the last six months and shows with episodes in the last two,
+/// most popular first, films and shows taking turns.
+Future<List<AggregatedItem>> loadPlusStreamingRow(
+  PlusStreamingService service,
+  String apiKey, {
+  Dio? dio,
+}) async {
+  final client =
+      dio ??
+      Dio(
+        BaseOptions(
+          baseUrl: 'https://api.themoviedb.org/3',
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
+  final region = deviceCountryCode() ?? 'GB';
+  final now = DateTime.now();
+  final common = {
+    'api_key': apiKey,
+    'watch_region': region,
+    'with_watch_providers': '${service.tmdbProvider}',
+    'with_watch_monetization_types': 'flatrate',
+    'sort_by': 'popularity.desc',
+    'include_adult': 'false',
+    'language': 'en-GB',
+    'page': 1,
+  };
+
+  Future<List<Map<String, dynamic>>> discover(
+    String type,
+    Map<String, Object> extra,
+  ) async {
+    try {
+      final response = await client.get<Map<String, dynamic>>(
+        '/discover/$type',
+        queryParameters: {...common, ...extra},
+      );
+      return [
+        for (final result in response.data?['results'] as List? ?? const [])
+          if (result is Map<String, dynamic>) result,
+      ];
+    } catch (e) {
+      debugPrint('[PlusStreaming] ${service.name} $type: $e');
+      return const [];
+    }
+  }
+
+  final results = await Future.wait([
+    discover('movie', {
+      'primary_release_date.gte': _date(now.subtract(const Duration(days: 180))),
+      'primary_release_date.lte': _date(now),
+    }),
+    discover('tv', {
+      'air_date.gte': _date(now.subtract(const Duration(days: 60))),
+      'air_date.lte': _date(now.add(const Duration(days: 7))),
+    }),
+  ]);
+
+  AggregatedItem card(Map<String, dynamic> result, bool isTv) {
+    final title = (isTv ? result['name'] : result['title']) as String? ?? '';
+    final date =
+        (isTv ? result['first_air_date'] : result['release_date']) as String?;
+    final id = '${result['id']}';
+    return AggregatedItem(
+      id: id,
+      serverId: 'seerr',
+      rawData: {
+        'Name': title,
+        'Type': isTv ? 'Series' : 'Movie',
+        'Overview': result['overview'] ?? '',
+        'PosterPath': result['poster_path'] ?? '',
+        'BackdropPath': result['backdrop_path'] ?? '',
+        'ProductionYear': date != null && date.length >= 4
+            ? int.tryParse(date.substring(0, 4))
+            : null,
+        'SeerrMediaType': isTv ? 'tv' : 'movie',
+        'CommunityRating': (result['vote_average'] as num?)?.toDouble(),
+        'Popularity': (result['popularity'] as num?)?.toDouble(),
+        'ProviderIds': {'Tmdb': id},
+        'PlusStreamingService': service.name,
+      },
+    );
+  }
+
+  final movies = [for (final r in results[0]) card(r, false)];
+  final shows = [for (final r in results[1]) card(r, true)];
+  return [
+    for (var i = 0; i < movies.length || i < shows.length; i++) ...[
+      if (i < shows.length) shows[i],
+      if (i < movies.length) movies[i],
+    ],
+  ];
+}
+
+const _platform = MethodChannel('org.moonfin.androidtv/platform');
+
+/// Opens [service]'s app, on a search for [title] where the app takes one.
+/// Says how far it got: `search`, `app`, or `missing` when the app isn't
+/// installed.
+Future<String> openPlusStreamingApp(
+  PlusStreamingService service,
+  String title,
+) async {
+  if (defaultTargetPlatform != TargetPlatform.android || kIsWeb) {
+    return 'missing';
+  }
+  try {
+    return await _platform.invokeMethod<String>('openStreamingApp', {
+          'packages': service.packages,
+          'uris': [service.searchUrl(title)],
+          'query': title,
+        }) ??
+        'missing';
+  } catch (e) {
+    debugPrint('[PlusStreaming] open ${service.name}: $e');
+    return 'missing';
+  }
+}

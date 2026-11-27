@@ -637,8 +637,8 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
         ),
       // Moonfin Plus: M3U channels for Live TV on Plex.
       _SettingsCategory(
-        'Live TV playlists',
-        'Pluto TV, Samsung TV Plus, Tubi and your own M3U links',
+        'Moonfin Plus',
+        'Live TV playlists and streaming service rows',
         () => const LiveTvPlaylistsScreen(),
         preview: false,
       ),
