@@ -3,6 +3,7 @@ import 'package:server_core/server_core.dart';
 
 import '../plex_item_mapper.dart';
 import 'plex_apis.dart';
+import 'plex_iptv.dart';
 
 const _channelPrefix = 'channel-';
 const _airingPrefix = 'airing-';
@@ -58,7 +59,11 @@ typedef _Grab = ({Map op, Map<String, dynamic> program});
 class PlexLiveTvApi implements LiveTvApi {
   final Dio _dio;
 
-  PlexLiveTvApi(this._dio);
+  /// Channels from the user's own M3U playlists, and the favorite channels,
+  /// which Plex has nowhere to keep.
+  final PlexIptv? _iptv;
+
+  PlexLiveTvApi(this._dio, {PlexIptv? iptv}) : _iptv = iptv;
 
   static final _cloudOptions = Options(
     headers: {'X-Plex-Provider-Version': '7.2'},
@@ -186,13 +191,96 @@ class PlexLiveTvApi implements LiveTvApi {
   };
 
   /// One source failing, like plex.tv being unreachable, still leaves the
-  /// other's channels.
+  /// other's channels. The user's playlists come first, as they're the ones
+  /// they chose.
   Future<List<Map<String, dynamic>>> _allChannels() async {
     final results = await Future.wait([
+      _iptvChannels().catchError((_) => <Map<String, dynamic>>[]),
       _dvrChannels().catchError((_) => <Map<String, dynamic>>[]),
       _freeChannels().catchError((_) => <Map<String, dynamic>>[]),
     ]);
-    return [...results[0], ...results[1]];
+    final favorites = _iptv?.store.favoriteChannels() ?? const <String>{};
+    return [
+      for (final channels in results)
+        for (final channel in channels)
+          {
+            ...channel,
+            'UserData': {'IsFavorite': favorites.contains(channel['Id'])},
+          },
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _iptvChannels() async {
+    final iptv = _iptv;
+    if (iptv == null) return const [];
+    return [
+      for (final channel in await iptv.channels())
+        {
+          'Id': _channelId(plexIptvSource, channel.key),
+          'Name': channel.name,
+          'Type': 'TvChannel',
+          'ChannelNumber': ?channel.number,
+          'ChannelGroup': ?channel.group,
+          'ImageTags': {'Primary': ?channel.logo},
+          'UserData': {'IsFavorite': false},
+        },
+    ];
+  }
+
+  /// What's on the user's playlist channels between [start] and [end], from
+  /// their XMLTV guides. [keys] limits it to some channels.
+  Future<List<Map<String, dynamic>>> _iptvAirings(
+    DateTime start,
+    DateTime end, {
+    Set<String>? keys,
+  }) async {
+    final iptv = _iptv;
+    if (iptv == null) return const [];
+    final programmes = await iptv.programmes(
+      start.toUtc(),
+      end.toUtc(),
+      keys: keys,
+    );
+    return [
+      for (final (channel, programme) in programmes)
+        _iptvProgram(channel, programme),
+    ];
+  }
+
+  static Map<String, dynamic> _iptvProgram(
+    PlexIptvChannel channel,
+    PlexIptvProgramme programme,
+  ) {
+    final beginsAt = _seconds(programme.start);
+    final endsAt = _seconds(programme.stop);
+    final categories = [
+      for (final category in programme.categories) category.toLowerCase(),
+    ];
+    bool any(List<String> words) =>
+        categories.any((c) => words.any((w) => c.contains(w)));
+    final isMovie = any(const ['movie', 'film']);
+    final isSeries =
+        !isMovie && (programme.season != null || programme.subTitle != null);
+    return {
+      'Id': '$_airingPrefix$plexIptvSource-$beginsAt-${channel.key}',
+      'Type': 'Program',
+      'ChannelId': _channelId(plexIptvSource, channel.key),
+      'ChannelName': channel.name,
+      'Name': programme.title,
+      'EpisodeTitle': ?programme.subTitle,
+      'Overview': ?programme.description,
+      'StartDate': _iso(beginsAt),
+      'EndDate': _iso(endsAt),
+      'RunTimeTicks': (endsAt - beginsAt) * 10000000,
+      'IsMovie': isMovie,
+      'IsSeries': isSeries,
+      'IsNews': any(const ['news']),
+      'IsSports': any(const ['sport']),
+      'IsKids': any(const ['kids', 'children', 'animation']),
+      'ParentIndexNumber': ?programme.season,
+      'IndexNumber': ?programme.episode,
+      'ImageTags': {'Primary': ?programme.icon},
+    };
   }
 
   /// Every showing on the server's DVRs between [start] and [end], with the
@@ -394,8 +482,20 @@ class PlexLiveTvApi implements LiveTvApi {
         if (plexChannelOf(id) case (source: plexCloudSource, :final channel))
           channel,
     ];
+    final playlist = {
+      for (final id in channelIds ?? const <String>[])
+        if (plexChannelOf(id) case (source: plexIptvSource, :final channel))
+          channel,
+    };
     final results = await Future.wait([
-      if (channelIds == null || channelIds.length > free.length)
+      if (channelIds == null || playlist.isNotEmpty)
+        _iptvAirings(
+          start,
+          end,
+          keys: channelIds == null ? null : playlist,
+        ).catchError((_) => <Map<String, dynamic>>[]),
+      if (channelIds == null ||
+          channelIds.length > free.length + playlist.length)
         _dvrAirings(
           start,
           end,
@@ -456,15 +556,25 @@ class PlexLiveTvApi implements LiveTvApi {
     );
   }
 
-  /// What's on the tuner right now. The free channels would take a guide
-  /// request each, so they're left out.
+  /// What's on the tuner and the user's playlist channels right now, the
+  /// favorite channels first. The free channels would take a guide request
+  /// each, so they're left out.
   @override
   Future<Map<String, dynamic>> getRecommendedPrograms({
     int? limit,
     bool? isAiring,
   }) async {
     final now = DateTime.now();
-    final programs = await _dvrAirings(now, now);
+    final results = await Future.wait([
+      _iptvAirings(now, now).catchError((_) => <Map<String, dynamic>>[]),
+      _dvrAirings(now, now).catchError((_) => <Map<String, dynamic>>[]),
+    ]);
+    final favorites = _iptv?.store.favoriteChannels() ?? const <String>{};
+    final all = [...results[0], ...results[1]];
+    final programs = [
+      ...all.where((p) => favorites.contains(p['ChannelId'])),
+      ...all.where((p) => !favorites.contains(p['ChannelId'])),
+    ];
     return plexItemsResult(
       limit == null ? programs : programs.take(limit).toList(),
     );

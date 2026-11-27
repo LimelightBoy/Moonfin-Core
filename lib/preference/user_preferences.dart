@@ -4224,6 +4224,20 @@ class UserPreferences extends ChangeNotifier {
   static Preference<String> moonbaseUrlForServer(String serverId) =>
       Preference(key: 'pref_moonbase_url_$serverId', defaultValue: '');
 
+  /// Moonfin Plus: the M3U playlists Live TV adds to a Plex server, as a JSON
+  /// list of `{name, url, epg}`.
+  static const plusIptvPlaylists = Preference(
+    key: 'plus_iptv_playlists',
+    defaultValue: '',
+  );
+
+  /// Moonfin Plus: favorite Live TV channel ids, as a JSON list. Plex can't
+  /// rate a channel, so the device keeps them.
+  static const plusIptvFavoriteChannels = Preference(
+    key: 'plus_iptv_favorite_channels',
+    defaultValue: '',
+  );
+
   /// A Plex user's Library Visibility and Library Order, as JSON, since Plex
   /// has nowhere to keep them. Empty until the user saves one.
   static Preference<String> plexUserConfiguration(

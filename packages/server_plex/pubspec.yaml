@@ -10,6 +10,8 @@ dependencies:
   server_core:
     path: ../server_core
   dio: ^5.9.2
+  archive: ^4.0.0
+  xml: ^6.5.0
 
 dev_dependencies:
   test: ^1.25.0

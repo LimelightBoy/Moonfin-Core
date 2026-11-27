@@ -159,6 +159,7 @@ class MediaServerClientFactory {
           deviceInfo: deviceInfo,
           gamesApi: plexMoonbaseGamesApi,
           configStore: _plexConfigStore(serverId),
+          iptvStore: plusIptvStore(),
         );
       case ServerType.silo:
         return SiloMediaServerClient(
@@ -222,3 +223,48 @@ String _siloDevicePlatform() {
   if (PlatformDetection.isLinux) return 'Linux';
   return 'Unknown';
 }
+
+/// Moonfin Plus: the M3U playlists and favorite channels Live TV on Plex
+/// uses, kept in this device's preferences.
+PlexIptvStore plusIptvStore() {
+  UserPreferences? prefs() => GetIt.instance.isRegistered<UserPreferences>()
+      ? GetIt.instance<UserPreferences>()
+      : null;
+  return (
+    playlists: () => readPlusIptvPlaylists(prefs()),
+    favoriteChannels: () {
+      final json = prefs()?.get(UserPreferences.plusIptvFavoriteChannels);
+      if (json == null || json.isEmpty) return <String>{};
+      try {
+        return {for (final id in jsonDecode(json) as List) '$id'};
+      } catch (_) {
+        return <String>{};
+      }
+    },
+    saveFavoriteChannels: (ids) async => prefs()?.set(
+      UserPreferences.plusIptvFavoriteChannels,
+      jsonEncode(ids.toList()),
+    ),
+  );
+}
+
+List<PlexIptvPlaylist> readPlusIptvPlaylists(UserPreferences? prefs) {
+  final json = prefs?.get(UserPreferences.plusIptvPlaylists);
+  if (json == null || json.isEmpty) return const [];
+  try {
+    return [
+      for (final entry in jsonDecode(json) as List)
+        if (entry is Map<String, dynamic>) PlexIptvPlaylist.fromJson(entry),
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+Future<void> writePlusIptvPlaylists(
+  UserPreferences prefs,
+  List<PlexIptvPlaylist> playlists,
+) => prefs.set(
+  UserPreferences.plusIptvPlaylists,
+  jsonEncode([for (final playlist in playlists) playlist.toJson()]),
+);

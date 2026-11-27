@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:server_core/server_core.dart';
 
 import '../plex_item_mapper.dart';
+import 'plex_iptv.dart';
+import 'plex_live_tv_api.dart' show plexChannelOf;
 
 Future<Map<String, dynamic>> plexContainer(
   Dio dio,
@@ -255,7 +257,19 @@ class PlexUserLibraryApi implements UserLibraryApi, ResumeVisibilityApi {
   final Dio _dio;
   final ItemsApi _itemsApi;
 
-  PlexUserLibraryApi(this._dio, this._itemsApi);
+  /// Keeps favorite Live TV channels, which Plex can't rate.
+  final PlexIptvStore? _channelStore;
+
+  PlexUserLibraryApi(this._dio, this._itemsApi, {PlexIptvStore? channelStore})
+    : _channelStore = channelStore;
+
+  Future<void>? _favoriteChannel(String itemId, bool favorite) {
+    final store = _channelStore;
+    if (store == null || plexChannelOf(itemId) == null) return null;
+    final favorites = {...store.favoriteChannels()};
+    favorite ? favorites.add(itemId) : favorites.remove(itemId);
+    return store.saveFavoriteChannels(favorites);
+  }
 
   /// Plex keeps one watched state and rating for a movie split over several
   /// files, so a file's id stands for the movie.
@@ -325,12 +339,14 @@ class PlexUserLibraryApi implements UserLibraryApi, ResumeVisibilityApi {
   );
 
   @override
-  Future<void> markFavorite(String itemId) => _rate(itemId, plexFavoriteRating);
+  Future<void> markFavorite(String itemId) =>
+      _favoriteChannel(itemId, true) ?? _rate(itemId, plexFavoriteRating);
 
   /// Clearing the rating is all Plex offers, so a rating given in another
   /// Plex app goes too.
   @override
-  Future<void> unmarkFavorite(String itemId) => _rate(itemId, -1);
+  Future<void> unmarkFavorite(String itemId) =>
+      _favoriteChannel(itemId, false) ?? _rate(itemId, -1);
 
   @override
   Future<void> updateUserRating(String itemId, {required bool likes}) async =>

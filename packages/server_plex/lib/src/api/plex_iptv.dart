@@ -1,0 +1,458 @@
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
+import 'package:dio/dio.dart';
+import 'package:xml/xml_events.dart';
+
+/// The source standing in for a DVR key on channels from the user's own M3U
+/// playlists, so their ids read `channel-m3u-<key>`.
+const plexIptvSource = 'm3u';
+
+/// One M3U playlist the user added, with its optional XMLTV guide.
+class PlexIptvPlaylist {
+  const PlexIptvPlaylist({required this.name, required this.url, this.epg});
+
+  final String name;
+  final String url;
+  final String? epg;
+
+  factory PlexIptvPlaylist.fromJson(Map<String, dynamic> json) =>
+      PlexIptvPlaylist(
+        name: '${json['name'] ?? ''}',
+        url: '${json['url'] ?? ''}',
+        epg: (json['epg'] as String?)?.trim().isEmpty ?? true
+            ? null
+            : (json['epg'] as String).trim(),
+      );
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'url': url,
+    if (epg != null) 'epg': epg,
+  };
+}
+
+/// Where the playlists and the favorite channels are kept. Plex has nowhere
+/// to store either, so the app keeps them on the device.
+typedef PlexIptvStore = ({
+  List<PlexIptvPlaylist> Function() playlists,
+  Set<String> Function() favoriteChannels,
+  Future<void> Function(Set<String> channelIds) saveFavoriteChannels,
+});
+
+/// A channel from a playlist.
+class PlexIptvChannel {
+  const PlexIptvChannel({
+    required this.key,
+    required this.name,
+    required this.url,
+    required this.playlist,
+    this.logo,
+    this.number,
+    this.group,
+    this.guideId,
+  });
+
+  /// Stable across refreshes: it comes from the playlist and the channel's
+  /// guide id or name, not its stream address, which can change.
+  final String key;
+  final String name;
+  final String url;
+  final String playlist;
+  final String? logo;
+  final String? number;
+  final String? group;
+
+  /// The `tvg-id` the XMLTV guide lists the channel's programmes under.
+  final String? guideId;
+}
+
+/// One programme from an XMLTV guide.
+class PlexIptvProgramme {
+  const PlexIptvProgramme({
+    required this.channel,
+    required this.start,
+    required this.stop,
+    required this.title,
+    this.subTitle,
+    this.description,
+    this.icon,
+    this.categories = const [],
+    this.season,
+    this.episode,
+  });
+
+  final String channel;
+  final DateTime start;
+  final DateTime stop;
+  final String title;
+  final String? subTitle;
+  final String? description;
+  final String? icon;
+  final List<String> categories;
+  final int? season;
+  final int? episode;
+}
+
+/// A short, stable key for [text] (32-bit FNV-1a, in hex).
+String plexIptvKey(String text) {
+  var hash = 0x811c9dc5;
+  for (final unit in utf8.encode(text)) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0xffffffff;
+  }
+  return hash.toRadixString(16).padLeft(8, '0');
+}
+
+final _attribute = RegExp(r'([A-Za-z0-9_-]+)="([^"]*)"');
+
+/// The channels an M3U playlist lists. Lines that aren't a channel, like
+/// `#EXTVLCOPT` options, are skipped.
+List<PlexIptvChannel> parseM3u(String text, {required String playlistUrl}) {
+  final channels = <PlexIptvChannel>[];
+  final seen = <String>{};
+  Map<String, String>? attributes;
+  String? title;
+  for (final raw in const LineSplitter().convert(text)) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    if (line.startsWith('#EXTINF')) {
+      // Commas can sit inside the quoted attributes, so the title is what
+      // follows the last quote.
+      final lastQuote = line.lastIndexOf('"');
+      final comma = line.indexOf(',', lastQuote < 0 ? 0 : lastQuote);
+      title = comma < 0 ? null : line.substring(comma + 1).trim();
+      attributes = {
+        for (final match in _attribute.allMatches(
+          comma < 0 ? line : line.substring(0, comma),
+        ))
+          match.group(1)!.toLowerCase(): match.group(2)!.trim(),
+      };
+      continue;
+    }
+    if (line.startsWith('#')) continue;
+    if (attributes == null) continue;
+    final name = (title?.isNotEmpty ?? false)
+        ? title!
+        : attributes['tvg-name'] ?? line;
+    final guideId = attributes['tvg-id'];
+    var key = plexIptvKey(
+      '$playlistUrl|${(guideId?.isNotEmpty ?? false) ? guideId : name}',
+    );
+    // Two channels can share a guide id (an HD and SD copy, say).
+    for (var n = 2; !seen.add(key); n++) {
+      key = plexIptvKey('$playlistUrl|$guideId|$name|$n');
+    }
+    String? nonEmpty(String? value) =>
+        value == null || value.isEmpty ? null : value;
+    channels.add(
+      PlexIptvChannel(
+        key: key,
+        name: name,
+        url: line,
+        playlist: playlistUrl,
+        logo: nonEmpty(attributes['tvg-logo']),
+        number: nonEmpty(attributes['tvg-chno'] ?? attributes['channel-number']),
+        group: nonEmpty(attributes['group-title']),
+        guideId: nonEmpty(guideId),
+      ),
+    );
+    attributes = null;
+    title = null;
+  }
+  return channels;
+}
+
+/// An XMLTV time, `20261127210000 +0000`, as UTC.
+DateTime? parseXmltvTime(String? value) {
+  if (value == null) return null;
+  final match = RegExp(
+    r'^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*([+-]\d{2}):?(\d{2})?)?',
+  ).firstMatch(value.trim());
+  if (match == null) return null;
+  int part(int i) => int.parse(match.group(i) ?? '0');
+  final local = DateTime.utc(
+    part(1),
+    part(2),
+    part(3),
+    part(4),
+    part(5),
+    part(6),
+  );
+  final sign = match.group(7);
+  if (sign == null) return local;
+  final offset = Duration(
+    hours: int.parse(sign.substring(1)),
+    minutes: int.tryParse(match.group(8) ?? '') ?? 0,
+  );
+  // The time is local to its offset, so UTC is that time less the offset.
+  return sign.startsWith('-') ? local.add(offset) : local.subtract(offset);
+}
+
+/// The programmes an XMLTV guide lists for [channels] that overlap [from] to
+/// [to]. Everything else is skipped as it's read, since a country's guide
+/// can run to many megabytes.
+List<PlexIptvProgramme> parseXmltv(
+  String xml, {
+  required Set<String> channels,
+  required DateTime from,
+  required DateTime to,
+}) {
+  final programmes = <PlexIptvProgramme>[];
+  String? channel;
+  DateTime? start;
+  DateTime? stop;
+  String? element;
+  final text = StringBuffer();
+  var keep = false;
+  String? title;
+  String? subTitle;
+  String? description;
+  String? icon;
+  var categories = <String>[];
+  int? season;
+  int? episode;
+
+  void finishField() {
+    if (!keep || element == null) return;
+    final value = text.toString().trim();
+    switch (element) {
+      case 'title':
+        title ??= value;
+      case 'sub-title':
+        subTitle ??= value;
+      case 'desc':
+        description ??= value;
+      case 'category':
+        if (value.isNotEmpty) categories.add(value);
+      case 'episode-num':
+        // xmltv_ns counts from zero: "1.4." is season 2, episode 5.
+        final parts = value.split('.');
+        if (parts.length >= 2) {
+          final s = int.tryParse(parts[0].split('/').first.trim());
+          final e = int.tryParse(parts[1].split('/').first.trim());
+          if (s != null) season ??= s + 1;
+          if (e != null) episode ??= e + 1;
+        }
+    }
+  }
+
+  for (final event in parseEvents(xml)) {
+    switch (event) {
+      case XmlStartElementEvent(
+        :final name,
+        :final attributes,
+        :final isSelfClosing,
+      ):
+        String? attribute(String key) {
+          for (final a in attributes) {
+            if (a.name == key) return a.value;
+          }
+          return null;
+        }
+        if (name == 'programme') {
+          channel = attribute('channel');
+          start = parseXmltvTime(attribute('start'));
+          stop = parseXmltvTime(attribute('stop'));
+          keep =
+              channel != null &&
+              channels.contains(channel) &&
+              start != null &&
+              stop != null &&
+              stop.isAfter(from) &&
+              start.isBefore(to);
+          title = subTitle = description = icon = null;
+          categories = <String>[];
+          season = episode = null;
+        } else if (keep) {
+          if (name == 'icon') icon ??= attribute('src');
+          element = name;
+          text.clear();
+          if (isSelfClosing) element = null;
+        }
+      case XmlTextEvent(:final value) when keep && element != null:
+        text.write(value);
+      case XmlCDATAEvent(:final value) when keep && element != null:
+        text.write(value);
+      case XmlEndElementEvent(:final name):
+        if (name == 'programme') {
+          if (keep) {
+            programmes.add(
+              PlexIptvProgramme(
+                channel: channel!,
+                start: start!,
+                stop: stop!,
+                title: (title?.isNotEmpty ?? false) ? title! : 'Unknown',
+                subTitle: subTitle,
+                description: description,
+                icon: icon,
+                categories: categories,
+                season: season,
+                episode: episode,
+              ),
+            );
+          }
+          keep = false;
+          element = null;
+        } else if (name == element) {
+          finishField();
+          element = null;
+        }
+      default:
+        break;
+    }
+  }
+  return programmes;
+}
+
+/// Fetches and keeps the user's playlists and their guides.
+class PlexIptv {
+  PlexIptv(this.store, [Dio? dio])
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 60),
+              responseType: ResponseType.bytes,
+            ),
+          );
+
+  final PlexIptvStore store;
+  final Dio _dio;
+
+  /// Playlists and guides are fetched again after this long.
+  static const _life = Duration(hours: 6);
+
+  /// How far around now a guide is kept: the guide screen shows a few hours
+  /// back and a day ahead.
+  static const _guideBehind = Duration(hours: 3);
+  static const _guideAhead = Duration(hours: 30);
+
+  final _playlists =
+      <String, ({DateTime at, Future<List<PlexIptvChannel>> channels})>{};
+  final _guides =
+      <String, ({DateTime at, Future<List<PlexIptvProgramme>> programmes})>{};
+
+  Future<String> _text(String url) async {
+    final response = await _dio.get<List<int>>(url);
+    final bytes = response.data ?? const <int>[];
+    final unzipped = bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b
+        ? GZipDecoder().decodeBytes(bytes)
+        : bytes;
+    return utf8.decode(unzipped, allowMalformed: true);
+  }
+
+  Future<List<PlexIptvChannel>> _playlist(String url) {
+    final cached = _playlists[url];
+    if (cached != null && DateTime.now().difference(cached.at) < _life) {
+      return cached.channels;
+    }
+    final channels = _text(url).then((text) => parseM3u(text, playlistUrl: url));
+    _playlists[url] = (at: DateTime.now(), channels: channels);
+    // A failed fetch is tried again next time rather than kept.
+    channels.catchError((Object _) {
+      _playlists.remove(url);
+      return const <PlexIptvChannel>[];
+    });
+    return channels;
+  }
+
+  /// Every channel across the playlists. A playlist that can't be fetched
+  /// just adds nothing.
+  Future<List<PlexIptvChannel>> channels() async {
+    final playlists = store.playlists();
+    final lists = await Future.wait([
+      for (final playlist in playlists)
+        if (playlist.url.isNotEmpty)
+          _playlist(
+            playlist.url,
+          ).catchError((Object _) => const <PlexIptvChannel>[]),
+    ]);
+    return [for (final list in lists) ...list];
+  }
+
+  Future<PlexIptvChannel?> channel(String key) async {
+    for (final channel in await channels()) {
+      if (channel.key == key) return channel;
+    }
+    return null;
+  }
+
+  Future<List<PlexIptvProgramme>> _guide(
+    PlexIptvPlaylist playlist,
+    Set<String> guideIds,
+  ) {
+    final url = playlist.epg!;
+    final cached = _guides[url];
+    if (cached != null && DateTime.now().difference(cached.at) < _life) {
+      return cached.programmes;
+    }
+    final now = DateTime.now().toUtc();
+    final programmes = _text(url).then(
+      (xml) => parseXmltv(
+        xml,
+        channels: guideIds,
+        from: now.subtract(_guideBehind),
+        to: now.add(_guideAhead),
+      ),
+    );
+    _guides[url] = (at: DateTime.now(), programmes: programmes);
+    programmes.catchError((Object _) {
+      _guides.remove(url);
+      return const <PlexIptvProgramme>[];
+    });
+    return programmes;
+  }
+
+  /// The programmes on the channels with [keys] between [from] and [to], by
+  /// channel key.
+  Future<List<(PlexIptvChannel, PlexIptvProgramme)>> programmes(
+    DateTime from,
+    DateTime to, {
+    Set<String>? keys,
+  }) async {
+    final all = await channels();
+    final wanted = [
+      for (final channel in all)
+        if (channel.guideId != null && (keys == null || keys.contains(channel.key)))
+          channel,
+    ];
+    if (wanted.isEmpty) return const [];
+    final results = <(PlexIptvChannel, PlexIptvProgramme)>[];
+    for (final playlist in store.playlists()) {
+      if (playlist.epg == null) continue;
+      final onPlaylist = [
+        for (final channel in wanted)
+          if (channel.playlist == playlist.url) channel,
+      ];
+      if (onPlaylist.isEmpty) continue;
+      // The guide is read once for every channel on its playlist, so asking
+      // for one channel later doesn't need it again.
+      final guideIds = {
+        for (final channel in all)
+          if (channel.playlist == playlist.url && channel.guideId != null)
+            channel.guideId!,
+      };
+      List<PlexIptvProgramme> guide;
+      try {
+        guide = await _guide(playlist, guideIds);
+      } catch (_) {
+        continue;
+      }
+      final byGuideId = <String, List<PlexIptvChannel>>{};
+      for (final channel in onPlaylist) {
+        (byGuideId[channel.guideId!] ??= []).add(channel);
+      }
+      for (final programme in guide) {
+        if (!programme.stop.isAfter(from) || !programme.start.isBefore(to)) {
+          continue;
+        }
+        for (final channel in byGuideId[programme.channel] ?? const []) {
+          results.add((channel, programme));
+        }
+      }
+    }
+    return results;
+  }
+}

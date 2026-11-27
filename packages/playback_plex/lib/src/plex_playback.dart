@@ -73,11 +73,24 @@ class PlexMediaStreamResolver implements MediaStreamResolver {
 
   /// Players load these URLs without the client's headers, so the token
   /// rides in the query.
+  ///
+  /// A Live TV channel from the user's own playlist streams from a server
+  /// that isn't Plex, and that server never gets the token.
   String _withToken(String url) {
     final token = _client.accessToken;
-    if (token == null) return url;
+    if (token == null || !_isPlexHost(url)) return url;
     return '$url${url.contains('?') ? '&' : '?'}'
         'X-Plex-Token=${Uri.encodeQueryComponent(token)}';
+  }
+
+  bool _isPlexHost(String url) {
+    final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return true;
+    final serverHost = Uri.tryParse(_client.baseUrl)?.host.toLowerCase();
+    return host == serverHost ||
+        host == 'plex.tv' ||
+        host.endsWith('.plex.tv') ||
+        host.endsWith('.plex.direct');
   }
 }
 

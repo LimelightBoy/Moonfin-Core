@@ -5,6 +5,7 @@ import 'package:server_core/server_core.dart';
 
 import '../plex_item_mapper.dart';
 import 'plex_apis.dart';
+import 'plex_iptv.dart';
 import 'plex_live_tv_api.dart';
 
 const _plexNames = {
@@ -111,8 +112,9 @@ String plexClientProfile(Map<String, dynamic>? profile) {
 class PlexPlaybackApi implements PlaybackApi {
   final Dio _dio;
   final Map<String, String> _identity;
+  final PlexIptv? _iptv;
 
-  PlexPlaybackApi(this._dio, this._identity);
+  PlexPlaybackApi(this._dio, this._identity, {PlexIptv? iptv}) : _iptv = iptv;
 
   static final _random = Random.secure();
 
@@ -146,6 +148,17 @@ class PlexPlaybackApi implements PlaybackApi {
       'Container': 'ts',
       'MediaStreams': const <Map<String, dynamic>>[],
     };
+    // A playlist channel plays its own stream address, straight from the
+    // channel's server.
+    if (channel.source == plexIptvSource) {
+      final stream = await _iptv?.channel(channel.channel);
+      if (stream == null) {
+        throw StateError("The playlist channel $itemId isn't there any more");
+      }
+      return {
+        'MediaSources': [source(stream.url)],
+      };
+    }
     if (channel.source == plexCloudSource) {
       return {
         'MediaSources': [

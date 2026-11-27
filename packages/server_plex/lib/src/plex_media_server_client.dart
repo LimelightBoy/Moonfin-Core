@@ -3,6 +3,7 @@ import 'package:server_core/server_core.dart';
 
 import 'api/plex_admin_items_api.dart';
 import 'api/plex_apis.dart';
+import 'api/plex_iptv.dart';
 import 'api/plex_items_api.dart';
 import 'api/plex_live_tv_api.dart';
 import 'api/plex_playback_api.dart';
@@ -29,14 +30,19 @@ class PlexMediaServerClient extends MediaServerClient {
   final GamesApi? Function(MediaServerClient client)? _gamesApi;
   final PlexUserConfigurationStore? _configStore;
 
+  /// The user's M3U playlists and favorite channels, kept on the device.
+  final PlexIptv? _iptv;
+
   PlexMediaServerClient({
     required String baseUrl,
     required this.deviceInfo,
     GamesApi? Function(MediaServerClient client)? gamesApi,
     PlexUserConfigurationStore? configStore,
+    PlexIptvStore? iptvStore,
   }) : _baseUrl = baseUrl,
        _gamesApi = gamesApi,
        _configStore = configStore,
+       _iptv = iptvStore == null ? null : PlexIptv(iptvStore),
        _dio = Dio(
          BaseOptions(
            baseUrl: baseUrl,
@@ -122,6 +128,7 @@ class PlexMediaServerClient extends MediaServerClient {
   late final PlaybackApi playbackApi = PlexPlaybackApi(
     _dio,
     plexIdentity(deviceInfo),
+    iptv: _iptv,
   );
 
   @override
@@ -144,7 +151,11 @@ class PlexMediaServerClient extends MediaServerClient {
   late final SystemApi systemApi = PlexSystemApi(_dio);
 
   @override
-  late final UserLibraryApi userLibraryApi = PlexUserLibraryApi(_dio, itemsApi);
+  late final UserLibraryApi userLibraryApi = PlexUserLibraryApi(
+    _dio,
+    itemsApi,
+    channelStore: _iptv?.store,
+  );
 
   @override
   late final UserViewsApi userViewsApi = PlexUserViewsApi(
@@ -155,7 +166,7 @@ class PlexMediaServerClient extends MediaServerClient {
   );
 
   @override
-  late final LiveTvApi liveTvApi = PlexLiveTvApi(_dio);
+  late final LiveTvApi liveTvApi = PlexLiveTvApi(_dio, iptv: _iptv);
 
   @override
   late final InstantMixApi instantMixApi = PlexInstantMixApi(_dio);

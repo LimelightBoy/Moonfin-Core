@@ -108,6 +108,7 @@ import 'emulator_cores_screen.dart';
 import 'achievements_screen.dart';
 import 'downloaded_games_screen.dart';
 import 'library_order_screen.dart';
+import 'live_tv_playlists_screen.dart';
 import 'library_settings_screen.dart';
 import 'media_bar_settings_screen.dart';
 import 'screensaver_settings_screen.dart';
@@ -634,6 +635,13 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
           () => const _ServicesScreen(),
           preview: false,
         ),
+      // Moonfin Plus: M3U channels for Live TV on Plex.
+      _SettingsCategory(
+        'Live TV playlists',
+        'Pluto TV, Samsung TV Plus, Tubi and your own M3U links',
+        () => const LiveTvPlaylistsScreen(),
+        preview: false,
+      ),
       _SettingsCategory(
         l10n.aboutTitle,
         l10n.settingsAboutSubtitle,
