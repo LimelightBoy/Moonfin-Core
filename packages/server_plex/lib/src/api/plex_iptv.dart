@@ -280,6 +280,37 @@ String plexIptvFlag(String? code) {
   ]);
 }
 
+/// Countries whose channels are in English.
+const _englishCountries = {'gb', 'uk', 'us', 'ie', 'ca', 'au', 'nz'};
+
+final _nonLatinScript = RegExp(
+  '[\u0400-\u04FF\u0590-\u06FF\u0900-\u0DFF\u0E00-\u0E7F'
+  '\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]',
+);
+
+/// Words in channel names and genres that mark a channel in another
+/// language, mostly the Spanish ones in the free lineups.
+const _foreignWords = [
+  'español', 'espanol', 'en vivo', 'latino', 'latina', 'novela', 'película',
+  'pelicula', 'cine ', 'noticias', 'deportes', 'acción', 'clásic', 'clasic',
+  'infantil', 'música', 'comedia', 'deutsch', 'français', 'francais',
+  'italiano', 'italia ', 'türk', 'arabic', 'hindi', 'tamil', 'telugu',
+  'punjabi', 'bollywood', 'urdu', 'portugu', 'brasil', 'en français',
+];
+
+/// Whether a Live TV channel, as the guide gets it, looks to be in English:
+/// from an English-speaking country when it says, with a name in Latin
+/// letters and no tell-tale foreign words.
+bool plexIptvLooksEnglish(Map<String, dynamic> channel) {
+  final country = '${channel['PlusCountry'] ?? ''}'.toLowerCase();
+  if (country.isNotEmpty && !_englishCountries.contains(country)) return false;
+  final text =
+      ' ${channel['Name'] ?? ''} ${channel['ChannelGroup'] ?? ''} '
+          .toLowerCase();
+  if (_nonLatinScript.hasMatch(text)) return false;
+  return !_foreignWords.any(text.contains);
+}
+
 /// An XMLTV time, `20261127210000 +0000`, as UTC.
 DateTime? parseXmltvTime(String? value) {
   if (value == null) return null;

@@ -249,6 +249,17 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               subtitle: const Text('Any M3U link, with an optional TV guide'),
               onTap: _add,
             ),
+            _header('Intro skipping'),
+            ListTile(
+              leading: const Icon(Icons.skip_next_outlined),
+              title: const Text('Last intro lookup'),
+              subtitle: Text(
+                TheIntroDb.lastLookup ??
+                    'Play an episode, then come back here to see what '
+                        'TheIntroDB found for it.',
+              ),
+              onTap: () => setState(() {}),
+            ),
             _header('Hidden channels'),
             if (_hidden.isEmpty)
               const ListTile(

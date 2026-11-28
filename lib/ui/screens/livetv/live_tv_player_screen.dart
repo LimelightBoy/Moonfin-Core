@@ -310,7 +310,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     } else if (_usesPlayerVolume) {
       _initPlayerVolume();
     }
-    if (PlatformDetection.isAndroid && !PlatformDetection.isTV) {
+    if (PlatformDetection.isAndroid) {
+      // Moonfin Plus: on TVs too.
       _pipService.enableAutoPiP(true, owner: this);
       _pipChangedSub = _pipService.onPiPChanged.listen(_onPiPChanged);
       _pipActionSub = _pipService.onPiPAction.listen(_onPiPAction);
@@ -347,7 +348,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _pipActionSub?.cancel();
     _pipScreenLockSub?.cancel();
     _pipPlayingSub?.cancel();
-    if (PlatformDetection.isAndroid && !PlatformDetection.isTV) {
+    if (PlatformDetection.isAndroid) {
+      // Moonfin Plus: on TVs too.
       _pipService.enableAutoPiP(false, owner: this);
     }
     _volumeListenerSub?.cancel();

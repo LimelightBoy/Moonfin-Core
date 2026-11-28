@@ -947,7 +947,7 @@ class PlexItemsApi implements ItemsApi {
         case 'movie':
           return _introDb.segments(
             itemId: itemId,
-            ids: _guidIds(item['Guid']),
+            ids: _guidIds(item['Guid'], legacy: item['guid']),
             durationMs: duration,
           );
         default:
@@ -967,18 +967,38 @@ class PlexItemsApi implements ItemsApi {
       {'includeGuids': 1},
     );
     final show = (container['Metadata'] as List? ?? const []).firstOrNull;
-    final ids = show is Map ? _guidIds(show['Guid']) : <String, String>{};
+    final ids = show is Map
+        ? _guidIds(show['Guid'], legacy: show['guid'])
+        : <String, String>{};
     return _showIds[showKey] = ids;
   }
 
   /// Plex's `Guid` list (`tvdb://123`, `tmdb://456`, `imdb://tt789`) as ids
   /// by provider name.
-  static Map<String, String> _guidIds(Object? guids) {
+  ///
+  /// A library still on Plex's older agents has no `Guid` list, only its own
+  /// `guid`, like `com.plexapp.agents.thetvdb://81189?lang=en`, which is read
+  /// too.
+  static Map<String, String> _guidIds(Object? guids, {Object? legacy}) {
     final ids = <String, String>{};
     for (final guid in guids as List? ?? const []) {
       if (guid is! Map) continue;
       final parts = '${guid['id']}'.split('://');
       if (parts.length == 2 && parts[1].isNotEmpty) ids[parts[0]] = parts[1];
+    }
+    if (legacy is String) {
+      final match = RegExp(
+        r'agents\.(thetvdb|themoviedb|tmdb|imdb|hama)://(?:(tvdb|tmdb)\d?-)?([^/?]+)',
+      ).firstMatch(legacy);
+      if (match != null) {
+        final provider = switch (match.group(2) ?? match.group(1)) {
+          'thetvdb' || 'tvdb' => 'tvdb',
+          'themoviedb' || 'tmdb' => 'tmdb',
+          'imdb' => 'imdb',
+          _ => null,
+        };
+        if (provider != null) ids.putIfAbsent(provider, () => match.group(3)!);
+      }
     }
     return ids;
   }

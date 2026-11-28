@@ -456,9 +456,27 @@ class LiveTvGuideViewModel extends ChangeNotifier {
 
   List<GuideChannel> get filteredChannels {
     final byFilter = _filteredByGuideFilter;
-    if (_channelFilter == null) return byFilter;
-    return byFilter.where(_passesChannelFilter).toList();
+    final filter = _channelFilter;
+    if (filter == null) return byFilter;
+    // The same list until the lineup or filter changes, so the grid isn't
+    // handed a new list on every rebuild.
+    final cached = _channelFiltered;
+    if (cached != null &&
+        identical(cached.source, byFilter) &&
+        cached.filter == filter) {
+      return cached.channels;
+    }
+    final channels = byFilter.where(_passesChannelFilter).toList();
+    _channelFiltered = (source: byFilter, filter: filter, channels: channels);
+    return channels;
   }
+
+  ({
+    List<GuideChannel> source,
+    ({String kind, String value}) filter,
+    List<GuideChannel> channels,
+  })?
+  _channelFiltered;
 
   List<GuideChannel> get _filteredByGuideFilter {
     if (_filter == GuideFilter.all) return _channels;

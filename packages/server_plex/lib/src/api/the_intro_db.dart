@@ -23,6 +23,10 @@ class TheIntroDb {
 
   final Dio _dio;
 
+  /// What the last lookup asked and found, for Moonfin Plus settings to show
+  /// when skipping doesn't seem to work.
+  static String? lastLookup;
+
   /// TheIntroDB's segment names as the app's segment types.
   static const _segmentTypes = {
     'intro': 'Intro',
@@ -53,6 +57,10 @@ class TheIntroDb {
     } else if (ids['imdb'] case final imdb? when imdb.startsWith('tt')) {
       query['imdb_id'] = imdb;
     } else {
+      lastLookup =
+          "Episode $season×$episode: Plex gave no TVDB, TMDB or IMDb id "
+          'for this show, so TheIntroDB could not be asked. Fix the match in '
+          'Plex (Fix Match, then Refresh Metadata).';
       return const [];
     }
     if (season != null) query['season'] = season;
@@ -73,8 +81,14 @@ class TheIntroDb {
       if (response.statusCode == 200 && data is Map) {
         result = _parse(itemId, data, durationMs);
       }
-    } catch (_) {
+      final kinds = {for (final s in result) s['Type']}.join(', ');
+      lastLookup =
+          '${query.entries.where((e) => e.key.endsWith('_id')).map((e) => '${e.key} ${e.value}').join(', ')}'
+          '${season == null ? '' : ', S$season E$episode'}: '
+          '${response.statusCode == 404 ? 'no timestamps submitted yet' : result.isEmpty ? 'no segments found' : 'found $kinds'}.';
+    } catch (e) {
       // Offline, timed out or an unexpected reply: just no community segments.
+      lastLookup = "Couldn't reach TheIntroDB: $e";
       return const [];
     }
     _cache[cacheKey] = result;

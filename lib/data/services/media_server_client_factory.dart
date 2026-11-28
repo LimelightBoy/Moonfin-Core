@@ -287,7 +287,9 @@ List<PlexIptvPlaylist> readPlusIptvPlaylists(UserPreferences? prefs) {
     return [
       for (final entry in jsonDecode(json) as List)
         if (entry is Map<String, dynamic>)
-          withPlusPresetGuide(PlexIptvPlaylist.fromJson(entry)),
+          if (PlexIptvPlaylist.fromJson(entry) case final playlist
+              when !isRetiredPlusPreset(playlist))
+            withPlusPresetGuide(playlist),
     ];
   } catch (_) {
     return const [];

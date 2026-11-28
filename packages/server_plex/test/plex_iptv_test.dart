@@ -268,6 +268,7 @@ https://cdn.example.com/unknown.m3u8
       expect(channels.first['ChannelNumber'], '7');
       expect(channels.first['ImageTags'], {
         'Primary': 'https://example.com/news.png',
+        'Logo': 'https://example.com/news.png',
       });
       expect(channels.first['UserData'], {'IsFavorite': true});
       expect(channels.last['UserData'], {'IsFavorite': false});

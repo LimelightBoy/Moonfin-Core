@@ -66,13 +66,6 @@ const plusUkPresets = [
     country: 'gb',
   ),
   PlusPreset(
-    'Pluto TV',
-    'UK channels, with TV guide',
-    'uk_pluto',
-    guideService: 'PlutoTV',
-    region: 'gb',
-  ),
-  PlusPreset(
     'Samsung TV Plus',
     'UK channels, with TV guide',
     'uk_samsung',
@@ -103,13 +96,6 @@ const plusUsPresets = [
     country: 'us',
   ),
   PlusPreset(
-    'Pluto TV (US)',
-    'US channels with TV guide, may not play outside the US',
-    'us_pluto',
-    guideService: 'PlutoTV',
-    region: 'us',
-  ),
-  PlusPreset(
     'Samsung TV Plus (US)',
     'US channels with TV guide, may not play outside the US',
     'us_samsung',
@@ -125,6 +111,14 @@ const plusUsPresets = [
 ];
 
 const plusPresets = [...plusUkPresets, ...plusUsPresets];
+
+/// Lists that stopped working and are dropped from saved playlists. Pluto TV
+/// now needs a signed-in account for every stream, which the public lists
+/// can't give.
+const plusRetiredPresetFiles = ['uk_pluto', 'us_pluto'];
+
+bool isRetiredPlusPreset(PlexIptvPlaylist playlist) => plusRetiredPresetFiles
+    .any((file) => playlist.url.endsWith('/streams/$file.m3u'));
 
 /// A saved playlist that is one of the presets, given the preset's current
 /// guide and channel list, so lists switched on before guides existed get

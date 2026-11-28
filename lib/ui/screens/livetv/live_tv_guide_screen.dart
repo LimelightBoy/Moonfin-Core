@@ -373,8 +373,12 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     _queueArtworkPrefetch();
     final lineupChanged = !listEquals(channelIds, _visibleChannelIds);
     _visibleChannelIds = channelIds;
+    // A selection left on a channel the filter took away is rebound as soon
+    // as the new rows have cells, not only when the lineup first changes.
+    final strandedSelection =
+        _selection != null && !channelIds.contains(_selection!.channelId);
     setState(_initializeMiniPlayerMode);
-    if (lineupChanged) {
+    if (lineupChanged || strandedSelection) {
       _refreshFocusedChannelAfterLineupChange();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _rebindSelectionAfterLineupChange();
@@ -2451,12 +2455,14 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             final program = cell.program;
             if (program == null) return;
             _showProgramDetails(program);
+          // Moonfin Plus: a channel whose guide is still loading, or has
+          // none, still tunes when picked, so a filtered lineup is never
+          // stuck on cells that do nothing.
           case GuideCellKind.gap:
           case GuideCellKind.filtered:
-            _watchChannel(channelId);
           case GuideCellKind.loading:
           case GuideCellKind.failed:
-            break;
+            _watchChannel(channelId);
         }
       },
       onTopEdge: rowIndex == 0 ? _focusWindowBarFromGrid : null,

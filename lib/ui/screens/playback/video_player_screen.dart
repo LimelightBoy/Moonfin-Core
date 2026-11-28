@@ -1118,7 +1118,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       }
     });
 
-    if (isMobilePlayback) {
+    // Moonfin Plus: Android TV and Fire TV get picture-in-picture too, so a
+    // film keeps playing in a corner after pressing Home.
+    if (isMobilePlayback ||
+        (PlatformDetection.isAndroid && PlatformDetection.isTV)) {
       _pipChangedSub = _pipService.onPiPChanged.listen(_onPiPChanged);
       _pipActionSub = _pipService.onPiPAction.listen(_onPiPAction);
       if (PlatformDetection.isAndroid) {
@@ -1273,7 +1276,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (!_isMinimizing) unawaited(_autoHdrSwitcher.restore());
     if (!_isMinimizing) TrackPicker.resetDelays();
     _themeMusicService.setExternalAudioActive(false);
-    if (!PlatformDetection.isTV) _pipService.enableAutoPiP(false);
+    _pipService.enableAutoPiP(false);
     if (_wasAlwaysOnTopOnEntry == false && _isAlwaysOnTop) {
       unawaited(_setAlwaysOnTop(false));
     }
@@ -2991,7 +2994,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       _isStopping = true;
     });
     _cancelTemporarySpeed();
-    if (!PlatformDetection.isTV) _pipService.enableAutoPiP(false);
+    _pipService.enableAutoPiP(false);
     if (_wasAlwaysOnTopOnEntry == false && _isAlwaysOnTop) {
       await _setAlwaysOnTop(false);
     }

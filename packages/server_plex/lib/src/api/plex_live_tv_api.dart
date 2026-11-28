@@ -195,6 +195,9 @@ class PlexLiveTvApi implements LiveTvApi {
     if (number != null && number.isNotEmpty) 'ChannelNumber': number,
     'ImageTags': {
       if (channel['thumb'] case final String thumb) 'Primary': thumb,
+      // Moonfin Plus: the logo, so channel cards show it rather than art.
+      if ((channel['logo'] ?? channel['thumb']) case final String logo)
+        'Logo': logo,
     },
     'UserData': {'IsFavorite': false},
   };
@@ -220,6 +223,7 @@ class PlexLiveTvApi implements LiveTvApi {
       for (final channels in results)
         for (final channel in channels)
           if (!hidden.containsKey(channel['Id']) &&
+              plexIptvLooksEnglish(channel) &&
               seen.add(plexIptvNameKey('${channel['Name'] ?? channel['Id']}')))
             {
               ...channel,
@@ -278,7 +282,7 @@ class PlexLiveTvApi implements LiveTvApi {
           'ChannelGroup': ?channel.group,
           'PlusService': channel.service ?? 'Your playlists',
           'PlusGenre': ?_genre(channel.group),
-          'ImageTags': {'Primary': ?channel.logo},
+          'ImageTags': {'Primary': ?channel.logo, 'Logo': ?channel.logo},
           'UserData': {'IsFavorite': false},
         },
     ];
