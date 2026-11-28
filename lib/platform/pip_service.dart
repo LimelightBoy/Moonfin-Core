@@ -102,6 +102,16 @@ class PipService {
     } catch (_) {}
   }
 
+  /// Lenny: shrinks the player into a corner now, from the player's button.
+  Future<bool> enterNow() async {
+    if (!PlatformDetection.isAndroid) return false;
+    try {
+      return await _androidChannel.invokeMethod<bool>('enterPiPNow') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> startIosPiP() async {
     if (!PlatformDetection.isIOS) return false;
     if (!_isIosPiPInitialized) {

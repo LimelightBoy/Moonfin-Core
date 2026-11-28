@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../widgets/plus/plus_split_screen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -207,6 +208,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   final _tvPlayPauseFocus = FocusNode(debugLabel: 'LiveTvPlayPause');
   final _tvChannelsFocus = FocusNode(debugLabel: 'LiveTvChannels');
   final _tvGuideFocus = FocusNode(debugLabel: 'LiveTvGuide');
+  final _tvSplitFocus = FocusNode(debugLabel: 'LiveTvSplitScreen');
+  final _tvPipFocus = FocusNode(debugLabel: 'LiveTvPictureInPicture');
   final _tvAudioFocus = FocusNode(debugLabel: 'LiveTvAudio');
   final _tvSubtitleFocus = FocusNode(debugLabel: 'LiveTvSubtitle');
   final _tvRecordFocus = FocusNode(debugLabel: 'LiveTvRecord');
@@ -283,6 +286,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvPlayPauseFocus.addListener(_onControlFocusChanged);
     _tvChannelsFocus.addListener(_onControlFocusChanged);
     _tvGuideFocus.addListener(_onControlFocusChanged);
+    _tvSplitFocus.addListener(_onControlFocusChanged);
+    _tvPipFocus.addListener(_onControlFocusChanged);
     _tvAudioFocus.addListener(_onControlFocusChanged);
     _tvSubtitleFocus.addListener(_onControlFocusChanged);
     _tvRecordFocus.addListener(_onControlFocusChanged);
@@ -374,6 +379,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvPlayPauseFocus.removeListener(_onControlFocusChanged);
     _tvChannelsFocus.removeListener(_onControlFocusChanged);
     _tvGuideFocus.removeListener(_onControlFocusChanged);
+    _tvSplitFocus.removeListener(_onControlFocusChanged);
+    _tvPipFocus.removeListener(_onControlFocusChanged);
     _tvAudioFocus.removeListener(_onControlFocusChanged);
     _tvSubtitleFocus.removeListener(_onControlFocusChanged);
     _tvRecordFocus.removeListener(_onControlFocusChanged);
@@ -387,6 +394,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvPlayPauseFocus.dispose();
     _tvChannelsFocus.dispose();
     _tvGuideFocus.dispose();
+    _tvSplitFocus.dispose();
+    _tvPipFocus.dispose();
     _tvAudioFocus.dispose();
     _tvSubtitleFocus.dispose();
     _tvRecordFocus.dispose();
@@ -1262,6 +1271,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     });
   }
 
+  /// Lenny: split screen and picture-in-picture buttons, on Android TVs.
+  bool get _lennyTvButtons =>
+      PlatformDetection.isTV && PlatformDetection.isAndroid;
+
   /// OSD controls in visual order. Audio/subtitle only participate when their
   /// buttons are shown, so arrow navigation never lands on a hidden control.
   List<FocusNode> get _osdFocusOrder => [
@@ -1270,6 +1283,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_canRewind) ...[_tvSkipForwardFocus, _tvJumpToLiveFocus],
     _tvChannelsFocus,
     _tvGuideFocus,
+    if (_lennyTvButtons) ...[_tvSplitFocus, _tvPipFocus],
     if (_streamsOfType('Audio').length > 1) _tvAudioFocus,
     if (_hasSubtitleChoices) _tvSubtitleFocus,
     _tvBitrateFocus,
@@ -2673,6 +2687,27 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
             tooltip: l10n.guide,
             onPressed: () => unawaited(_showChannelPicker()),
           ),
+          if (_lennyTvButtons) ...[
+            const SizedBox(width: AppSpacing.spaceSm),
+            _buildOverlayControlButton(
+              focusNode: _tvSplitFocus,
+              icon: PlusSplitScreen.instance.active
+                  ? Icons.vertical_split
+                  : Icons.vertical_split_outlined,
+              tooltip: 'Split screen',
+              onPressed: () {
+                _hideTimer?.cancel();
+                unawaited(showPlusSplitScreenMenu(context));
+              },
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            _buildOverlayControlButton(
+              focusNode: _tvPipFocus,
+              icon: Icons.picture_in_picture_alt_rounded,
+              tooltip: 'Picture in picture',
+              onPressed: () => unawaited(_pipService.enterNow()),
+            ),
+          ],
           if (PlatformDetection.isMobile) ...[
             const SizedBox(width: AppSpacing.spaceSm),
             _buildOverlayControlButton(

@@ -656,6 +656,11 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     }
                     result.success(true)
                 }
+                // Lenny: the player's picture-in-picture button.
+                "enterPiPNow" -> {
+                    pipEnabled = true
+                    result.success(requestEnterPiPIfEligible())
+                }
                 "updatePiPActions" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         isInPictureInPictureMode
@@ -1136,12 +1141,15 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
         // A dream or a call taking the foreground never reaches here, which
         // is what separates walking away from the screensaver coming on. PiP
         // keeps the player on screen, so that is not walking away either.
-        if (!requestEnterPiPIfEligible()) {
+        // Lenny: on a TV, picture-in-picture only starts from its button,
+        // never by itself on leaving.
+        if (isTvDevice() == true || !requestEnterPiPIfEligible()) {
             methodChannel?.invokeMethod("onUserLeftApp", null)
         }
     }
 
     override fun onPictureInPictureRequested(): Boolean {
+        if (isTvDevice() == true) return false
         return requestEnterPiPIfEligible()
     }
 
@@ -1230,7 +1238,7 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
         builder.setActions(listOf(action))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(pipEnabled)
+            builder.setAutoEnterEnabled(pipEnabled && isTvDevice() != true)
             builder.setSeamlessResizeEnabled(true)
         }
 

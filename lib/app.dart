@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'ui/widgets/plus/plus_split_screen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart'
     show kBackMouseButton, kForwardMouseButton;
@@ -383,8 +384,10 @@ class _MoonfinAppState extends State<MoonfinApp> {
                   builder: (context, _) {
                     // Read here rather than hoisted above the builder, so a
                     // change to the interface layout override is picked up.
+                    // Lenny: split screen with an HDMI input puts the whole
+                    // app in one half of the screen.
                     final mainChild = PlatformDetection.isTV
-                        ? TvUiScale(child: overlay)
+                        ? TvUiScale(child: PlusSplitScreenHost(child: overlay))
                         : overlay;
                     final scale = _prefs
                         .get(UserPreferences.desktopUiScale)

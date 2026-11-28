@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../widgets/plus/plus_split_screen.dart';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
@@ -6536,7 +6537,33 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               extent: secondaryExtent,
               tooltip: _tooltipMessage(l10n.playbackInformation, shortcut: 'I'),
             ),
+          if (shows(OsdButton.splitScreen) &&
+              PlatformDetection.isAndroid &&
+              PlatformDetection.isTV)
+            OsdButton.splitScreen: _controlButton(
+              PlusSplitScreen.instance.active
+                  ? Icons.vertical_split
+                  : Icons.vertical_split_outlined,
+              onPressed: () {
+                unawaited(showPlusSplitScreenMenu(context));
+              },
+              size: secondaryIconSize,
+              extent: secondaryExtent,
+              tooltip: 'Split screen',
+            ),
           if (shows(OsdButton.pictureInPicture) &&
+              PlatformDetection.isAndroid &&
+              PlatformDetection.isTV)
+            OsdButton.pictureInPicture: _controlButton(
+              Icons.picture_in_picture_alt_rounded,
+              onPressed: () {
+                unawaited(_pipService.enterNow());
+              },
+              size: secondaryIconSize,
+              extent: secondaryExtent,
+              tooltip: 'Picture in picture',
+            )
+          else if (shows(OsdButton.pictureInPicture) &&
               !_castOwnsTransport &&
               (_activeHtmlVideoBackend?.supportsPictureInPicture ?? false))
             OsdButton.pictureInPicture: _controlButton(

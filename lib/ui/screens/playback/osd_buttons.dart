@@ -23,6 +23,7 @@ enum OsdButton {
   subtitles('subtitles'),
   quickSubtitles('quickSubtitles'),
   markIntro('markIntro'),
+  splitScreen('splitScreen'),
   audio('audio'),
   castAndCrew('castAndCrew'),
   cast('cast'),
@@ -51,7 +52,13 @@ enum OsdButton {
     OsdButton.orientation => PlatformDetection.isMobile,
     // The browser floats the video in a window of its own. Desktop apps have
     // the mini player bar instead.
-    OsdButton.pictureInPicture => PlatformDetection.isWeb,
+    // Lenny: Android TV gets the button too, since it no longer shrinks
+    // into a corner by itself.
+    OsdButton.pictureInPicture =>
+      PlatformDetection.isWeb ||
+          (PlatformDetection.isAndroid && PlatformDetection.isTV),
+    OsdButton.splitScreen =>
+      PlatformDetection.isAndroid && PlatformDetection.isTV,
     OsdButton.fullscreen => PlatformDetection.useDesktopUi,
     OsdButton.floatOnTop =>
       PlatformDetection.useDesktopUi && !PlatformDetection.isWeb,
@@ -67,6 +74,7 @@ enum OsdButton {
     OsdButton.subtitles => Icons.subtitles_outlined,
     OsdButton.quickSubtitles => Icons.closed_caption_outlined,
     OsdButton.markIntro => Icons.flag_outlined,
+    OsdButton.splitScreen => Icons.vertical_split_outlined,
     OsdButton.audio => Icons.audiotrack_outlined,
     OsdButton.castAndCrew => Icons.people_outline_rounded,
     OsdButton.cast => Icons.cast,
@@ -90,6 +98,7 @@ enum OsdButton {
     OsdButton.subtitles => l10n.subtitles,
     OsdButton.quickSubtitles => 'Subtitles on/off',
     OsdButton.markIntro => 'Mark intro',
+    OsdButton.splitScreen => 'Split screen',
     OsdButton.audio => l10n.audio,
     OsdButton.castAndCrew => l10n.castAndCrew,
     OsdButton.cast => l10n.cast,

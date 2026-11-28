@@ -47,7 +47,8 @@ object LennyHdmi {
         PlatformViewFactory(StandardMessageCodec.INSTANCE) {
         override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
             val params = args as? Map<*, *>
-            return HdmiView(context, viewId, params?.get("inputId") as? String, messenger)
+            val volume = (params?.get("volume") as? Number)?.toFloat() ?: 1f
+            return HdmiView(context, viewId, params?.get("inputId") as? String, messenger, volume)
         }
     }
 
@@ -56,9 +57,29 @@ object LennyHdmi {
         private val viewId: Int,
         inputId: String?,
         messenger: BinaryMessenger,
+        volume: Float,
     ) : PlatformView {
         private val channel = MethodChannel(messenger, CHANNEL)
-        private val tvView = TvView(context)
+        private val tvView = TvView(context).apply {
+            // Lenny keeps the remote; the input is only ever watched.
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }
+        private val viewChannel = MethodChannel(messenger, "$CHANNEL/$viewId").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setVolume" -> {
+                        val v = (call.argument<Number>("volume") ?: 1).toFloat()
+                        try {
+                            tvView.setStreamVolume(v)
+                        } catch (_: Exception) {
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
 
         private fun report(state: String, detail: Any? = null) {
             tvView.post {
@@ -100,6 +121,7 @@ object LennyHdmi {
             } else {
                 try {
                     tvView.tune(inputId, TvContract.buildChannelUriForPassthroughInput(inputId))
+                    tvView.setStreamVolume(volume)
                     report("tuning", inputId)
                 } catch (e: Exception) {
                     report("error", e.message ?: e.javaClass.simpleName)
@@ -110,6 +132,7 @@ object LennyHdmi {
         override fun getView(): View = tvView
 
         override fun dispose() {
+            viewChannel.setMethodCallHandler(null)
             try {
                 tvView.reset()
             } catch (_: Exception) {
