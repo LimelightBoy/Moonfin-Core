@@ -116,7 +116,7 @@ jobs:
   # fail on a runner without a new enough Xcode without holding up Android.
   ios:
     needs: android
-    runs-on: macos-latest
+    runs-on: macos-26
     continue-on-error: true
     timeout-minutes: 90
     steps:
@@ -126,8 +126,13 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
-      - name: Show Xcode
-        run: xcodebuild -version | tee -a "$LOG"
+      # The app's player needs the Xcode 27 compiler, as upstream builds with.
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app | tee -a "$LOG"
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version | tee -a "$LOG"
 
       - name: Resolve dependencies
         run: flutter pub get
