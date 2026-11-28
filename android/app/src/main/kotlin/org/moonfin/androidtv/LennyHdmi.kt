@@ -53,7 +53,7 @@ object LennyHdmi {
 
     private class HdmiView(
         context: Context,
-        viewId: Int,
+        private val viewId: Int,
         inputId: String?,
         messenger: BinaryMessenger,
     ) : PlatformView {
