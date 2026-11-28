@@ -1616,6 +1616,69 @@ void main() {
     },
   );
 
+  test('TheIntroDB is asked with the next id when the first has nothing', () async {
+    final plex = Dio()
+      ..interceptors.add(
+        _FakeServer((options, handler) {
+          final metadata = options.path == '/library/metadata/900'
+              ? {
+                  'ratingKey': '900',
+                  'type': 'show',
+                  'Guid': [
+                    {'id': 'tvdb://81189'},
+                    {'id': 'tmdb://1396'},
+                  ],
+                }
+              : {
+                  'ratingKey': '3061',
+                  'type': 'episode',
+                  'grandparentRatingKey': '900',
+                  'parentIndex': 1,
+                  'index': 3,
+                };
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              data: {
+                'MediaContainer': {
+                  'Metadata': [metadata],
+                },
+              },
+            ),
+          );
+        }),
+      );
+    final asked = <Map<String, dynamic>>[];
+    final tidb = Dio(
+      BaseOptions(validateStatus: (status) => status != null && status < 500),
+    )..interceptors.add(
+        _FakeServer((options, handler) {
+          asked.add(options.queryParameters);
+          final byTmdb = options.queryParameters.containsKey('tmdb_id');
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: byTmdb ? 200 : 404,
+              data: byTmdb
+                  ? {
+                      'intro': [
+                        {'start_ms': 1000, 'end_ms': 31000},
+                      ],
+                    }
+                  : {'error': 'not found'},
+            ),
+          );
+        }),
+      );
+    final api = PlexItemsApi(plex, introDb: TheIntroDb(tidb));
+
+    final segments = await api.getMediaSegments('3061');
+
+    expect(asked.map((q) => q.keys.first), ['tvdb_id', 'tmdb_id']);
+    expect(segments.map((s) => s['Type']), ['Intro']);
+    expect(TheIntroDb.lastLookup, contains('tmdb_id 1396: found Intro'));
+  });
+
   test('intro and credits markers become skip segments', () async {
     final (dio, requests) = _recordingDio({
       'Metadata': [

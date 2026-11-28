@@ -1,4 +1,4 @@
-name: Moonfin Plus (Android)
+name: Lenny (Android)
 
 # Builds the Moonfin Plus APK for Fire TV and Google TV on every push to main,
 # and publishes it as the latest GitHub release so it can be installed with:
@@ -22,7 +22,7 @@ env:
   # A separate application id and name, so it installs next to the official
   # Moonfin instead of replacing it.
   MOONFIN_TEST_ID_SUFFIX: .plus
-  MOONFIN_APP_NAME: Moonfin Plus
+  MOONFIN_APP_NAME: Lenny
   LOG: ${{ github.workspace }}/build.log
 
 jobs:
@@ -47,7 +47,7 @@ jobs:
         run: |
           base=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')
           echo "name=${base}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-          echo "Moonfin Plus ${base}.${{ github.run_number }}" | tee -a "$LOG"
+          echo "Lenny ${base}.${{ github.run_number }}" | tee -a "$LOG"
 
       - name: Plex package tests
         working-directory: packages/server_plex
@@ -85,15 +85,18 @@ jobs:
             --build-number "${{ github.run_number }}" \
             --dart-define=DISTRIBUTION_CHANNEL=apk 2>&1 | tee -a "$LOG"
           cp build/app/outputs/flutter-apk/app-mobile-release.apk MoonfinPlus.apk
+          # The same file under the new name. MoonfinPlus.apk stays so the
+          # old download link keeps working.
+          cp MoonfinPlus.apk Lenny.apk
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${{ steps.version.outputs.name }}"
-          gh release create "$tag" MoonfinPlus.apk \
+          gh release create "$tag" Lenny.apk MoonfinPlus.apk \
             --target "$GITHUB_SHA" \
-            --title "Moonfin Plus ${{ steps.version.outputs.name }}" \
+            --title "Lenny ${{ steps.version.outputs.name }}" \
             --notes "$(git log -1 --format=%B)" \
             --latest
           gh release delete build-log --yes --cleanup-tag || true

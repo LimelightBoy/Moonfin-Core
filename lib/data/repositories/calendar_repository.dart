@@ -6,6 +6,8 @@ import 'package:server_core/server_core.dart';
 
 import '../models/calendar_entry.dart';
 import '../services/moonbase_endpoint.dart';
+import '../services/plus_calendar.dart';
+import '../services/plus_tmdb.dart';
 
 enum CalendarProblem {
   adminsOnly,
@@ -135,6 +137,23 @@ class CalendarRepository {
   ) async {
     final ep = await moonbaseEndpoint(_client, _dio);
     if (ep == null) {
+      // Lenny: no Moonbase, so the shows on the server are looked up on TMDB.
+      if (PlusTmdb.instance.hasKey) {
+        try {
+          final entries = [
+            ...await PlusCalendar.instance.load(
+              _client,
+              start: start,
+              end: end,
+            ),
+          ];
+          entries.sort(compareCalendarEntries);
+          return CalendarResult(entries);
+        } catch (e) {
+          debugPrint('[Calendar] Lenny calendar failed: $e');
+          return const CalendarResult([], problem: CalendarProblem.failed);
+        }
+      }
       return const CalendarResult([], problem: CalendarProblem.notConfigured);
     }
     // Sonarr's range is in UTC, so a day either side keeps evening episodes
@@ -257,7 +276,11 @@ class CalendarRepository {
   Future<Set<String>> reminderKeys({bool refresh = false}) async {
     if (!refresh && _reminderKeys != null) return _reminderKeys!;
     final ep = await moonbaseEndpoint(_client, _dio);
-    if (ep == null) return const {};
+    if (ep == null) {
+      final keys = PlusCalendar.instance.reminderKeys();
+      _reminderKeys = keys;
+      return keys;
+    }
     try {
       final response = await _dio.get<dynamic>(
         '${ep.base}/Moonfin/Calendar/Reminders',
@@ -282,6 +305,11 @@ class CalendarRepository {
   Future<bool> setReminder(CalendarEntry entry, bool on) async {
     final key = entry.reminderKey;
     final ep = await moonbaseEndpoint(_client, _dio);
+    if (key != null && ep == null) {
+      final set = await PlusCalendar.instance.setReminder(entry, on);
+      _reminderKeys = PlusCalendar.instance.reminderKeys();
+      return set;
+    }
     if (key == null || ep == null) return false;
     final keys = await reminderKeys();
     if (on) {

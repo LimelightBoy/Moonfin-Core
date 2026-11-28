@@ -10,8 +10,14 @@ import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
 import 'emulator_cores_screen.dart';
 import '../../widgets/plus_vpn_chip.dart';
+import 'dart:math';
+import 'package:server_core/server_core.dart';
+import '../../../data/services/plus_calendar.dart';
+import '../../../data/services/plus_phone_keyboard.dart';
+import '../../../data/services/plus_settings_sync.dart';
 
-/// Moonfin Plus: the M3U playlists Live TV adds to a Plex server.
+/// Lenny's own settings: Live TV playlists, games, library scans, phone
+/// alerts, phone typing and the sync between TVs.
 class LiveTvPlaylistsScreen extends StatefulWidget {
   const LiveTvPlaylistsScreen({super.key});
 
@@ -24,6 +30,128 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   late List<PlexIptvPlaylist> _playlists = readPlusIptvPlaylists(_prefs);
   late Map<String, String> _hidden = readPlusHiddenChannels(_prefs);
   late List<String> _gameFolders = readPlusGameFolders(_prefs);
+
+  List<PlexPlusSection>? _sections;
+  String? _scanMessage;
+
+  PlexMediaServerClient? get _plex {
+    if (!GetIt.instance.isRegistered<MediaServerClient>()) return null;
+    final client = GetIt.instance<MediaServerClient>();
+    return client is PlexMediaServerClient ? client : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSections();
+  }
+
+  Future<void> _loadSections() async {
+    final plex = _plex;
+    if (plex == null) return;
+    try {
+      final sections = await plex.plus.sections();
+      if (mounted) setState(() => _sections = sections);
+    } catch (_) {}
+  }
+
+  Future<void> _scan([PlexPlusSection? section]) async {
+    final plex = _plex;
+    if (plex == null) return;
+    setState(() => _scanMessage = 'Starting the scan…');
+    try {
+      final count = await plex.plus.scan(section?.key);
+      if (!mounted) return;
+      setState(
+        () => _scanMessage = section == null
+            ? 'Plex is scanning all $count libraries. New files show up in a minute or two.'
+            : 'Plex is scanning ${section.title}. New files show up in a minute or two.',
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _scanMessage =
+              "Couldn't start the scan. Only the server's owner can scan.",
+        );
+      }
+    }
+  }
+
+  Future<void> _forgetMarkedIntros() async {
+    await _prefs.set(UserPreferences.plusMarkedIntros, '');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Marked intros cleared.')),
+    );
+  }
+
+  Future<void> _editNtfyTopic() async {
+    var current = _prefs.get(UserPreferences.plusNtfyTopic).trim();
+    if (current.isEmpty) {
+      const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+      final r = Random.secure();
+      current =
+          'lenny-${List.generate(10, (_) => chars[r.nextInt(chars.length)]).join()}';
+    }
+    final topic = TextEditingController(text: current);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Phone alerts topic'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Install the free ntfy app on your phone, tap +, and subscribe '
+              'to this topic. Keep it hard to guess, since anyone who knows '
+              'it can read the alerts.',
+            ),
+            TextField(
+              controller: topic,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Topic'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(topic.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    topic.dispose();
+    if (saved == null || !mounted) return;
+    await _prefs.set(UserPreferences.plusNtfyTopic, saved);
+    setState(() {});
+  }
+
+  Future<void> _testNtfy() async {
+    final topic = _prefs.get(UserPreferences.plusNtfyTopic).trim();
+    if (topic.isEmpty) return _editNtfyTopic();
+    final sent = await sendNtfy(
+      topic,
+      title: 'Lenny',
+      message: 'Phone alerts are working.',
+      tags: 'dog',
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          sent
+              ? 'Test alert sent. Check your phone.'
+              : "Couldn't reach ntfy. Check the TV's internet connection.",
+        ),
+      ),
+    );
+  }
 
   Future<void> _saveGameFolders(List<String> folders) async {
     setState(() => _gameFolders = folders);
@@ -251,7 +379,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     return withCleanSettingsTypography(
       context,
       Scaffold(
-        appBar: buildSettingsAppBar(context, const Text('Moonfin Plus')),
+        appBar: buildSettingsAppBar(context, const Text('Lenny')),
         body: ListView(
           children: [
             const Padding(
@@ -342,7 +470,98 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 ),
               ),
             ),
+            _header('Your Plex library'),
+            ListTile(
+              leading: const Icon(Icons.radar),
+              title: const Text('Scan all libraries for new files'),
+              subtitle: Text(
+                _scanMessage ??
+                    'Asks Plex to pick up anything just added to your NAS',
+              ),
+              onTap: _plex == null ? null : () => _scan(),
+            ),
+            for (final section in _sections ?? const <PlexPlusSection>[])
+              if (section.type == 'movie' ||
+                  section.type == 'show' ||
+                  section.type == 'artist')
+                ListTile(
+                  leading: Icon(
+                    switch (section.type) {
+                      'movie' => Icons.movie_outlined,
+                      'show' => Icons.tv_outlined,
+                      _ => Icons.library_music_outlined,
+                    },
+                  ),
+                  title: Text('Scan ${section.title}'),
+                  onTap: () => _scan(section),
+                ),
+            _header('Phone alerts'),
+            ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Phone alerts topic (ntfy)'),
+              subtitle: Text(
+                _prefs.get(UserPreferences.plusNtfyTopic).trim().isEmpty
+                    ? 'Set this up to get calendar reminders on your phone'
+                    : _prefs.get(UserPreferences.plusNtfyTopic).trim(),
+              ),
+              onTap: _editNtfyTopic,
+            ),
+            ListTile(
+              leading: const Icon(Icons.send_outlined),
+              title: const Text('Send a test alert'),
+              onTap: _testNtfy,
+            ),
+            _header('Type from your phone'),
+            ValueListenableBuilder<String?>(
+              valueListenable: PlusPhoneKeyboard.instance.url,
+              builder: (context, url, _) => ListTile(
+                leading: const Icon(Icons.phone_android),
+                title: const Text('Phone keyboard'),
+                subtitle: Text(
+                  url == null
+                      ? 'Not available on this device'
+                      : 'Open a text box and scan the code above the keyboard, '
+                            'or go to $url on your phone',
+                ),
+              ),
+            ),
+            _header('Settings sync between your TVs'),
+            SwitchListTile(
+              secondary: const Icon(Icons.devices_outlined),
+              title: const Text("Keep this TV's settings separate"),
+              subtitle: const Text(
+                'Off: settings changed on one TV copy to the other when both '
+                'have Lenny open on the same Wi-Fi',
+              ),
+              value: _prefs.get(UserPreferences.plusSyncSeparate),
+              onChanged: (on) async {
+                await _prefs.set(UserPreferences.plusSyncSeparate, on);
+                if (mounted) setState(() {});
+              },
+            ),
+            ValueListenableBuilder<String>(
+              valueListenable: PlusSettingsSync.instance.status,
+              builder: (context, status, _) => ListTile(
+                leading: const Icon(Icons.sync),
+                title: const Text("Send this TV's settings now"),
+                subtitle: Text(status),
+                onTap: _prefs.get(UserPreferences.plusSyncSeparate)
+                    ? null
+                    : () => PlusSettingsSync.instance.pushNow(),
+              ),
+            ),
             _header('Intro skipping'),
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Mark an intro yourself'),
+              subtitle: const Text(
+                'In the player, press the flag button when the intro starts '
+                'and again when it ends. Lenny skips it on every episode of '
+                'that season.',
+              ),
+              onTap: _forgetMarkedIntros,
+              trailing: const Text('Clear all'),
+            ),
             ListTile(
               leading: const Icon(Icons.skip_next_outlined),
               title: const Text('Last intro lookup'),

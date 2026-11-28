@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../../data/services/plus_tmdb.dart';
+import '../../../widgets/plus/plus_studio_logos.dart';
 import 'dart:math' show Random;
 import 'dart:ui' show ImageFilter;
 import 'package:collection/collection.dart';
@@ -4818,6 +4820,10 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
           final status = item.status;
           if (item.type == 'Series' && status != null && status.isNotEmpty) {
             pieces.add(_statusBadge(context, status));
+          }
+          final plusLogos = PlusTmdb.logos(PlusTmdb.instance.peek(item));
+          if (plusLogos.isNotEmpty) {
+            pieces.add(PlusStudioLogos(urls: plusLogos));
           }
         case DetailMetadataItem.upcomingEpisodeDate:
           if (item.type == 'Series' && _vm.upcomingEpisode != null) {

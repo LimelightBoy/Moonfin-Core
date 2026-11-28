@@ -70,7 +70,7 @@ class CalendarController extends ChangeNotifier {
   List<CalendarEntry> get entries => _entries;
 
   bool get remindersEnabled =>
-      PlatformDetection.useMobileUi &&
+      (PlatformDetection.useMobileUi || _sync.plusCalendar) &&
       _prefs.get(UserPreferences.calendarReminders) &&
       _sync.calendarRemindersAvailable;
 

@@ -131,7 +131,18 @@ class PluginSyncService extends ChangeNotifier {
   /// Whether this user can open the arr calendar. Off when no Sonarr or Radarr
   /// is linked, or the admin kept the calendar to admins.
   bool _calendarAvailable = false;
-  bool get calendarAvailable => _pluginAvailable && _calendarAvailable;
+  bool get calendarAvailable =>
+      (_pluginAvailable && _calendarAvailable) || plusCalendar;
+
+  /// Lenny: with no Moonbase, the calendar is built from TMDB for the shows
+  /// on the Plex server, as long as a TMDB key is saved.
+  bool get plusCalendar =>
+      !_pluginAvailable &&
+      _prefs.get(UserPreferences.tmdbApiKey).trim().isNotEmpty;
+
+  /// Lenny: plot search and recommendations run on the device when there's
+  /// no Moonbase to do them.
+  bool get plusLocalSmarts => !_pluginAvailable;
 
   /// Whether the server can fill the external row [type] (IMDb, TMDB, MDBList
   /// Watching Now, seasonal and the calendars), which decides both whether the
@@ -181,7 +192,8 @@ class PluginSyncService extends ChangeNotifier {
   int _calendarDaysAhead = 90;
   int get calendarDaysAhead => _calendarDaysAhead;
   bool _calendarReminders = false;
-  bool get calendarRemindersAvailable => _pluginAvailable && _calendarReminders;
+  bool get calendarRemindersAvailable =>
+      (_pluginAvailable && _calendarReminders) || plusCalendar;
 
   /// Whether the plugin can read a title's Radarr/Sonarr queue, which says why
   /// a download is stuck. Older plugins, and ones without Seerr set up, leave
@@ -2449,6 +2461,22 @@ class PluginSyncService extends ChangeNotifier {
         .map((s) => _serverToClientRatingSource[s] ?? s)
         .join(',');
     _store.set(_prefs.getEffectivePreference(pref), sources);
+  }
+
+  /// Lenny: this device's settings, for the sync between TVs.
+  Map<String, dynamic> plusExportSettings() => _buildProfileFromLocal();
+
+  /// Lenny: applies settings another TV sent, the same way a server profile
+  /// is applied.
+  Future<void> plusImportSettings(Map<String, dynamic> data) async {
+    _isSyncingFromServer = true;
+    try {
+      await _prefs.batchNotifications(
+        () => _applyServerSettingsUnbatched(data),
+      );
+    } finally {
+      _isSyncingFromServer = false;
+    }
   }
 
   Map<String, dynamic> _buildProfileFromLocal() {

@@ -49,43 +49,60 @@ class TheIntroDb {
     int? episode,
     int? durationMs,
   }) async {
-    final query = <String, dynamic>{};
-    if (int.tryParse(ids['tvdb'] ?? '') case final tvdb?) {
-      query['tvdb_id'] = tvdb;
-    } else if (int.tryParse(ids['tmdb'] ?? '') case final tmdb?) {
-      query['tmdb_id'] = tmdb;
-    } else if (ids['imdb'] case final imdb? when imdb.startsWith('tt')) {
-      query['imdb_id'] = imdb;
-    } else {
+    // Every id Plex knows, tried in turn: a show listed under its TVDB id
+    // may only have timestamps submitted against its TMDB or IMDb one.
+    final candidates = <MapEntry<String, Object>>[
+      if (int.tryParse(ids['tvdb'] ?? '') case final tvdb?)
+        MapEntry('tvdb_id', tvdb),
+      if (int.tryParse(ids['tmdb'] ?? '') case final tmdb?)
+        MapEntry('tmdb_id', tmdb),
+      if (ids['imdb'] case final imdb? when imdb.startsWith('tt'))
+        MapEntry('imdb_id', imdb),
+    ];
+    if (candidates.isEmpty) {
       lastLookup =
           "Episode $season×$episode: Plex gave no TVDB, TMDB or IMDb id "
           'for this show, so TheIntroDB could not be asked. Fix the match in '
           'Plex (Fix Match, then Refresh Metadata).';
       return const [];
     }
-    if (season != null) query['season'] = season;
-    if (episode != null) query['episode'] = episode;
-    // Helps TheIntroDB pick the right cut when a show has several versions.
-    if (durationMs != null && durationMs > 0) {
-      query['duration_ms'] = durationMs;
-    }
 
-    final cacheKey = '$itemId|${query.entries.map((e) => '${e.key}=${e.value}').join('&')}';
+    final cacheKey =
+        '$itemId|${candidates.map((e) => '${e.key}=${e.value}').join('&')}'
+        '|$season|$episode';
     final cached = _cache[cacheKey];
     if (cached != null) return cached;
 
+    final tried = <String>[];
     List<Map<String, dynamic>> result = const [];
     try {
-      final response = await _dio.get<dynamic>('/media', queryParameters: query);
-      final data = response.data;
-      if (response.statusCode == 200 && data is Map) {
-        result = _parse(itemId, data, durationMs);
+      for (final id in candidates) {
+        final query = <String, dynamic>{
+          id.key: id.value,
+          'season': ?season,
+          'episode': ?episode,
+          // Helps TheIntroDB pick the right cut when a show has several
+          // versions.
+          if (durationMs != null && durationMs > 0) 'duration_ms': durationMs,
+        };
+        final response = await _dio.get<dynamic>(
+          '/media',
+          queryParameters: query,
+        );
+        final data = response.data;
+        if (response.statusCode == 200 && data is Map) {
+          result = _parse(itemId, data, durationMs);
+        }
+        final found = {for (final s in result) s['Type']}.join(', ');
+        tried.add(
+          '${id.key} ${id.value}: '
+          '${response.statusCode == 404 ? 'nothing submitted' : result.isEmpty ? 'no segments' : 'found $found'}',
+        );
+        if (result.isNotEmpty) break;
       }
-      final kinds = {for (final s in result) s['Type']}.join(', ');
       lastLookup =
-          '${query.entries.where((e) => e.key.endsWith('_id')).map((e) => '${e.key} ${e.value}').join(', ')}'
-          '${season == null ? '' : ', S$season E$episode'}: '
-          '${response.statusCode == 404 ? 'no timestamps submitted yet' : result.isEmpty ? 'no segments found' : 'found $kinds'}.';
+          '${season == null ? 'Movie' : 'S$season E$episode'} - '
+          '${tried.join('; ')}.';
     } catch (e) {
       // Offline, timed out or an unexpected reply: just no community segments.
       lastLookup = "Couldn't reach TheIntroDB: $e";

@@ -1,11 +1,12 @@
 import 'dart:async';
+import '../services/plus_smarts.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 import 'package:server_plex/server_plex.dart'
-    show plexItemToJellyfin, plexPersonToJellyfin;
+    show PlexMediaServerClient, plexItemToJellyfin, plexPersonToJellyfin;
 
 import '../../l10n/current_app_localizations.dart';
 import '../../preference/user_preferences.dart';
@@ -480,6 +481,30 @@ class SearchViewModel extends ChangeNotifier {
 
   Future<SmartSearchResults> _fetchSmartResults(String query) async {
     final pluginSync = _pluginSync;
+    // Lenny: a Plex server with no Moonbase gets plot search worked out on
+    // the device.
+    final plexClient = _client;
+    if (plexClient is PlexMediaServerClient &&
+        (pluginSync == null || pluginSync.plusLocalSmarts) &&
+        _scopedParentId == null &&
+        !query.toLowerCase().startsWith('studio:')) {
+      try {
+        final items = await PlusSmarts.search(plexClient, query)
+            .timeout(_smartTimeout);
+        return SmartSearchResults(
+          items: [
+            for (final data in items)
+              AggregatedItem(
+                id: data['Id']?.toString() ?? '',
+                serverId: _client.baseUrl,
+                rawData: data,
+              ),
+          ],
+        );
+      } catch (_) {
+        return SmartSearchResults.empty;
+      }
+    }
     if (pluginSync == null || !pluginSync.smartSearchEnabled) {
       return SmartSearchResults.empty;
     }

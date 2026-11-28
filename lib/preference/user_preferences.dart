@@ -4256,6 +4256,38 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: '',
   );
 
+  /// Lenny: intros marked by hand in the player, as JSON keyed by
+  /// `<seriesId>|<season>` with `[startMs, endMs]`.
+  static const plusMarkedIntros = Preference(
+    key: 'plus_marked_intros',
+    defaultValue: '',
+  );
+
+  /// Lenny: calendar reminders set on this device, as a JSON list of keys.
+  static const plusCalendarReminders = Preference(
+    key: 'plus_calendar_reminders',
+    defaultValue: '',
+  );
+
+  /// Lenny: the ntfy topic push alerts go to. Empty means none.
+  static const plusNtfyTopic = Preference(
+    key: 'plus_ntfy_topic',
+    defaultValue: '',
+  );
+
+  /// Lenny: keep this device's settings out of the sync between TVs.
+  static const plusSyncSeparate = Preference(
+    key: 'plus_sync_separate',
+    defaultValue: false,
+  );
+
+  /// Lenny: when this device's settings last changed, for the sync between
+  /// TVs to tell which copy is newer.
+  static const plusSettingsChangedAt = Preference(
+    key: 'plus_settings_changed_at',
+    defaultValue: 0,
+  );
+
   /// A Plex user's Library Visibility and Library Order, as JSON, since Plex
   /// has nowhere to keep them. Empty until the user saves one.
   static Preference<String> plexUserConfiguration(

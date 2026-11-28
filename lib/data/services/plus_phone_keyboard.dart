@@ -1,0 +1,199 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:custom_tv_text_field/custom_tv_text_field.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+/// Lenny: type into the TV from a phone on the same Wi-Fi. The TV serves a
+/// small web page; whatever is typed there goes straight into the text box
+/// whose on-screen keyboard is open.
+class PlusPhoneKeyboard {
+  PlusPhoneKeyboard._();
+
+  static final instance = PlusPhoneKeyboard._();
+
+  /// A fixed port, so a bookmarked page keeps working after a restart.
+  static const port = 8770;
+
+  /// A random path, so only someone who scanned the code can type.
+  final String _token = _randomToken();
+  HttpServer? _server;
+
+  /// The page's address, once the server is up and the TV has a LAN address.
+  final ValueNotifier<String?> url = ValueNotifier<String?>(null);
+
+  Future<void> start() async {
+    if (_server != null || kIsWeb) return;
+    try {
+      _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    } catch (_) {
+      // Taken by something else: a random port still works for the QR code.
+      try {
+        _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+      } catch (e) {
+        debugPrint('[PhoneKeyboard] could not start: $e');
+        return;
+      }
+    }
+    _server!.listen((request) => unawaited(_handle(request)));
+    CustomTVTextField.keyboardCompanion = (_) => const PlusPhoneKeyboardCard();
+    await refreshAddress();
+  }
+
+  /// Looks up the TV's address on the home network again, since it can
+  /// change after the Wi-Fi drops.
+  Future<void> refreshAddress() async {
+    final server = _server;
+    if (server == null) return;
+    try {
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+      );
+      for (final interface in interfaces) {
+        for (final address in interface.addresses) {
+          if (_isPrivate(address.rawAddress)) {
+            url.value = 'http://${address.address}:${server.port}/$_token';
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+    url.value = null;
+  }
+
+  static bool _isPrivate(List<int> ip) =>
+      ip[0] == 10 ||
+      (ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31) ||
+      (ip[0] == 192 && ip[1] == 168);
+
+  Future<void> _handle(HttpRequest request) async {
+    final response = request.response;
+    try {
+      final path = request.uri.path;
+      if (path == '/$_token' && request.method == 'GET') {
+        response
+          ..headers.contentType = ContentType.html
+          ..write(_page);
+      } else if (path == '/$_token/state' && request.method == 'GET') {
+        final field = CustomTVTextField.activeField.value;
+        response
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode({
+              'open': field != null,
+              'password': field?.isPassword ?? false,
+              'text': field == null || field.isPassword
+                  ? ''
+                  : field.currentText,
+            }),
+          );
+      } else if (path == '/$_token/type' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request).timeout(
+          const Duration(seconds: 5),
+        );
+        if (body.length > 4000) {
+          response.statusCode = HttpStatus.requestEntityTooLarge;
+        } else {
+          final json = jsonDecode(body) as Map;
+          final field = CustomTVTextField.activeField.value;
+          if (field == null) {
+            response.statusCode = HttpStatus.conflict;
+          } else {
+            final text = json['text'];
+            if (text is String) field.remoteSetText(text);
+            if (json['submit'] == true) field.remoteSubmit();
+          }
+        }
+      } else {
+        response.statusCode = HttpStatus.notFound;
+      }
+    } catch (_) {
+      response.statusCode = HttpStatus.badRequest;
+    }
+    await response.close();
+  }
+
+  static String _randomToken() {
+    final r = Random.secure();
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    return List.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
+  }
+
+  static const _page = '''<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lenny keyboard</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#14213d;color:#fff;margin:0;padding:24px}
+h1{font-size:22px;margin:0 0 6px}p{color:#c9d3ea;margin:0 0 18px}
+input{width:100%;box-sizing:border-box;font-size:22px;padding:14px;border-radius:12px;border:0}
+button{margin-top:14px;width:100%;font-size:20px;padding:14px;border:0;border-radius:12px;background:#f4a259;color:#14213d;font-weight:600}
+#s{margin-top:14px;font-size:15px;color:#c9d3ea}
+</style></head><body>
+<h1>Lenny keyboard</h1>
+<p>Open a text box on the TV, then type here.</p>
+<input id="t" autocomplete="off" autocapitalize="none" placeholder="Type here">
+<button id="go">Send and search</button>
+<div id="s">Connecting…</div>
+<script>
+const base=location.pathname;const t=document.getElementById('t');const s=document.getElementById('s');
+let timer=null;let typing=0;
+function send(submit){fetch(base+'/type',{method:'POST',body:JSON.stringify({text:t.value,submit:submit})}).then(r=>{s.textContent=r.status==409?'Open a text box on the TV first.':(submit?'Sent.':'Typing on the TV…');if(submit){t.value='';}}).catch(()=>{s.textContent='Can\\'t reach the TV. Is your phone on the same Wi-Fi?';});}
+t.addEventListener('input',()=>{typing=Date.now();clearTimeout(timer);timer=setTimeout(()=>send(false),150);});
+t.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send(true);}});
+document.getElementById('go').onclick=()=>send(true);
+function poll(){fetch(base+'/state').then(r=>r.json()).then(j=>{if(!j.open){s.textContent='Open a text box on the TV first.';}else{if(Date.now()-typing>2000&&document.activeElement!==t){t.value=j.text;}t.type=j.password?'password':'text';if(s.textContent.startsWith('Open')||s.textContent.startsWith('Conn'))s.textContent='Ready. Type away.';}}).catch(()=>{s.textContent='Can\\'t reach the TV. Is your phone on the same Wi-Fi?';});}
+poll();setInterval(poll,2000);
+</script></body></html>''';
+}
+
+/// The QR code shown above the TV's on-screen keyboard.
+class PlusPhoneKeyboardCard extends StatelessWidget {
+  const PlusPhoneKeyboardCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<String?>(
+      valueListenable: PlusPhoneKeyboard.instance.url,
+      builder: (context, url, _) {
+        if (url == null) return const SizedBox.shrink();
+        return Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          elevation: 6,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 120,
+                  child: QrImageView(
+                    data: url,
+                    size: 120,
+                    padding: EdgeInsets.zero,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Scan to type\nfrom your phone',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF14213D),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

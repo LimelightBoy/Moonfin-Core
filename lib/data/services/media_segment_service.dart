@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:server_core/server_core.dart';
 
@@ -34,10 +35,25 @@ class MediaSegmentService {
 
   bool get isSupported => _featureDetector.supportsSkipSegments;
 
-  Future<void> loadSegments(String itemId) async {
+  /// The episode's series and season, for intros marked by hand.
+  String? _seriesId;
+  int? _season;
+  String? _itemId;
+
+  /// Whether the playing item is an episode an intro can be marked for.
+  bool get canMarkIntro => _seriesId != null && _season != null;
+
+  Future<void> loadSegments(
+    String itemId, {
+    String? seriesId,
+    int? season,
+  }) async {
     _segments = [];
     _activeSegment = null;
     _autoSkipped.clear();
+    _itemId = itemId;
+    _seriesId = (seriesId == null || seriesId.isEmpty) ? null : seriesId;
+    _season = season;
     if (!isSupported) return;
 
     try {
@@ -46,6 +62,62 @@ class MediaSegmentService {
     } catch (_) {
       _segments = [];
     }
+    _addMarkedIntro();
+  }
+
+  Map<String, dynamic> _markedIntros() {
+    try {
+      final raw = _prefs.get(UserPreferences.plusMarkedIntros);
+      if (raw.isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  String? get _markKey =>
+      canMarkIntro ? '$_seriesId|$_season' : null;
+
+  /// A hand-marked intro fills in when neither Plex nor TheIntroDB had one.
+  void _addMarkedIntro() {
+    final key = _markKey;
+    final itemId = _itemId;
+    if (key == null || itemId == null) return;
+    if (_segments.any((s) => s.type == MediaSegmentType.intro)) return;
+    final mark = _markedIntros()[key];
+    if (mark is! List || mark.length < 2) return;
+    final start = (mark[0] as num?)?.toInt();
+    final end = (mark[1] as num?)?.toInt();
+    if (start == null || end == null || end <= start) return;
+    _segments = [
+      ..._segments,
+      MediaSegment.fromJson({
+        'Id': '$itemId-marked-intro',
+        'ItemId': itemId,
+        'Type': 'Intro',
+        'StartTicks': start * 10000,
+        'EndTicks': end * 10000,
+      }),
+    ];
+  }
+
+  /// Saves an intro marked in the player for every episode of this season,
+  /// and uses it straight away. Returns false when nothing could be saved.
+  Future<bool> saveMarkedIntro(Duration start, Duration end) async {
+    final key = _markKey;
+    if (key == null || end <= start) return false;
+    final all = _markedIntros()
+      ..[key] = [start.inMilliseconds, end.inMilliseconds];
+    await _prefs.set(UserPreferences.plusMarkedIntros, jsonEncode(all));
+    _segments = [
+      for (final s in _segments)
+        if (s.type != MediaSegmentType.intro) s,
+    ];
+    _autoSkipped.clear();
+    _activeSegment = null;
+    _addMarkedIntro();
+    return true;
   }
 
   void clear() {

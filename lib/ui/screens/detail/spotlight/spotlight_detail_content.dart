@@ -1,4 +1,6 @@
 import 'dart:async' show unawaited;
+import '../../../../data/services/plus_tmdb.dart';
+import '../../../widgets/plus/plus_studio_logos.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -945,6 +947,10 @@ class _SpotlightDetailContentState extends State<SpotlightDetailContent> {
                 ),
               ),
             );
+          }
+          final plusLogos = PlusTmdb.logos(PlusTmdb.instance.peek(item));
+          if (plusLogos.isNotEmpty) {
+            pieces.add(PlusStudioLogos(urls: plusLogos));
           }
         case DetailMetadataItem.upcomingEpisodeDate:
           if (item.type == 'Series' && _vm.upcomingEpisode != null) {

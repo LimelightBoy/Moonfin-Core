@@ -1,3 +1,5 @@
+import 'data/services/plus_phone_keyboard.dart';
+import 'data/services/plus_settings_sync.dart';
 import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
@@ -1091,6 +1093,13 @@ Future<void> _initDeferredStartupServices(UserPreferences prefs) async {
   await _detectAndApplyAudioCapabilities(prefs);
 
   unawaited(SubtitleFonts.instance.follow(prefs));
+
+  // Lenny: type into the TV from a phone, and keep the two TVs' settings in
+  // step.
+  if (PlatformDetection.isTV && PlatformDetection.isAndroid) {
+    unawaited(PlusPhoneKeyboard.instance.start());
+  }
+  unawaited(PlusSettingsSync.instance.start(prefs));
 
   try {
     await GetIt.instance<DownloadNotificationService>().initialize();

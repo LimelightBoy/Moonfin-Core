@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../data/services/plus_tmdb.dart';
+import '../../widgets/plus/plus_studio_logos.dart';
 import 'dart:ui';
 
 import '../../theme/focus_foreground.dart';
@@ -4709,6 +4711,10 @@ class DetailMetadataRow extends StatelessWidget {
           case DetailMetadataItem.status:
             if (item.type == 'Series' && item.status != null) {
               parts.add(_statusBadge(context, theme, item.status!));
+            }
+            final plusLogos = PlusTmdb.logos(PlusTmdb.instance.peek(item));
+            if (plusLogos.isNotEmpty) {
+              parts.add(PlusStudioLogos(urls: plusLogos));
             }
           case DetailMetadataItem.upcomingEpisodeDate:
             if (item.type == 'Series' && upcomingEpisode != null) {

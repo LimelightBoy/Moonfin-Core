@@ -1,0 +1,42 @@
+name: Lenny phone alerts
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lenny-alerts
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/plus
+      - name: Restore what was already sent
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: lenny-alerts-${{ github.run_id }}
+          restore-keys: lenny-alerts-
+      - name: Check Plex and send alerts
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          PLEX_URL: ${{ secrets.PLEX_URL }}
+          PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          STATE_DIR: state
+        run: python3 .github/plus/notify.py
+      - name: Remember what was sent
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: lenny-alerts-${{ github.run_id }}

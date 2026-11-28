@@ -7,6 +7,7 @@ import 'api/plex_iptv.dart';
 import 'api/plex_items_api.dart';
 import 'api/plex_live_tv_api.dart';
 import 'api/plex_playback_api.dart';
+import 'api/plex_plus_api.dart';
 import 'api/plex_trickplay_api.dart';
 
 /// The X-Plex identity every Plex request carries. Plex takes it as query
@@ -119,6 +120,9 @@ class PlexMediaServerClient extends MediaServerClient {
 
   @override
   late final AuthApi authApi = PlexAuthApi();
+
+  /// Lenny's own Plex calls: library scans, plot search and recommendations.
+  late final PlexPlusApi plus = PlexPlusApi(_dio);
 
   /// Set each time the user is checked, since a Home member can't delete.
   bool _mayDeleteMedia = false;

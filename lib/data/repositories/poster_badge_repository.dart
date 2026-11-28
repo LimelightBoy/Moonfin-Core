@@ -6,6 +6,7 @@ import 'package:server_core/server_core.dart';
 
 import '../../util/platform_detection.dart';
 import '../services/moonbase_endpoint.dart';
+import 'package:server_plex/server_plex.dart';
 
 enum PosterBadgeCorner { topLeft, topRight, bottomLeft, bottomRight }
 
@@ -180,6 +181,14 @@ class PosterBadgeRepository {
     try {
       final ep = await moonbaseEndpoint(_client, _dio);
       if (ep == null) {
+        // Lenny: no Moonbase, so a Plex server's own file details give the
+        // 4K, HDR, Dolby Vision and Atmos labels.
+        final client = _client;
+        if (client is PlexMediaServerClient) {
+          await _plusLabels(client, ids);
+          _setAvailable(true);
+          return;
+        }
         _unavailableSince = DateTime.now();
         _setAvailable(false);
         return;
@@ -223,6 +232,31 @@ class PosterBadgeRepository {
         _waiting.remove(id)?.complete();
       }
     }
+  }
+
+  /// Lenny: labels read from each item's Plex file details, a few at a
+  /// time so a screen of posters doesn't flood the server.
+  Future<void> _plusLabels(PlexMediaServerClient client, List<String> ids) async {
+    final queue = [...ids];
+    Future<void> worker() async {
+      while (queue.isNotEmpty) {
+        final id = queue.removeLast();
+        try {
+          // Only Plex's own numbered items have file details.
+          if (int.tryParse(id) == null) {
+            _badges[id] = const [];
+            continue;
+          }
+          final m = await client.plus.metadata(id);
+          _badges[id] = m == null ? const [] : plusLabelsFromPlex(m);
+          _failedAt.remove(id);
+        } catch (_) {
+          _failedAt[id] = DateTime.now();
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
   }
 
   /// The labels kept so far were worked out from the old rules. Posters keep showing
@@ -286,4 +320,41 @@ class PosterBadgeRepository {
     available.dispose();
     rulesChanged.dispose();
   }
+}
+
+/// Lenny: 4K, Dolby Vision or HDR, and Atmos, from a Plex item's first file.
+@visibleForTesting
+List<PosterBadge> plusLabelsFromPlex(Map<String, dynamic> m) {
+  final media = (m['Media'] as List? ?? const []).whereType<Map>().firstOrNull;
+  if (media == null) return const [];
+  final streams = [
+    for (final part in media['Part'] as List? ?? const [])
+      if (part is Map)
+        for (final stream in part['Stream'] as List? ?? const [])
+          if (stream is Map) stream,
+  ];
+  final video = streams.where((s) => s['streamType'] == 1).firstOrNull;
+  final audio = streams.where((s) => s['streamType'] == 2).toList();
+  final labels = <PosterBadge>[];
+  final resolution = '${media['videoResolution'] ?? ''}'.toLowerCase();
+  if (resolution == '4k' || ((video?['width'] as num?) ?? 0) >= 3800) {
+    labels.add(
+      const PosterBadge(label: '4K', color: '#F4A259', textColor: '#14213D', size: 'small'),
+    );
+  }
+  final trc = '${video?['colorTrc'] ?? ''}';
+  if (video?['DOVIPresent'] == true || video?['DOVIProfile'] != null) {
+    labels.add(const PosterBadge(label: 'DV', color: '#111111', size: 'small'));
+  } else if (trc == 'smpte2084' || trc == 'arib-std-b67') {
+    labels.add(const PosterBadge(label: 'HDR', color: '#3A86FF', size: 'small'));
+  }
+  final atmos = audio.any(
+    (s) => '${s['displayTitle'] ?? ''} ${s['extendedDisplayTitle'] ?? ''}'
+        .toLowerCase()
+        .contains('atmos'),
+  );
+  if (atmos) {
+    labels.add(const PosterBadge(label: 'ATMOS', color: '#14213D', size: 'small'));
+  }
+  return labels;
 }

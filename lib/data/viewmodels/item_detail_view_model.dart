@@ -33,6 +33,9 @@ import 'seerr_media_detail_view_model.dart';
 import 'book_browse_view_model.dart';
 import '../models/upcoming_episode_info.dart';
 import '../services/upcoming_episode_service.dart';
+import '../services/plus_tmdb.dart';
+import '../services/plus_smarts.dart';
+import 'package:server_plex/server_plex.dart' show PlexMediaServerClient;
 
 enum CollectionSortOption {
   server,
@@ -269,7 +272,45 @@ class ItemDetailViewModel extends ChangeNotifier {
   ItemDetailState get state => _state;
 
   AggregatedItem? _item;
-  AggregatedItem? get item => _item;
+
+  /// The item, with Lenny's TMDB show status filled in when the server
+  /// gave none, so every details style draws its Continuing or Ended badge.
+  AggregatedItem? get item {
+    final item = _item;
+    final status = _plusStatus;
+    if (item == null || status == null || item.status != null) return item;
+    if (identical(_plusPatchedFrom, item)) return _plusPatched;
+    _plusPatchedFrom = item;
+    return _plusPatched = AggregatedItem(
+      id: item.id,
+      serverId: item.serverId,
+      rawData: {...item.rawData, 'Status': status},
+    );
+  }
+
+  String? _plusStatus;
+  AggregatedItem? _plusPatchedFrom;
+  AggregatedItem? _plusPatched;
+
+  /// Lenny: logos of the studios and networks behind this title.
+  List<String> _plusStudioLogos = const [];
+  List<String> get plusStudioLogos => _plusStudioLogos;
+
+  Future<void> _loadPlusExtras() async {
+    final item = _item;
+    if (item == null || !PlusTmdb.instance.hasKey) return;
+    if (item.type != 'Series' && item.type != 'Movie') return;
+    try {
+      final details = await PlusTmdb.instance.forItem(item);
+      if (_isDisposed || details == null || _item?.id != item.id) return;
+      _plusStatus = item.type == 'Series'
+          ? PlusTmdb.statusLabel(details)
+          : null;
+      _plusPatchedFrom = null;
+      _plusStudioLogos = PlusTmdb.logos(details);
+      notifyListeners();
+    } catch (_) {}
+  }
 
   List<AggregatedItem> _seriesBooks = const [];
   List<AggregatedItem> get seriesBooks => _seriesBooks;
@@ -1220,6 +1261,7 @@ class ItemDetailViewModel extends ChangeNotifier {
       return load;
     }
 
+    unawaited(_loadPlusExtras());
     unawaited(forActions(_loadProbedMediaSources()));
     // Deliberately outside the Future.wait below, so a slow Seerr server never
     // holds up library content that is already here.
@@ -2690,6 +2732,22 @@ class ItemDetailViewModel extends ChangeNotifier {
               } catch (e) {
                 debugPrint('[ItemDetailViewModel] Moonbase server recommendation failed, falling back to local: $e');
               }
+            }
+          }
+
+          // Lenny: on a Plex server with no Moonbase, score the library by
+          // shared genres, cast, directors, studio and collections.
+          final plexClient = _client;
+          if (isLocal && plexClient is PlexMediaServerClient) {
+            final picks = await PlusSmarts.similar(
+              plexClient,
+              itemId,
+              limit: _similarLimit,
+            );
+            if (picks.isNotEmpty) {
+              _similar = _mapItems(picks);
+              _similarSource = SimilarSource.moonfin;
+              return;
             }
           }
 

@@ -1833,7 +1833,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _applyChapters();
     if (item is AggregatedItem) {
       _segmentService = _createSegmentService(item);
-      await _segmentService.loadSegments(item.id);
+      _introMarkStart = null;
+      await _segmentService.loadSegments(
+        item.id,
+        seriesId: item.type == 'Episode' ? item.seriesId : null,
+        season: item.type == 'Episode' ? item.parentIndexNumber : null,
+      );
     }
     unawaited(_ensureChaptersForCurrentItem());
     await trickplayLoad;
@@ -6414,6 +6419,36 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               extent: secondaryExtent,
               tooltip: l10n.subtitles,
             ),
+          if (_hasSubtitleStreams && shows(OsdButton.quickSubtitles))
+            OsdButton.quickSubtitles: _controlButton(
+              (_manager.subtitleStreamIndex ?? -1) >= 0
+                  ? Icons.closed_caption
+                  : Icons.closed_caption_off_outlined,
+              onPressed: () {
+                unawaited(_toggleSubtitlesQuick().then((_) {
+                  if (mounted) setState(() {});
+                }));
+              },
+              size: secondaryIconSize,
+              extent: secondaryExtent,
+              tooltip: (_manager.subtitleStreamIndex ?? -1) >= 0
+                  ? 'Subtitles off'
+                  : 'Subtitles on',
+            ),
+          if (_segmentService.canMarkIntro && shows(OsdButton.markIntro))
+            OsdButton.markIntro: _controlButton(
+              _introMarkStart == null
+                  ? Icons.flag_outlined
+                  : Icons.flag_rounded,
+              onPressed: () {
+                unawaited(_markIntroPressed());
+              },
+              size: secondaryIconSize,
+              extent: secondaryExtent,
+              tooltip: _introMarkStart == null
+                  ? 'Mark intro start'
+                  : 'Mark intro end',
+            ),
           if (showAudioButton && shows(OsdButton.audio))
             OsdButton.audio: _controlButton(
               Icons.audiotrack_outlined,
@@ -7809,6 +7844,71 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _showControls();
   }
 
+  /// The subtitle track a single press turns on when none was on before:
+  /// the default one, then English, then the first. Forced tracks only cover
+  /// foreign lines, so they come last.
+  int? _bestSubtitleStreamIndex() {
+    final subs = [
+      for (final s in _currentPlaybackMediaStreams())
+        if (s['Type'] == 'Subtitle' && s['Index'] is num) s,
+    ];
+    if (subs.isEmpty) return null;
+    int score(Map<String, dynamic> s) {
+      final lang = '${s['Language'] ?? ''}'.toLowerCase();
+      final english = lang.startsWith('en');
+      final forced = s['IsForced'] == true;
+      return (forced ? 0 : 4) +
+          (english ? 2 : 0) +
+          (s['IsDefault'] == true ? 1 : 0);
+    }
+    subs.sort((a, b) => score(b).compareTo(score(a)));
+    return (subs.first['Index'] as num).toInt();
+  }
+
+  /// Where the intro being marked starts, between the two presses.
+  Duration? _introMarkStart;
+
+  String _clock(Duration d) {
+    final m = d.inMinutes;
+    final sec = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$sec';
+  }
+
+  /// The first press marks where the intro starts, the second where it ends,
+  /// and that pair is saved for every episode of the season.
+  Future<void> _markIntroPressed() async {
+    final pos = _activeBackend?.position ?? _state.position;
+    final messenger = ScaffoldMessenger.of(context);
+    final start = _introMarkStart;
+    if (start == null) {
+      setState(() => _introMarkStart = pos);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Intro start marked at ${_clock(pos)}. '
+            'Press Mark intro again when the intro ends.',
+          ),
+        ),
+      );
+    } else {
+      setState(() => _introMarkStart = null);
+      final saved = await _segmentService.saveMarkedIntro(start, pos);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            saved
+                ? 'Intro saved (${_clock(start)} to ${_clock(pos)}). '
+                      'Lenny will skip it on every episode of this season.'
+                : 'The end needs to be after the start. '
+                      'Press Mark intro to start again.',
+          ),
+        ),
+      );
+    }
+    _showControls();
+  }
+
   /// One key that puts the subtitles out and back. Turning them off remembers
   /// the track, turning them on brings that track back, and with nothing to
   /// bring back the selector opens so there is always a visible response.
@@ -7821,7 +7921,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         _manager.disableSubtitles,
       );
     } else {
-      final remembered = _subtitleIndexBeforeQuickOff;
+      final remembered =
+          _subtitleIndexBeforeQuickOff ?? _bestSubtitleStreamIndex();
       if (remembered == null || remembered < 0) {
         _showTrackSelector(audio: false);
         return;

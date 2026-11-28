@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:server_plex/server_plex.dart' show PlexMediaServerClient;
+import 'plus_smarts.dart';
 import 'dart:convert';
 
 import 'package:get_it/get_it.dart';
@@ -3260,6 +3262,29 @@ class RowDataSource {
           } catch (e) {
             debugPrint('[RowDataSource] Moonbase server recommendation failed, falling back to local: $e');
           }
+        }
+      }
+
+      // Lenny: on a Plex server with no Moonbase, the library is scored on
+      // the device by shared genres, cast, directors, studio and collections.
+      final plexClient = _client;
+      if (!usedServerRecs && isLocal && plexClient is PlexMediaServerClient) {
+        try {
+          final picks = await PlusSmarts.similar(
+            plexClient,
+            baseItem.id,
+            limit: 40,
+          );
+          final filtered = _filterServerRecommendations(
+            _parseItems({'Items': picks}, serverId),
+            baseItem,
+          );
+          if (filtered.isNotEmpty) {
+            recommendedItems = filtered;
+            usedServerRecs = true;
+          }
+        } catch (e) {
+          debugPrint('[RowDataSource] Lenny recommendations failed: $e');
         }
       }
 

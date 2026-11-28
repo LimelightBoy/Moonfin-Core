@@ -635,10 +635,10 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
           () => const _ServicesScreen(),
           preview: false,
         ),
-      // Moonfin Plus: M3U channels for Live TV on Plex.
+      // Lenny's own settings.
       _SettingsCategory(
-        'Moonfin Plus',
-        'Live TV playlists and streaming service rows',
+        'Lenny',
+        'Live TV, games, library scans, phone alerts and TV sync',
         () => const LiveTvPlaylistsScreen(),
         preview: false,
       ),

@@ -28,6 +28,15 @@ enum TextFieldType {
 class CustomTVTextField extends StatefulWidget {
   static final ValueNotifier<bool> isKeyboardVisibleNotifier = ValueNotifier<bool>(false);
 
+  /// The field whose keyboard is open, so text typed somewhere else (a phone
+  /// on the same network) can be put into it.
+  static final ValueNotifier<CustomTVTextFieldState?> activeField =
+      ValueNotifier<CustomTVTextFieldState?>(null);
+
+  /// Drawn in the corner while the on-screen keyboard is open, for the app
+  /// to offer another way to type.
+  static WidgetBuilder? keyboardCompanion;
+
   /// Close handles for fields whose on-screen keyboard is open, most recent
   /// last, so a global back handler can dismiss the keyboard instead of
   /// popping the route out from under it.
@@ -320,9 +329,30 @@ class CustomTVTextFieldState extends State<CustomTVTextField>
     _notifyVisibilityChanged();
   }
 
+  /// Replaces the text, as if typed on the keyboard.
+  void remoteSetText(String value) {
+    if (!mounted) return;
+    _keyboardController.setText(value);
+  }
+
+  /// Closes the keyboard and submits, like pressing Search or Done.
+  void remoteSubmit() {
+    if (!mounted) return;
+    closeKeyboard(submit: true);
+  }
+
+  String get currentText => widget.controller.text;
+
+  bool get isPassword => widget.obscureText;
+
   void _notifyVisibilityChanged() {
     final visible = isKeyboardVisible;
     CustomTVTextField.isKeyboardVisibleNotifier.value = visible;
+    if (visible) {
+      CustomTVTextField.activeField.value = this;
+    } else if (CustomTVTextField.activeField.value == this) {
+      CustomTVTextField.activeField.value = null;
+    }
     _syncCloseHandle(visible);
     widget.onVisibilityChanged?.call(visible);
   }
@@ -551,14 +581,29 @@ class CustomTVTextFieldState extends State<CustomTVTextField>
         return Dialog(
           backgroundColor: Colors.transparent,
           insetPadding: EdgeInsets.zero,
-          child: CustomKeyboard(
-            keyboardController: _keyboardController,
-            focusNode: _keyboardFocusNode,
-            keyboardType: widget.keyboardType,
-            inputPurpose: widget.inputPurpose,
-            suggestionsBuilder: widget.suggestionsBuilder,
-            recentSuggestions: widget.recentSuggestions,
-            obscureText: widget.obscureText,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CustomKeyboard(
+                keyboardController: _keyboardController,
+                focusNode: _keyboardFocusNode,
+                keyboardType: widget.keyboardType,
+                inputPurpose: widget.inputPurpose,
+                suggestionsBuilder: widget.suggestionsBuilder,
+                recentSuggestions: widget.recentSuggestions,
+                obscureText: widget.obscureText,
+              ),
+              if (CustomTVTextField.keyboardCompanion case final companion?)
+                Positioned(
+                  top: 0,
+                  right: 16,
+                  // Sits just above the keyboard rather than over its keys.
+                  child: FractionalTranslation(
+                    translation: const Offset(0, -1.05),
+                    child: ExcludeFocus(child: companion(dialogContext)),
+                  ),
+                ),
+            ],
           ),
         );
       },
@@ -588,6 +633,9 @@ class CustomTVTextFieldState extends State<CustomTVTextField>
     }
     if (isKeyboardVisible) {
       CustomTVTextField.isKeyboardVisibleNotifier.value = false;
+    }
+    if (CustomTVTextField.activeField.value == this) {
+      CustomTVTextField.activeField.value = null;
     }
     // Unconditional, because a stale handle would close a disposed field and
     // swallow every later back press.
