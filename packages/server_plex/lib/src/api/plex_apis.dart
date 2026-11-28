@@ -216,7 +216,14 @@ class PlexUserViewsApi implements UserViewsApi {
   /// The saved order and the libraries hidden from My Media.
   final Future<UserConfiguration> Function() _config;
 
-  PlexUserViewsApi(this._dio, this._config);
+  /// Libraries the app adds beside Plex's own, like Moonfin Plus's Games.
+  final List<Map<String, dynamic>> Function()? _extraViews;
+
+  PlexUserViewsApi(
+    this._dio,
+    this._config, {
+    List<Map<String, dynamic>> Function()? extraViews,
+  }) : _extraViews = extraViews;
 
   @override
   Future<Map<String, dynamic>> getUserViews({
@@ -238,6 +245,7 @@ class PlexUserViewsApi implements UserViewsApi {
         'IsFolder': true,
         'ImageTags': <String, dynamic>{},
       },
+      ...?_extraViews?.call(),
     ];
     final config = await _config();
     final order = config.orderedViews;

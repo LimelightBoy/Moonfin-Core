@@ -4244,6 +4244,12 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: '',
   );
 
+  /// Moonfin Plus: Google Drive folder links holding games, as a JSON list.
+  static const plusGameFolders = Preference(
+    key: 'plus_game_folders',
+    defaultValue: '',
+  );
+
   /// Moonfin Plus: the channels last watched, newest first, as a JSON list.
   static const plusIptvRecentChannels = Preference(
     key: 'plus_iptv_recent_channels',

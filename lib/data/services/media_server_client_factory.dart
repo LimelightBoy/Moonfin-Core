@@ -16,7 +16,7 @@ import '../offline/connectivity_aware_media_server_client.dart';
 import '../offline/offline_catalog.dart';
 import '../repositories/offline_repository.dart';
 import 'pending_rating_store.dart';
-import 'plex_games_api.dart';
+import 'plus_drive_games_api.dart';
 import 'plus_presets.dart';
 import 'storage_path_service.dart';
 
@@ -158,7 +158,31 @@ class MediaServerClientFactory {
         return PlexMediaServerClient(
           baseUrl: baseUrl,
           deviceInfo: deviceInfo,
-          gamesApi: plexMoonbaseGamesApi,
+          // Moonfin Plus: games come from the user's Google Drive folders
+          // rather than the Moonbase server.
+          gamesApi: (_) => PlusDriveGamesApi(
+            () => readPlusGameFolders(
+              GetIt.instance.isRegistered<UserPreferences>()
+                  ? GetIt.instance<UserPreferences>()
+                  : null,
+            ),
+          ),
+          extraViews: () => readPlusGameFolders(
+            GetIt.instance.isRegistered<UserPreferences>()
+                ? GetIt.instance<UserPreferences>()
+                : null,
+          ).isEmpty
+              ? const []
+              : const [
+                  {
+                    'Id': PlusDriveGamesApi.libraryId,
+                    'Name': PlusDriveGamesApi.libraryName,
+                    'Type': 'CollectionFolder',
+                    'CollectionType': 'mixed',
+                    'IsFolder': true,
+                    'ImageTags': <String, dynamic>{},
+                  },
+                ],
           configStore: _plexConfigStore(serverId),
           iptvStore: plusIptvStore(),
         );
@@ -303,3 +327,17 @@ Future<void> writePlusIptvPlaylists(
   UserPreferences.plusIptvPlaylists,
   jsonEncode([for (final playlist in playlists) playlist.toJson()]),
 );
+
+/// Moonfin Plus: the Google Drive folder links the Games section reads.
+List<String> readPlusGameFolders(UserPreferences? prefs) {
+  final json = prefs?.get(UserPreferences.plusGameFolders);
+  if (json == null || json.isEmpty) return const [];
+  try {
+    return [for (final link in jsonDecode(json) as List) '$link'];
+  } catch (_) {
+    return const [];
+  }
+}
+
+Future<void> writePlusGameFolders(UserPreferences prefs, List<String> links) =>
+    prefs.set(UserPreferences.plusGameFolders, jsonEncode(links));

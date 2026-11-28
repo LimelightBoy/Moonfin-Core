@@ -33,13 +33,18 @@ class PlexMediaServerClient extends MediaServerClient {
   /// The user's M3U playlists and favorite channels, kept on the device.
   final PlexIptv? _iptv;
 
+  /// Libraries the app adds to the library list.
+  final List<Map<String, dynamic>> Function()? _extraViews;
+
   PlexMediaServerClient({
     required String baseUrl,
     required this.deviceInfo,
     GamesApi? Function(MediaServerClient client)? gamesApi,
     PlexUserConfigurationStore? configStore,
     PlexIptvStore? iptvStore,
+    List<Map<String, dynamic>> Function()? extraViews,
   }) : _baseUrl = baseUrl,
+       _extraViews = extraViews,
        _gamesApi = gamesApi,
        _configStore = configStore,
        _iptv = iptvStore == null ? null : PlexIptv(iptvStore),
@@ -163,6 +168,7 @@ class PlexMediaServerClient extends MediaServerClient {
     () async => _userId == null
         ? const UserConfiguration()
         : await usersApi.getUserConfiguration(),
+    extraViews: _extraViews,
   );
 
   @override

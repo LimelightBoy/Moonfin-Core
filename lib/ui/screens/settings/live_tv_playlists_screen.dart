@@ -4,9 +4,11 @@ import 'package:server_plex/server_plex.dart';
 
 import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/services/plus_presets.dart';
+import '../../../data/services/plus_drive_games_api.dart';
 import '../../../preference/user_preferences.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
+import 'emulator_cores_screen.dart';
 import '../../widgets/plus_vpn_chip.dart';
 
 /// Moonfin Plus: the M3U playlists Live TV adds to a Plex server.
@@ -21,6 +23,62 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   final _prefs = GetIt.instance<UserPreferences>();
   late List<PlexIptvPlaylist> _playlists = readPlusIptvPlaylists(_prefs);
   late Map<String, String> _hidden = readPlusHiddenChannels(_prefs);
+  late List<String> _gameFolders = readPlusGameFolders(_prefs);
+
+  Future<void> _saveGameFolders(List<String> folders) async {
+    setState(() => _gameFolders = folders);
+    await writePlusGameFolders(_prefs, folders);
+  }
+
+  Future<void> _addGameFolder() async {
+    final link = TextEditingController();
+    final added = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add a Google Drive games folder'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Paste the folder\'s link. In Google Drive, share it as '
+              '"Anyone with the link". A console folder like "Genesis" or '
+              '"Super Nintendo Roms", or a folder of console folders, works.',
+            ),
+            TextField(
+              controller: link,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Folder link',
+                hintText: 'https://drive.google.com/drive/folders/…',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (plusDriveFolderId(link.text) == null) return;
+              Navigator.of(context).pop(link.text.trim());
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    link.dispose();
+    if (added == null || !mounted) return;
+    await _saveGameFolders([
+      for (final f in _gameFolders)
+        if (plusDriveFolderId(f) != plusDriveFolderId(added)) f,
+      added,
+    ]);
+  }
 
   Future<void> _unhide(String? id) async {
     final next = id == null ? <String, String>{} : ({..._hidden}..remove(id));
@@ -248,6 +306,41 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Add a playlist'),
               subtitle: const Text('Any M3U link, with an optional TV guide'),
               onTap: _add,
+            ),
+            _header('Games'),
+            for (final folder in _gameFolders)
+              ListTile(
+                leading: const Icon(Icons.sports_esports_outlined),
+                title: Text('Drive folder ${plusDriveFolderId(folder)}'),
+                trailing: IconButton(
+                  tooltip: 'Remove',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _saveGameFolders([
+                    for (final f in _gameFolders)
+                      if (f != folder) f,
+                  ]),
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('Add a Google Drive games folder'),
+              subtitle: const Text(
+                'Games then appear under Games in the side menu',
+              ),
+              onTap: _addGameFolder,
+            ),
+            ListTile(
+              leading: const Icon(Icons.videogame_asset_outlined),
+              title: const Text('Download emulators'),
+              subtitle: const Text(
+                'Get the Super Nintendo (snes9x) and Genesis (Genesis Plus GX) '
+                'emulators, once per device',
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const EmulatorCoresScreen(),
+                ),
+              ),
             ),
             _header('Intro skipping'),
             ListTile(
