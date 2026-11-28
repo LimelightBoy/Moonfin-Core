@@ -442,6 +442,12 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
             },
         )
 
+        // Lenny: the TV's HDMI inputs inside the app, for split screen.
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            LennyHdmi.VIEW_TYPE,
+            LennyHdmi.Factory(flutterEngine.dartExecutor.binaryMessenger),
+        )
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             MediaStoreHelper.CHANNEL,
@@ -466,6 +472,14 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 "setProcessState" -> {
                     exitHistory.setAppState(call.argument<String>("state") ?: "")
                     result.success(null)
+                }
+                // Lenny: the TV's own inputs, for the HDMI split screen test.
+                "listTvInputs" -> {
+                    try {
+                        result.success(LennyHdmi.inputs(this))
+                    } catch (e: Exception) {
+                        result.error("tv_inputs", e.message, null)
+                    }
                 }
                 "isTvDevice" -> {
                     result.success(isTvDevice())

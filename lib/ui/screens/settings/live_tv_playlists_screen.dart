@@ -9,6 +9,7 @@ import '../../../preference/user_preferences.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
 import 'emulator_cores_screen.dart';
+import 'plus_hdmi_test_screen.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import 'dart:math';
 import 'package:server_core/server_core.dart';
@@ -522,6 +523,20 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                       ? 'Not available on this device'
                       : 'Open a text box and scan the code above the keyboard, '
                             'or go to $url on your phone',
+                ),
+              ),
+            ),
+            _header('Split screen'),
+            ListTile(
+              leading: const Icon(Icons.settings_input_hdmi),
+              title: const Text('HDMI split screen test'),
+              subtitle: const Text(
+                'Checks whether this TV lets Lenny show your console or PC '
+                'next to a video',
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PlusHdmiTestScreen(),
                 ),
               ),
             ),
