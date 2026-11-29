@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../data/services/plus_free_rows.dart';
+import '../playback/plus_direct_player_screen.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -6238,7 +6240,12 @@ class _ContentRowsState extends State<_ContentRows>
                               ? null
                               : cardTitle),
                     showLabel: !isWatchingNow && !isCarousel,
-                    imageOverlays: isWatchingNow
+                    imageOverlays: row.id == 'lennyTop10'
+                        ? [
+                            ...mergedServerCountOverlays(context, item),
+                            _lennyRankOverlay(item),
+                          ]
+                        : isWatchingNow
                         ? _buildWatchingNowOverlays(item, l10n)
                         : (isSeerrGenreCard
                             ? [Positioned.fill(child: SeerrGenreLabel(name: item.name))]
@@ -6474,6 +6481,37 @@ class _ContentRowsState extends State<_ContentRows>
     );
   }
 
+
+  /// Lenny: the big outlined rank number on a "Top 10 in Lenny" poster.
+  Widget _lennyRankOverlay(AggregatedItem item) {
+    final rank = '${item.rawData['LennyRank'] ?? ''}';
+    const style = TextStyle(
+      fontSize: 64,
+      height: 1,
+      fontWeight: FontWeight.w900,
+      letterSpacing: -2,
+    );
+    return Positioned(
+      left: 4,
+      bottom: 2,
+      child: IgnorePointer(
+        child: Stack(
+          children: [
+            Text(
+              rank,
+              style: style.copyWith(
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 4
+                  ..color = const Color(0xFF0C0C10),
+              ),
+            ),
+            Text(rank, style: style.copyWith(color: const Color(0xFFF4A259))),
+          ],
+        ),
+      ),
+    );
+  }
 
   List<Widget> _buildWatchingNowOverlays(
     AggregatedItem item,
@@ -6897,6 +6935,44 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   static void _navigateToSeerrItem(BuildContext context, AggregatedItem item) {
+    // Lenny: free films from the Internet Archive and studios' YouTube
+    // channels.
+    final external = item.rawData['PlusExternal'] as String?;
+    final externalId = item.rawData['PlusExternalId'] as String?;
+    if (external != null && externalId != null) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final navigator = Navigator.of(context);
+      if (external == 'youtube') {
+        unawaited(
+          PlusFreeRows.openYouTube(externalId).then((ok) {
+            if (!ok) {
+              messenger?.showSnackBar(
+                const SnackBar(content: Text("YouTube isn't installed on this device")),
+              );
+            }
+          }),
+        );
+      } else {
+        unawaited(
+          PlusFreeRows.archiveVideoUrl(externalId).then((url) {
+            if (url == null) {
+              messenger?.showSnackBar(
+                const SnackBar(content: Text("This film couldn't be found on the Internet Archive")),
+              );
+              return;
+            }
+            unawaited(
+              navigator.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlusDirectPlayerScreen(url: url, title: item.name),
+                ),
+              ),
+            );
+          }),
+        );
+      }
+      return;
+    }
     // Moonfin Plus: a title from a streaming service row opens that
     // service's app.
     final streaming = plusStreamingServiceNamed(

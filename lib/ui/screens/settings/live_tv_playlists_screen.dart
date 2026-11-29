@@ -17,6 +17,10 @@ import 'package:server_core/server_core.dart';
 import '../../../data/services/plus_calendar.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import '../../../data/services/plus_settings_sync.dart';
+import '../../../data/services/plus_look.dart';
+import '../../../data/services/plus_startup.dart';
+import '../../theme/app_theme_controller.dart';
+import '../../../preference/preference_constants.dart';
 
 /// Lenny's own settings: Live TV playlists, games, library scans, phone
 /// alerts, phone typing and the sync between TVs.
@@ -371,9 +375,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final presetUrls = {
-      for (final preset in [...plusUkPresets, ...plusUsPresets]) preset.url,
-    };
+    final presetUrls = {for (final preset in plusPresets) preset.url};
     final custom = [
       for (final playlist in _playlists)
         if (!presetUrls.contains(playlist.url)) playlist,
@@ -382,7 +384,18 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
       context,
       Scaffold(
         appBar: buildSettingsAppBar(context, const Text('Lenny')),
-        body: ListView(
+        // A strong orange highlight, so it's clear which row the remote is on.
+        body: Theme(
+          data: Theme.of(context).copyWith(
+            focusColor: const Color(0xFFF4A259).withValues(alpha: 0.38),
+            hoverColor: const Color(0xFFF4A259).withValues(alpha: 0.18),
+            listTileTheme: Theme.of(context).listTileTheme.copyWith(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          child: ListView(
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -392,6 +405,86 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 'the home screen.',
               ),
             ),
+            _header('Look and speed'),
+            SwitchListTile(
+              secondary: const Icon(Icons.bolt),
+              title: const Text('Snappy mode'),
+              subtitle: const Text(
+                'Solid panels instead of frosted glass, quicker animations and '
+                'no settings preview, so menus keep up with the remote',
+              ),
+              value: _prefs.get(UserPreferences.plusSnappy),
+              onChanged: (on) async {
+                await PlusLook.applySnappy(_prefs, on);
+                if (mounted) setState(() {});
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.movie_filter_outlined),
+              title: const Text('Use the Lenny Cinema look'),
+              subtitle: const Text(
+                'Dark and flat with orange highlights, the menu along the top '
+                'and a big banner on Home. Change it back in Appearance.',
+              ),
+              onTap: () async {
+                await PlusLook.applyCinemaLayout(_prefs);
+                if (!mounted) return;
+                try {
+                  await AppThemeScope.of(context).applyThemeSelection(
+                    _prefs,
+                    VisualThemeId.lennyCinema,
+                  );
+                } catch (_) {}
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Lenny Cinema is on.')),
+                );
+              },
+            ),
+            ValueListenableBuilder<int?>(
+              valueListenable: PlusStartup.lastStartMs,
+              builder: (context, ms, _) => ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: const Text('Last start-up'),
+                subtitle: Text(
+                  ms == null
+                      ? 'Not timed yet. Restart Lenny to see it.'
+                      : 'Home was ready ${(ms / 1000).toStringAsFixed(1)} seconds after Lenny opened',
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.skip_next_outlined),
+              title: const Text('Next episode screen'),
+              subtitle: Text(
+                switch (_prefs.get(UserPreferences.plusNextUpSeconds)) {
+                  0 => 'At the very end, or when the credits start',
+                  final s => '$s seconds before the end',
+                },
+              ),
+              onTap: () async {
+                const options = [10, 15, 30, 0];
+                final now = _prefs.get(UserPreferences.plusNextUpSeconds);
+                final next = options[(options.indexOf(now) + 1) % options.length];
+                await _prefs.set(UserPreferences.plusNextUpSeconds, next);
+                if (mounted) setState(() {});
+              },
+            ),
+            _header('Home rows'),
+            for (final (pref, title, note) in [
+              (UserPreferences.plusRowTop10, 'Top 10 in Lenny', 'Your most watched films and shows'),
+              (UserPreferences.plusRowClassics, 'Free classics', 'Public-domain films from the Internet Archive'),
+              (UserPreferences.plusRowYouTube, 'Free films on YouTube', "Full films from studios' own channels"),
+            ])
+              SwitchListTile(
+                title: Text(title),
+                subtitle: Text(note),
+                value: _prefs.get(pref),
+                onChanged: (on) async {
+                  await _prefs.set(pref, on);
+                  if (mounted) setState(() {});
+                },
+              ),
             _header('Connection'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -412,9 +505,27 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               onTap: _editTmdbKey,
             ),
             _header('Free channels in the UK'),
-            ..._presetTiles(plusUkPresets, first: true),
+            ..._presetTiles(
+              PlusPresetStatus.live(plusUkPresets),
+              first: true,
+            ),
             _header('Free channels in the US'),
-            ..._presetTiles(plusUsPresets),
+            ..._presetTiles(PlusPresetStatus.live(plusUsPresets)),
+            _header('Free channels by type'),
+            ..._presetTiles(PlusPresetStatus.live(plusTypePresets)),
+            if (PlusPresetStatus.plutoWorks) ...[
+              _header('Pluto TV (working again)'),
+              ..._presetTiles(plusPlutoPresets),
+            ],
+            if (PlusPresetStatus.checkedAt case final at?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Text(
+                  'Built-in lists last checked $at.'
+                  '${PlusPresetStatus.dead.isEmpty ? ' All working.' : ' ${PlusPresetStatus.dead.length} no longer load and are hidden.'}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             _header('Your playlists'),
             for (final playlist in custom)
               ListTile(
@@ -630,6 +741,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

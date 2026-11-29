@@ -125,6 +125,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     if (id == ThemeRegistry.moonfinId) return 0;
     if (id == ThemeRegistry.neonPulseId) return 1;
     if (id == ThemeRegistry.glassId) return 2;
+    if (id == ThemeRegistry.lennyCinemaId) return -1;
     if (id == ThemeRegistry.eightbitHeroId) return 3;
     return 4;
   }

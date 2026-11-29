@@ -4263,6 +4263,31 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: '',
   );
 
+  /// Lenny: how many seconds before the end the next-episode screen shows.
+  /// 0 keeps the old behaviour (the very end, or the credits).
+  static const plusNextUpSeconds = Preference(
+    key: 'plus_next_up_seconds',
+    defaultValue: 15,
+  );
+
+  /// Lenny: home rows that can be switched off in Settings > Lenny.
+  static const plusRowTop10 = Preference(key: 'plus_row_top10', defaultValue: true);
+  static const plusRowClassics = Preference(key: 'plus_row_classics', defaultValue: true);
+  static const plusRowYouTube = Preference(key: 'plus_row_youtube', defaultValue: true);
+
+  /// Lenny: lighter visuals so menus move quickly on a TV.
+  static const plusSnappy = Preference(
+    key: 'plus_snappy',
+    defaultValue: true,
+  );
+
+  /// Lenny: a poster address with {imdb} or {tmdb} in it, such as RPDB's or
+  /// BetterPoster's. Empty uses Plex's own posters.
+  static const plusPosterTemplate = Preference(
+    key: 'plus_poster_template',
+    defaultValue: '',
+  );
+
   /// Lenny: calendar reminders set on this device, as a JSON list of keys.
   static const plusCalendarReminders = Preference(
     key: 'plus_calendar_reminders',

@@ -43,12 +43,15 @@ class PlexMediaServerClient extends MediaServerClient {
     GamesApi? Function(MediaServerClient client)? gamesApi,
     PlexUserConfigurationStore? configStore,
     PlexIptvStore? iptvStore,
+    String? iptvCacheDir,
     List<Map<String, dynamic>> Function()? extraViews,
   }) : _baseUrl = baseUrl,
        _extraViews = extraViews,
        _gamesApi = gamesApi,
        _configStore = configStore,
-       _iptv = iptvStore == null ? null : PlexIptv(iptvStore),
+       _iptv = iptvStore == null
+           ? null
+           : PlexIptv(iptvStore, null, iptvCacheDir),
        _dio = Dio(
          BaseOptions(
            baseUrl: baseUrl,

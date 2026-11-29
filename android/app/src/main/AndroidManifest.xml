@@ -167,6 +167,9 @@
         </intent>
         <!-- Moonfin Plus: streaming service apps the home rows open. -->
         <package android:name="com.expressvpn.vpn"/>
+        <package android:name="com.google.android.youtube.tv"/>
+        <package android:name="com.amazon.firetv.youtube"/>
+        <package android:name="com.google.android.youtube"/>
         <package android:name="com.netflix.ninja"/>
         <package android:name="com.netflix.mediaclient"/>
         <package android:name="com.amazon.amazonvideo.livingroom"/>

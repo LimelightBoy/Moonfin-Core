@@ -223,7 +223,7 @@ abstract class AppLocalizations {
   /// The application title
   ///
   /// In en, this message translates to:
-  /// **'Moonfin'**
+  /// **'Lenny'**
   String get appTitle;
 
   /// Badge on an anime episode that is filler, meaning it is not adapted from the source manga
@@ -355,10 +355,10 @@ abstract class AppLocalizations {
   /// Audiobookshelf sign-in: what happens when signing in with OpenID
   ///
   /// In en, this message translates to:
-  /// **'Sign in on your server\'s sign-in page in the browser. Moonfin finishes signing in once the page sends you back.'**
+  /// **'Sign in on your server\'s sign-in page in the browser. Lenny finishes signing in once the page sends you back.'**
   String get absOpenIdIntro;
 
-  /// Audiobookshelf sign-in: shown while Moonfin waits for the browser to come back from the OpenID sign-in page
+  /// Audiobookshelf sign-in: shown while Lenny waits for the browser to come back from the OpenID sign-in page
   ///
   /// In en, this message translates to:
   /// **'Finish signing in on the page that opened in your browser.'**
@@ -379,7 +379,7 @@ abstract class AppLocalizations {
   /// Audiobookshelf sign-in: the server refused the address OpenID sign-in returns to. Allowed Mobile Redirect URIs is the name of a setting in Audiobookshelf
   ///
   /// In en, this message translates to:
-  /// **'Audiobookshelf didn\'t accept Moonfin\'s sign-in address. An admin has to add {address} to Allowed Mobile Redirect URIs in Audiobookshelf\'s authentication settings.'**
+  /// **'Audiobookshelf didn\'t accept Lenny\'s sign-in address. An admin has to add {address} to Allowed Mobile Redirect URIs in Audiobookshelf\'s authentication settings.'**
   String absOpenIdRedirectRefused(String address);
 
   /// Quick Connect toggle button label
@@ -559,7 +559,7 @@ abstract class AppLocalizations {
   /// App version shown in footer
   ///
   /// In en, this message translates to:
-  /// **'Moonfin version {version}'**
+  /// **'Lenny version {version}'**
   String appVersionFooter(String version);
 
   /// Section heading for previously saved servers
@@ -655,7 +655,7 @@ abstract class AppLocalizations {
   /// Explanation when secure storage is not available
   ///
   /// In en, this message translates to:
-  /// **'Moonfin could not access your system keyring. Login can continue, but secure token storage may be unavailable until the keyring is unlocked.'**
+  /// **'Lenny could not access your system keyring. Login can continue, but secure token storage may be unavailable until the keyring is unlocked.'**
   String get secureStorageUnavailableMessage;
 
   /// Generic OK button label
@@ -967,13 +967,13 @@ abstract class AppLocalizations {
   /// Explanation under the recommendation system setting
   ///
   /// In en, this message translates to:
-  /// **'Use the Moonfin Recommends local-library algorithm, Server Recommends from your media server, or the online TMDb\'s Similarity Metrics. Note: Online recommendations require Seerr integration.'**
+  /// **'Use the Lenny Recommends local-library algorithm, Server Recommends from your media server, or the online TMDb\'s Similarity Metrics. Note: Online recommendations require Seerr integration.'**
   String get recommendationSystemSubtitle;
 
-  /// Recommendation system option: Moonfin Recommends
+  /// Recommendation system option: Lenny Recommends
   ///
   /// In en, this message translates to:
-  /// **'Moonfin Recommends'**
+  /// **'Lenny Recommends'**
   String get recommendationSystemMoonfin;
 
   /// Recommendation system option: Server Recommends
@@ -997,7 +997,7 @@ abstract class AppLocalizations {
   /// Explanation under the parental rating cap setting toggle
   ///
   /// In en, this message translates to:
-  /// **'Limit Moonfin Recommends suggestions by parental rating of target media'**
+  /// **'Limit Lenny Recommends suggestions by parental rating of target media'**
   String get recommendationsApplyParentalRatingCapSubtitle;
 
   /// Label for the Automatic/Apple/Material interface style setting
@@ -1039,7 +1039,7 @@ abstract class AppLocalizations {
   /// Subtitle for the interface layout setting
   ///
   /// In en, this message translates to:
-  /// **'Override the detected layout when this device is read wrong. Restart Moonfin for changes to take effect.'**
+  /// **'Override the detected layout when this device is read wrong. Restart Lenny for changes to take effect.'**
   String get interfaceLayoutSubtitle;
 
   /// Interface layout option: detect from the device
@@ -1195,7 +1195,7 @@ abstract class AppLocalizations {
   /// Description under custom themes section
   ///
   /// In en, this message translates to:
-  /// **'Custom themes alter visual elements across Moonfin. Choose one of these options to suit your style.'**
+  /// **'Custom themes alter visual elements across Lenny. Choose one of these options to suit your style.'**
   String get customThemeSubtitle;
 
   /// Label for the setting that picks how the on-screen keyboard looks, or whether the TV's own keyboard is used
@@ -1207,7 +1207,7 @@ abstract class AppLocalizations {
   /// Explanation under the keyboard style setting
   ///
   /// In en, this message translates to:
-  /// **'Native uses your TV\'s own keyboard. Classic is the original Moonfin keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.'**
+  /// **'Native uses your TV\'s own keyboard. Classic is the original Lenny keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.'**
   String get keyboardStyleDescription;
 
   /// Keyboard style option: the TV or device's own system keyboard
@@ -1270,16 +1270,16 @@ abstract class AppLocalizations {
   /// **'Let a connected game controller move focus and select items'**
   String get gamepadNavigationDescription;
 
-  /// Display name for the Moonfin theme
+  /// Display name for the Lenny theme
   ///
   /// In en, this message translates to:
-  /// **'Moonfin'**
+  /// **'Lenny'**
   String get themeMoonfin;
 
-  /// Preview description for the Moonfin theme
+  /// Preview description for the Lenny theme
   ///
   /// In en, this message translates to:
-  /// **'The original clean Moonfin default.'**
+  /// **'The original clean Lenny default.'**
   String get themeMoonfinSubtitle;
 
   /// Display name for the Neon Pulse theme
@@ -1447,7 +1447,7 @@ abstract class AppLocalizations {
   /// Title of exit confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Exit Moonfin?'**
+  /// **'Exit Lenny?'**
   String get exitApp;
 
   /// Body text of exit confirmation dialog
@@ -3469,7 +3469,7 @@ abstract class AppLocalizations {
   /// Shown in the car when no account is signed in
   ///
   /// In en, this message translates to:
-  /// **'Sign in to Moonfin on your phone'**
+  /// **'Sign in to Lenny on your phone'**
   String get carSignInPrompt;
 
   /// Shown in the car when the media server can't be reached
@@ -3997,7 +3997,7 @@ abstract class AppLocalizations {
   /// What Ctrl+Q does on desktop
   ///
   /// In en, this message translates to:
-  /// **'Quit Moonfin'**
+  /// **'Quit Lenny'**
   String get shortcutQuit;
 
   /// Player shortcut action
@@ -4321,7 +4321,7 @@ abstract class AppLocalizations {
   /// Body of the dialog shown on Apple TV when the user tries to open a book or comic
   ///
   /// In en, this message translates to:
-  /// **'Open it in Moonfin on a phone, tablet or computer to read it. Audiobooks still play here.'**
+  /// **'Open it in Lenny on a phone, tablet or computer to read it. Audiobooks still play here.'**
   String get bookReadingUnavailableMessage;
 
   /// Fallback message for unsupported document format
@@ -5737,7 +5737,7 @@ abstract class AppLocalizations {
   /// Description for loading animation customization settings
   ///
   /// In en, this message translates to:
-  /// **'Customize the loading animations used throughout Moonfin'**
+  /// **'Customize the loading animations used throughout Lenny'**
   String get loadingAnimationDescription;
 
   /// Subtitle header for loading animation settings
@@ -5752,10 +5752,10 @@ abstract class AppLocalizations {
   /// **'Image'**
   String get loadingAnimationImage;
 
-  /// Loading animation image option: Moonfin Logo
+  /// Loading animation image option: Lenny Logo
   ///
   /// In en, this message translates to:
-  /// **'Moonfin Logo'**
+  /// **'Lenny Logo'**
   String get loadingAnimationImageMoonfinLogo;
 
   /// Loading animation image option: Spinner
@@ -5776,10 +5776,10 @@ abstract class AppLocalizations {
   /// **'Moon Phases'**
   String get loadingAnimationImageMoonPhases;
 
-  /// Loading animation image option: Moonfin Phases in brand gradient
+  /// Loading animation image option: Lenny Phases in brand gradient
   ///
   /// In en, this message translates to:
-  /// **'Moonfin Phases'**
+  /// **'Lenny Phases'**
   String get loadingAnimationImageMoonfinPhases;
 
   /// Loading animation image option: Neonfin Phases in neon colors
@@ -7849,7 +7849,7 @@ abstract class AppLocalizations {
   /// Description when no custom mpv.conf is set
   ///
   /// In en, this message translates to:
-  /// **'Not set. Moonfin will try a default mpv.conf in app/data folders.'**
+  /// **'Not set. Lenny will try a default mpv.conf in app/data folders.'**
   String get notSetMpvConf;
 
   /// Dialog title for selecting mpv.conf
@@ -8377,7 +8377,7 @@ abstract class AppLocalizations {
   /// Note shown when the only download location Android allows is the default one
   ///
   /// In en, this message translates to:
-  /// **'Android only lets Moonfin write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.'**
+  /// **'Android only lets Lenny write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.'**
   String get downloadLocationLimitedByAndroid;
 
   /// Setting for saving to downloads folder
@@ -8929,7 +8929,7 @@ abstract class AppLocalizations {
   /// Explanation shown on the library visibility settings screen
   ///
   /// In en, this message translates to:
-  /// **'Toggle home page visibility per library. Restart Moonfin for changes to take effect.'**
+  /// **'Toggle home page visibility per library. Restart Lenny for changes to take effect.'**
   String get libraryVisibilityDescription;
 
   /// Toggle for showing library in navigation
@@ -9052,10 +9052,10 @@ abstract class AppLocalizations {
   /// **'Show the top half of the first row along the bottom of the media bar'**
   String get peekHomeRowsDescription;
 
-  /// Media bar style option: Moonfin
+  /// Media bar style option: Lenny
   ///
   /// In en, this message translates to:
-  /// **'Moonfin'**
+  /// **'Lenny'**
   String get mediaBarModeMoonfin;
 
   /// Media bar style option: MakD
@@ -9757,13 +9757,13 @@ abstract class AppLocalizations {
   /// Description under the Let TV Sleep After setting on Android TV, where the app closes
   ///
   /// In en, this message translates to:
-  /// **'Close Moonfin after this long without a button press so your TV\'s own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.'**
+  /// **'Close Lenny after this long without a button press so your TV\'s own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.'**
   String get sleepAfterIdleDescriptionAndroid;
 
   /// Description under the Let TV Sleep After setting on Apple TV, where the app stays open
   ///
   /// In en, this message translates to:
-  /// **'After this long without a button press, hand the screen back to your Apple TV\'s own screensaver and sleep setting. Moonfin stays open, so you pick up right where you left off.'**
+  /// **'After this long without a button press, hand the screen back to your Apple TV\'s own screensaver and sleep setting. Lenny stays open, so you pick up right where you left off.'**
   String get sleepAfterIdleDescriptionAppleTv;
 
   /// Setting for max age rating
@@ -9844,10 +9844,10 @@ abstract class AppLocalizations {
   /// **'Black'**
   String get screensaverBackdropBlack;
 
-  /// Screensaver backdrop: Moonfin
+  /// Screensaver backdrop: Lenny
   ///
   /// In en, this message translates to:
-  /// **'Moonfin'**
+  /// **'Lenny'**
   String get screensaverBackdropMoonfin;
 
   /// Screensaver backdrop: Calm
@@ -9874,10 +9874,10 @@ abstract class AppLocalizations {
   /// **'Additional Component'**
   String get screensaverAdditionalComponent;
 
-  /// Screensaver component: Moonfin Logo
+  /// Screensaver component: Lenny Logo
   ///
   /// In en, this message translates to:
-  /// **'Moonfin Logo'**
+  /// **'Lenny Logo'**
   String get screensaverComponentMoonfinLogo;
 
   /// Screensaver component: Runner
@@ -10882,10 +10882,10 @@ abstract class AppLocalizations {
   /// **'Cancel 4K Request'**
   String get cancelRequest4k;
 
-  /// Button to play available media in Moonfin
+  /// Button to play available media in Lenny
   ///
   /// In en, this message translates to:
-  /// **'Play in Moonfin'**
+  /// **'Play in Lenny'**
   String get playInMoonfin;
 
   /// Label above the name of whoever requested media, where the name sits on its own line
@@ -10993,7 +10993,7 @@ abstract class AppLocalizations {
   /// Snackbar when Seerr item cannot be found in Jellyfin
   ///
   /// In en, this message translates to:
-  /// **'Item not found in your Moonfin library'**
+  /// **'Item not found in your Lenny library'**
   String get itemNotFoundInLibrary;
 
   /// Snackbar when library search fails
@@ -14539,7 +14539,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminServerRebootMessage.
   ///
   /// In en, this message translates to:
-  /// **'Server reboot in progress, please restart Moonfin'**
+  /// **'Server reboot in progress, please restart Lenny'**
   String get adminServerRebootMessage;
 
   /// No description provided for @adminActiveSessions.
@@ -21217,7 +21217,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLibraryVisibilitySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Toggle home page visibility per library. Restart Moonfin for changes to take effect.'**
+  /// **'Toggle home page visibility per library. Restart Lenny for changes to take effect.'**
   String get settingsLibraryVisibilitySubtitle;
 
   /// No description provided for @settingsMediaBarAndLocalPreviews.
@@ -21463,7 +21463,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyPolicySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'How Moonfin handles your data'**
+  /// **'How Lenny handles your data'**
   String get settingsPrivacyPolicySubtitle;
 
   /// No description provided for @settingsCheckForUpdates.
@@ -21475,7 +21475,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCheckForUpdatesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Check for the latest Moonfin release'**
+  /// **'Check for the latest Lenny release'**
   String get settingsCheckForUpdatesSubtitle;
 
   /// Option label to show both progress bar and countdown timer on media segment countdown overlay
@@ -22543,13 +22543,13 @@ abstract class AppLocalizations {
   /// No description provided for @sinceYouWatchedSourceDescription.
   ///
   /// In en, this message translates to:
-  /// **'Choose recommendation source (Moonfin Recommends custom local algorithm, Server Recommends from your media server, or TMDb\'s similarity metrics. Note: Online recommendations require Seerr integration).'**
+  /// **'Choose recommendation source (Lenny Recommends custom local algorithm, Server Recommends from your media server, or TMDb\'s similarity metrics. Note: Online recommendations require Seerr integration).'**
   String get sinceYouWatchedSourceDescription;
 
   /// No description provided for @sinceYouWatchedSourceLocal.
   ///
   /// In en, this message translates to:
-  /// **'Moonfin Recommends'**
+  /// **'Lenny Recommends'**
   String get sinceYouWatchedSourceLocal;
 
   /// No description provided for @sinceYouWatchedSourceServer.
@@ -23098,7 +23098,7 @@ abstract class AppLocalizations {
   /// **'Uses a scaler made for drawn animation on animated shows and anything in the Anime genre, up to 1080p. Needs iOS, tvOS or macOS 26 and uses more power.'**
   String get upscaleAnimationLineArtSubtitle;
 
-  /// Apple TV and Mac player setting that picks the screen's peak brightness so Moonfin tone maps brighter HDR10 video to it
+  /// Apple TV and Mac player setting that picks the screen's peak brightness so Lenny tone maps brighter HDR10 video to it
   ///
   /// In en, this message translates to:
   /// **'HDR tone mapping'**
@@ -23107,7 +23107,7 @@ abstract class AppLocalizations {
   /// Description for the HDR tone mapping setting. HDR10, HDR10+, Dolby Vision, Dolby Atmos and Dolby Digital Plus are product names
   ///
   /// In en, this message translates to:
-  /// **'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Moonfin instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.'**
+  /// **'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Lenny instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.'**
   String get hdrToneMappingDescription;
 
   /// iPhone, iPad and Apple TV audio setting that renders surround sound as 3D stereo for headphones
@@ -23161,7 +23161,7 @@ abstract class AppLocalizations {
   /// No description provided for @cadenceTipSlowdownHint.
   ///
   /// In en, this message translates to:
-  /// **'Or turn on Smooth 24 fps on a 60 Hz TV in Moonfin under Playback > Quality & Decoding.'**
+  /// **'Or turn on Smooth 24 fps on a 60 Hz TV in Lenny under Playback > Quality & Decoding.'**
   String get cadenceTipSlowdownHint;
 
   /// No description provided for @useExternalPlayer.
@@ -23239,7 +23239,7 @@ abstract class AppLocalizations {
   /// No description provided for @webDiagnosticsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Moonfin Web Diagnostics'**
+  /// **'Lenny Web Diagnostics'**
   String get webDiagnosticsTitle;
 
   /// No description provided for @webDiagnosticsIntro.
@@ -23263,13 +23263,13 @@ abstract class AppLocalizations {
   /// No description provided for @webDiagnosticsMixedContentFailureBody.
   ///
   /// In en, this message translates to:
-  /// **'Moonfin detected an HTTPS page trying to call an HTTP server URL. Browsers block this request before it reaches your server.'**
+  /// **'Lenny detected an HTTPS page trying to call an HTTP server URL. Browsers block this request before it reaches your server.'**
   String get webDiagnosticsMixedContentFailureBody;
 
   /// No description provided for @webDiagnosticsCorsFailureBody.
   ///
   /// In en, this message translates to:
-  /// **'Moonfin detected a browser-level request failure that is commonly caused by missing CORS or preflight headers on the media server.'**
+  /// **'Lenny detected a browser-level request failure that is commonly caused by missing CORS or preflight headers on the media server.'**
   String get webDiagnosticsCorsFailureBody;
 
   /// Target URL shown in diagnostics summary
@@ -23353,7 +23353,7 @@ abstract class AppLocalizations {
   /// No description provided for @webDiagnosticsMixedContentFix.
   ///
   /// In en, this message translates to:
-  /// **'Fix: serve your media server or proxy endpoint via HTTPS, or load Moonfin over HTTP on trusted local networks only.'**
+  /// **'Fix: serve your media server or proxy endpoint via HTTPS, or load Lenny over HTTP on trusted local networks only.'**
   String get webDiagnosticsMixedContentFix;
 
   /// No description provided for @webDiagnosticsNoMixedContentDetected.
@@ -23887,7 +23887,7 @@ abstract class AppLocalizations {
   /// Hint under the room code field on the Watch Parties screen
   ///
   /// In en, this message translates to:
-  /// **'Pasting an invite link here works too. On a phone, the link opens Moonfin straight into the party.'**
+  /// **'Pasting an invite link here works too. On a phone, the link opens Lenny straight into the party.'**
   String get watchPartyPasteHint;
 
   /// How many people are in a room, on room cards
@@ -23971,7 +23971,7 @@ abstract class AppLocalizations {
   /// Hint under Copy invite link in the lobby
   ///
   /// In en, this message translates to:
-  /// **'Paste it in any chat. It opens a page on this server with an Open in Moonfin button.'**
+  /// **'Paste it in any chat. It opens a page on this server with an Open in Lenny button.'**
   String get watchPartyInviteHint;
 
   /// TV lobby heading over the invite QR code
@@ -26932,7 +26932,7 @@ abstract class AppLocalizations {
   /// Explanatory description under the rendering engine setting.
   ///
   /// In en, this message translates to:
-  /// **'Impeller is Flutter\'s modern GPU renderer for smoother animations and less stutter. On some TV boxes and older GPUs it can cause glitches or black video; switch it Off if you see those. Automatic picks the best default for your device. Restart Moonfin to apply.'**
+  /// **'Impeller is Flutter\'s modern GPU renderer for smoother animations and less stutter. On some TV boxes and older GPUs it can cause glitches or black video; switch it Off if you see those. Automatic picks the best default for your device. Restart Lenny to apply.'**
   String get impellerRenderingSubtitle;
 
   /// No description provided for @impellerAuto.
@@ -26962,7 +26962,7 @@ abstract class AppLocalizations {
   /// Body of the dialog shown after changing the rendering engine.
   ///
   /// In en, this message translates to:
-  /// **'Moonfin needs to restart to change the rendering engine. Close the app now, then reopen it to apply.'**
+  /// **'Lenny needs to restart to change the rendering engine. Close the app now, then reopen it to apply.'**
   String get impellerRestartMessage;
 
   /// Button that closes the app so the new rendering engine takes effect on next launch.
@@ -28060,13 +28060,13 @@ abstract class AppLocalizations {
   /// Line under the Moonbase row on the last setup wizard step
   ///
   /// In en, this message translates to:
-  /// **'A free server plugin that unlocks more of Moonfin'**
+  /// **'A free server plugin that unlocks more of Lenny'**
   String get setupMoonbaseHint;
 
   /// First line of the Moonbase dialog, followed by a list of features
   ///
   /// In en, this message translates to:
-  /// **'Moonbase is free and runs on your server. With it, Moonfin gets:'**
+  /// **'Moonbase is free and runs on your server. With it, Lenny gets:'**
   String get setupMoonbaseIntro;
 
   /// Moonbase dialog line for users who aren't a server admin, above a QR code or link to the install steps
@@ -28171,7 +28171,7 @@ abstract class AppLocalizations {
   /// **'Tabs along the bottom edge, in easy reach of your thumb.'**
   String get setupNavbarBottomHint;
 
-  /// What the Moonfin media bar style looks like
+  /// What the Lenny media bar style looks like
   ///
   /// In en, this message translates to:
   /// **'Large artwork with the title, details and overview laid over it.'**
@@ -28300,7 +28300,7 @@ abstract class AppLocalizations {
   /// Shown under transcoded options when choosing the quality of an auto-download subscription
   ///
   /// In en, this message translates to:
-  /// **'Transcoded qualities only download while Moonfin is open. Original quality also downloads in the background.'**
+  /// **'Transcoded qualities only download while Lenny is open. Original quality also downloads in the background.'**
   String get autoDownloadTranscodedForegroundNote;
 
   /// Shown under a running transcoded download that a subscription queued
@@ -28312,7 +28312,7 @@ abstract class AppLocalizations {
   /// Short note next to a followed series in a transcoded quality
   ///
   /// In en, this message translates to:
-  /// **'Downloads only while Moonfin is open'**
+  /// **'Downloads only while Lenny is open'**
   String get autoDownloadForegroundOnly;
 
   /// Title of the quality sheet when it is opened to create an auto-download subscription
@@ -28348,7 +28348,7 @@ abstract class AppLocalizations {
   /// Explains the smart downloads switch, including that watched episodes are deleted
   ///
   /// In en, this message translates to:
-  /// **'When you finish an episode on any device, Moonfin downloads the next ones. Episodes it downloads are deleted once watched.'**
+  /// **'When you finish an episode on any device, Lenny downloads the next ones. Episodes it downloads are deleted once watched.'**
   String get smartDownloadsEnableDescription;
 
   /// Setting for how many unwatched episodes of a series stay downloaded after one is watched
@@ -28492,19 +28492,19 @@ abstract class AppLocalizations {
   /// Explains the background refresh setting
   ///
   /// In en, this message translates to:
-  /// **'Allow the system to check for new episodes periodically while Moonfin is closed'**
+  /// **'Allow the system to check for new episodes periodically while Lenny is closed'**
   String get autoDownloadBackgroundRefreshSubtitle;
 
   /// Shown when iOS forbids background refresh for the app
   ///
   /// In en, this message translates to:
-  /// **'Background App Refresh is disabled for Moonfin. Enable it in iOS Settings.'**
+  /// **'Background App Refresh is disabled for Lenny. Enable it in iOS Settings.'**
   String get autoDownloadBackgroundRefreshDenied;
 
   /// Shown when Android restricts the app from running in the background
   ///
   /// In en, this message translates to:
-  /// **'Background usage is restricted for Moonfin in Android Settings.'**
+  /// **'Background usage is restricted for Lenny in Android Settings.'**
   String get autoDownloadBackgroundRestrictedAndroid;
 
   /// Button that runs a subscription check immediately
@@ -28793,7 +28793,7 @@ abstract class AppLocalizations {
   /// **'Apple TV home screen'**
   String get appleTvHomeScreen;
 
-  /// Apple TV settings label for what the tvOS home screen shows above the Moonfin icon. Top Shelf is Apple's name for that area
+  /// Apple TV settings label for what the tvOS home screen shows above the Lenny icon. Top Shelf is Apple's name for that area
   ///
   /// In en, this message translates to:
   /// **'Top Shelf'**
@@ -28802,7 +28802,7 @@ abstract class AppLocalizations {
   /// Apple TV settings subtitle for the Top Shelf option
   ///
   /// In en, this message translates to:
-  /// **'What the Apple TV home screen shows above the Moonfin icon when it is selected. This setting stays on this device.'**
+  /// **'What the Apple TV home screen shows above the Lenny icon when it is selected. This setting stays on this device.'**
   String get topShelfDescription;
 
   /// Top Shelf option that shows a carousel of the newest items from the home screen's Latest rows
@@ -28811,10 +28811,10 @@ abstract class AppLocalizations {
   /// **'Latest media'**
   String get topShelfLatestMedia;
 
-  /// Top Shelf option that shows only the static Moonfin logo banner, nothing from the library
+  /// Top Shelf option that shows only the static Lenny logo banner, nothing from the library
   ///
   /// In en, this message translates to:
-  /// **'Moonfin banner'**
+  /// **'Lenny banner'**
   String get topShelfAppBanner;
 
   /// iPhone playback setting that holds the picture back from the camera housing in landscape
@@ -29913,7 +29913,7 @@ abstract class AppLocalizations {
   /// **'The native Apple style player has no casting, audio delay or PiP button, and its rotation lock is only in Live TV'**
   String get settingsApplePlayerUiDescription;
 
-  /// Option for the regular Moonfin video player on iPhone and iPad
+  /// Option for the regular Lenny video player on iPhone and iPad
   ///
   /// In en, this message translates to:
   /// **'Standard'**
@@ -30015,7 +30015,7 @@ abstract class AppLocalizations {
   /// **'Also record the future showing to get a complete recording?'**
   String get recordPromptAlsoRecordLater;
 
-  /// Record prompt question when no future showing is known yet and Moonfin will look for one
+  /// Record prompt question when no future showing is known yet and Lenny will look for one
   ///
   /// In en, this message translates to:
   /// **'Also record a future showing automatically once one is found, to get a complete recording?'**
@@ -30081,7 +30081,7 @@ abstract class AppLocalizations {
   /// **'Record Now and {when}'**
   String recordNowAnd(String when);
 
-  /// Record prompt choice when no future showing is known yet: record now and let Moonfin find a future showing
+  /// Record prompt choice when no future showing is known yet: record now and let Lenny find a future showing
   ///
   /// In en, this message translates to:
   /// **'Record Now and Future Showing'**
@@ -30093,7 +30093,7 @@ abstract class AppLocalizations {
   /// **'Record {when} Only'**
   String recordOnlyLater(String when);
 
-  /// Record prompt choice when no future showing is known yet: skip the airing now and let Moonfin record a future showing
+  /// Record prompt choice when no future showing is known yet: skip the airing now and let Lenny record a future showing
   ///
   /// In en, this message translates to:
   /// **'Record Future Showing Only'**
@@ -30210,7 +30210,7 @@ abstract class AppLocalizations {
   /// Body of the dialog offering to add a Silo server natively instead of through its Jellyfin-compatible service
   ///
   /// In en, this message translates to:
-  /// **'This address is the Jellyfin-compatible service of {serverName}. Moonfin can connect to Silo directly at {address}, with Silo\'s own features.'**
+  /// **'This address is the Jellyfin-compatible service of {serverName}. Lenny can connect to Silo directly at {address}, with Silo\'s own features.'**
   String siloNativeOfferMessage(String serverName, String address);
 
   /// Button: add the Silo server through its native API
@@ -30225,16 +30225,16 @@ abstract class AppLocalizations {
   /// **'Keep Jellyfin'**
   String get siloNativeOfferKeep;
 
-  /// Shown when a Silo server no longer speaks the API this version of Moonfin uses (its API is newer)
+  /// Shown when a Silo server no longer speaks the API this version of Lenny uses (its API is newer)
   ///
   /// In en, this message translates to:
-  /// **'This Silo server needs a newer version of Moonfin. Update Moonfin to use it.'**
+  /// **'This Silo server needs a newer version of Lenny. Update Lenny to use it.'**
   String get siloAppUpdateRequired;
 
-  /// Shown when a Silo server's API is older than the one this version of Moonfin uses
+  /// Shown when a Silo server's API is older than the one this version of Lenny uses
   ///
   /// In en, this message translates to:
-  /// **'This Silo server is too old for this version of Moonfin. Update Silo to use it.'**
+  /// **'This Silo server is too old for this version of Lenny. Update Silo to use it.'**
   String get siloServerUpdateRequired;
 
   /// Shown when Silo refuses a request because of too many attempts (HTTP 429) without saying how long to wait
@@ -30279,10 +30279,10 @@ abstract class AppLocalizations {
   /// **'Playback isn\'t available on this Silo server.'**
   String get siloPlaybackUnavailable;
 
-  /// Player message: the Silo server no longer speaks the playback protocol this version of Moonfin uses
+  /// Player message: the Silo server no longer speaks the playback protocol this version of Lenny uses
   ///
   /// In en, this message translates to:
-  /// **'This Silo server needs a newer version of Moonfin to play.'**
+  /// **'This Silo server needs a newer version of Lenny to play.'**
   String get siloPlaybackUpdateRequired;
 
   /// Player message: an administrator ended this playback session on the Silo server
@@ -30420,7 +30420,7 @@ abstract class AppLocalizations {
   /// Explains what Unlink does on the RomM account screen
   ///
   /// In en, this message translates to:
-  /// **'Unlinking stops Moonfin from using your RomM key. The key stays in RomM until you remove it from your API tokens there.'**
+  /// **'Unlinking stops Lenny from using your RomM key. The key stays in RomM until you remove it from your API tokens there.'**
   String get rommUnlinkNote;
 
   /// Button that unlinks the user's RomM account
@@ -30444,7 +30444,7 @@ abstract class AppLocalizations {
   /// Error when the server couldn't reach RomM while linking
   ///
   /// In en, this message translates to:
-  /// **'Moonfin couldn\'t reach RomM. Try again in a moment.'**
+  /// **'Lenny couldn\'t reach RomM. Try again in a moment.'**
   String get rommUnreachable;
 
   /// Shown on the RomM account screen when the server has no RomM library
@@ -31058,7 +31058,7 @@ abstract class AppLocalizations {
   /// Calendar message when the server can't reach Sonarr and Radarr yet
   ///
   /// In en, this message translates to:
-  /// **'An admin needs to sign in to Seerr in Moonfin before the calendar can load.'**
+  /// **'An admin needs to sign in to Seerr in Lenny before the calendar can load.'**
   String get calendarProblemNeedsSeerr;
 
   /// Calendar message when the server has no Sonarr or Radarr
@@ -31979,16 +31979,16 @@ abstract class AppLocalizations {
   /// **'Show system media controls when watching on another device'**
   String get remoteMediaNotificationSubtitle;
 
-  /// Line in the Android media notification that mirrors a video another device on the same account is playing. Moonfin is the app name
+  /// Line in the Android media notification that mirrors a video another device on the same account is playing. Lenny is the app name
   ///
   /// In en, this message translates to:
-  /// **'Watching on Moonfin'**
+  /// **'Watching on Lenny'**
   String get remoteActivityWatching;
 
-  /// Line in the Android media notification that mirrors music or an audiobook another device on the same account is playing. Moonfin is the app name
+  /// Line in the Android media notification that mirrors music or an audiobook another device on the same account is playing. Lenny is the app name
   ///
   /// In en, this message translates to:
-  /// **'Listening on Moonfin'**
+  /// **'Listening on Lenny'**
   String get remoteActivityListening;
 
   /// Apple TV video playback setting label for when clicks and swipes on the Siri Remote clickpad may jump through the video

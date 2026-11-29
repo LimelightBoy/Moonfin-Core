@@ -10,7 +10,11 @@ class PlusPreset {
     this.region,
     this.onlyHosts = const [],
     this.country,
+    this.customUrl,
   });
+
+  /// A list kept somewhere other than iptv-org's streams folder.
+  final String? customUrl;
 
   final String name;
   final String note;
@@ -32,6 +36,7 @@ class PlusPreset {
   final String? country;
 
   String get url =>
+      customUrl ??
       'https://raw.githubusercontent.com/iptv-org/iptv/master/streams/$file.m3u';
 
   static const _guides =
@@ -110,15 +115,72 @@ const plusUsPresets = [
   ),
 ];
 
-const plusPresets = [...plusUkPresets, ...plusUsPresets];
+/// Lenny: channel lists by type, from iptv-org's category playlists, plus
+/// Free-TV's list of free-to-air channels from official sources.
+const plusTypePresets = [
+  PlusPreset('Movies', 'Film channels', 'cat_movies',
+      customUrl: 'https://iptv-org.github.io/iptv/categories/movies.m3u'),
+  PlusPreset('Documentary', 'Documentary channels', 'cat_documentary',
+      customUrl: 'https://iptv-org.github.io/iptv/categories/documentary.m3u'),
+  PlusPreset('Comedy', 'Comedy channels', 'cat_comedy',
+      customUrl: 'https://iptv-org.github.io/iptv/categories/comedy.m3u'),
+  PlusPreset('News', 'News channels', 'cat_news',
+      customUrl: 'https://iptv-org.github.io/iptv/categories/news.m3u'),
+  PlusPreset('Sports', 'Sports channels', 'cat_sports',
+      customUrl: 'https://iptv-org.github.io/iptv/categories/sports.m3u'),
+  PlusPreset('Kids', 'Children\'s channels', 'cat_kids',
+      customUrl: 'https://iptv-org.github.io/iptv/categories/kids.m3u'),
+  PlusPreset(
+    'Free-TV',
+    'Free-to-air channels from official sources, checked by the Free-TV project',
+    'free_tv',
+    customUrl:
+        'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8',
+  ),
+];
 
-/// Lists that stopped working and are dropped from saved playlists. Pluto TV
-/// now needs a signed-in account for every stream, which the public lists
-/// can't give.
-const plusRetiredPresetFiles = ['uk_pluto', 'us_pluto'];
+/// Pluto TV, offered again only once the update check finds its streams play
+/// without a sign-in.
+const plusPlutoPresets = [
+  PlusPreset('Pluto TV (UK)', 'UK channels, with TV guide', 'uk_pluto',
+      guideService: 'PlutoTV', region: 'gb'),
+  PlusPreset('Pluto TV (US)', 'US channels, with TV guide', 'us_pluto',
+      guideService: 'PlutoTV', region: 'us'),
+];
 
-bool isRetiredPlusPreset(PlexIptvPlaylist playlist) => plusRetiredPresetFiles
-    .any((file) => playlist.url.endsWith('/streams/$file.m3u'));
+/// What the check on the last update found, from the file the build writes:
+/// lists that no longer load, and whether Pluto TV works again.
+class PlusPresetStatus {
+  static Set<String> dead = const {};
+  static bool plutoWorks = false;
+  static String? checkedAt;
+
+  static void load(Map<String, dynamic> json) {
+    dead = {for (final u in json['dead'] as List? ?? const []) '$u'};
+    plutoWorks = json['plutoWorks'] == true;
+    checkedAt = json['checkedAt'] as String?;
+  }
+
+  static List<PlusPreset> live(List<PlusPreset> presets) => [
+    for (final preset in presets)
+      if (!dead.contains(preset.url)) preset,
+  ];
+}
+
+List<PlusPreset> get plusPresets => [
+  ...plusUkPresets,
+  ...plusUsPresets,
+  ...plusTypePresets,
+  if (PlusPresetStatus.plutoWorks) ...plusPlutoPresets,
+];
+
+/// Lists that stopped working and are dropped from saved playlists: Pluto TV
+/// while it needs a signed-in account, and any list the update check found
+/// gone.
+bool isRetiredPlusPreset(PlexIptvPlaylist playlist) =>
+    PlusPresetStatus.dead.contains(playlist.url) ||
+    (!PlusPresetStatus.plutoWorks &&
+        plusPlutoPresets.any((preset) => preset.url == playlist.url));
 
 /// A saved playlist that is one of the presets, given the preset's current
 /// guide and channel list, so lists switched on before guides existed get

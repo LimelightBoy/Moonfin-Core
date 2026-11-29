@@ -117,6 +117,39 @@ class PlusTmdb {
     }
   }
 
+  /// The UK age rating (or the US one when there's no UK rating) for a
+  /// title, for when Plex has none.
+  Future<String?> ageRating(AggregatedItem item) async {
+    final id = int.tryParse(item.tmdbId ?? '');
+    if (id == null) return null;
+    if (item.type == 'Movie') {
+      final data = await _get('/movie/$id/release_dates');
+      final results = data?['results'] as List? ?? const [];
+      for (final country in const ['GB', 'US']) {
+        for (final r in results) {
+          if (r is Map && r['iso_3166_1'] == country) {
+            for (final d in r['release_dates'] as List? ?? const []) {
+              final cert = d is Map ? '${d['certification'] ?? ''}'.trim() : '';
+              if (cert.isNotEmpty) return cert;
+            }
+          }
+        }
+      }
+    } else if (item.type == 'Series') {
+      final data = await _get('/tv/$id/content_ratings');
+      final results = data?['results'] as List? ?? const [];
+      for (final country in const ['GB', 'US']) {
+        for (final r in results) {
+          if (r is Map && r['iso_3166_1'] == country) {
+            final cert = '${r['rating'] ?? ''}'.trim();
+            if (cert.isNotEmpty) return cert;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   /// Continuing, Ended or Cancelled for a show, from TMDB's status.
   static String? statusLabel(Map<String, dynamic>? show) =>
       switch (show?['status']) {

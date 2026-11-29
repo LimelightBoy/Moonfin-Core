@@ -1,6 +1,6 @@
 {
     "@@locale": "sv",
-    "appTitle": "Moonfin",
+    "appTitle": "Lenny",
     "@appTitle": {
         "description": "The application title"
     },
@@ -82,7 +82,7 @@
     "@selectServer": {
         "description": "Button to navigate back to server selection"
     },
-    "appVersionFooter": "Moonfin version {version}",
+    "appVersionFooter": "Lenny version {version}",
     "@appVersionFooter": {
         "description": "App version shown in footer",
         "placeholders": {
@@ -156,7 +156,7 @@
     "@secureStorageUnavailable": {
         "description": "Dialog title when system keyring is inaccessible"
     },
-    "secureStorageUnavailableMessage": "Moonfin kunde inte komma åt din systemnyckelring. Inloggningen kan fortsätta, men säker tokenlagring kan vara otillgänglig förrän nyckelringen är upplåst.",
+    "secureStorageUnavailableMessage": "Lenny kunde inte komma åt din systemnyckelring. Inloggningen kan fortsätta, men säker tokenlagring kan vara otillgänglig förrän nyckelringen är upplåst.",
     "@secureStorageUnavailableMessage": {
         "description": "Explanation when secure storage is not available"
     },
@@ -172,13 +172,13 @@
     "@settingsAppearanceThemeSubtitle": {
         "description": "Subtitle for the theme selection screen and theme settings entry"
     },
-    "themeMoonfin": "Moonfin",
+    "themeMoonfin": "Lenny",
     "@themeMoonfin": {
-        "description": "Display name for the Moonfin theme"
+        "description": "Display name for the Lenny theme"
     },
-    "themeMoonfinSubtitle": "Den ursprungliga, rena standardversionen av Moonfin.",
+    "themeMoonfinSubtitle": "Den ursprungliga, rena standardversionen av Lenny.",
     "@themeMoonfinSubtitle": {
-        "description": "Preview description for the Moonfin theme"
+        "description": "Preview description for the Lenny theme"
     },
     "themeNeonPulse": "Neon Pulse",
     "@themeNeonPulse": {
@@ -249,7 +249,7 @@
             }
         }
     },
-    "exitApp": "Vill du avsluta Moonfin?",
+    "exitApp": "Vill du avsluta Lenny?",
     "@exitApp": {
         "description": "Title of exit confirmation dialog"
     },
@@ -3046,7 +3046,7 @@
     "@customMpvConfPath": {
         "description": "Setting for custom mpv.conf path"
     },
-    "notSetMpvConf": "Inte inställt. Moonfin kommer att prova en standard mpv.conf i app-/datamappar.",
+    "notSetMpvConf": "Inte inställt. Lenny kommer att prova en standard mpv.conf i app-/datamappar.",
     "@notSetMpvConf": {
         "description": "Description when no custom mpv.conf is set"
     },
@@ -3466,9 +3466,9 @@
     "@mediaBarModeDescription": {
         "description": "Description for media bar style setting"
     },
-    "mediaBarModeMoonfin": "Moonfin",
+    "mediaBarModeMoonfin": "Lenny",
     "@mediaBarModeMoonfin": {
-        "description": "Media bar style option: Moonfin"
+        "description": "Media bar style option: Lenny"
     },
     "mediaBarModeMakd": "MakD",
     "@mediaBarModeMakd": {
@@ -4165,9 +4165,9 @@
     "@cancelRequest": {
         "description": "Button/dialog title to cancel a media request"
     },
-    "playInMoonfin": "Spela i Moonfin",
+    "playInMoonfin": "Spela i Lenny",
     "@playInMoonfin": {
-        "description": "Button to play available media in Moonfin"
+        "description": "Button to play available media in Lenny"
     },
     "requestedByName": "Efterfrågad av {name}",
     "@requestedByName": {
@@ -4475,7 +4475,7 @@
         }
     },
     "adminServerRebootInProgress": "Serverns omstart pågår",
-    "adminServerRebootMessage": "Serverns omstart pågår, starta om Moonfin",
+    "adminServerRebootMessage": "Serverns omstart pågår, starta om Lenny",
     "adminActiveSessions": "Aktiva sessioner",
     "adminSessionsLoadFailed": "Det gick inte att läsa in sessioner",
     "adminNoActiveSessions": "Inga aktiva sessioner",
@@ -6266,7 +6266,7 @@
     "@subtitlePreviewText": {
         "description": "Sample text shown in the subtitle live preview"
     },
-    "libraryVisibilityDescription": "Växla hemsidans synlighet per bibliotek. Starta om Moonfin för att ändringarna ska träda i kraft.",
+    "libraryVisibilityDescription": "Växla hemsidans synlighet per bibliotek. Starta om Lenny för att ändringarna ska träda i kraft.",
     "@libraryVisibilityDescription": {
         "description": "Explanation shown on the library visibility settings screen"
     },
@@ -6511,7 +6511,7 @@
     "settingsShowGenresButtonInNavigation": "Visa genreknappen i navigeringsfältet",
     "settingsShowFavoritesButtonInNavigation": "Visa favoritknappen i navigeringsfältet",
     "settingsShowLibrariesButtonInNavigation": "Visa biblioteksknappen i navigeringsfältet",
-    "settingsLibraryVisibilitySubtitle": "Växla hemsidans synlighet per bibliotek. Starta om Moonfin för att ändringarna ska träda i kraft.",
+    "settingsLibraryVisibilitySubtitle": "Växla hemsidans synlighet per bibliotek. Starta om Lenny för att ändringarna ska träda i kraft.",
     "settingsMediaBarAndLocalPreviews": "Mediabar och lokala förhandsvisningar",
     "settingsVisualOverlays": "Visuella överlägg",
     "settingsSeasonalSurprise": "Säsongsbetonad överraskning",
@@ -6530,14 +6530,14 @@
     "settingsJoinDiscord": "Gå med i Discord",
     "settingsJoinDiscordSubtitle": "Chatta med samhället",
     "settingsJoinTheDiscord": "Gå med i Discord",
-    "settingsSupportMoonfin": "Stöd Moonfin",
+    "settingsSupportMoonfin": "Stöd Lenny",
     "settingsLegal": "RÄTTSLIG",
     "settingsLicenses": "Licenser",
     "settingsOpenSourceLicenseNotices": "Licensmeddelanden med öppen källkod",
     "settingsPrivacyPolicy": "Sekretesspolicy",
-    "settingsPrivacyPolicySubtitle": "Hur Moonfin hanterar dina data",
+    "settingsPrivacyPolicySubtitle": "Hur Lenny hanterar dina data",
     "settingsCheckForUpdates": "Sök efter uppdateringar",
-    "settingsCheckForUpdatesSubtitle": "Sök efter den senaste versionen av Moonfin",
+    "settingsCheckForUpdatesSubtitle": "Sök efter den senaste versionen av Lenny",
     "settingsPoweredByFlutter": "Drivs av Flutter",
     "settingsLicenseNoticesCount": "{count, plural, one {# licensmeddelande} other {# licensmeddelanden}}",
     "@settingsLicenseNoticesCount": {
@@ -7057,12 +7057,12 @@
     "preferSdhSubtitles": "Föredra SDH-undertexter",
     "preferSdhSubtitlesSubtitle": "Prioritera SDH-/CC-undertextspår vid automatiskt val.",
     "webDiagnostics": "Webbdiagnostik",
-    "webDiagnosticsTitle": "Moonfin webbdiagnostik",
+    "webDiagnosticsTitle": "Lenny webbdiagnostik",
     "webDiagnosticsIntro": "Använd den här sidan för att felsöka anslutningsproblem i webbläsaren (CORS, blandat innehåll och identifieringsinställningar).",
     "webDiagnosticsDetectedMixedContentFailure": "Fel med blandat innehåll upptäckt",
     "webDiagnosticsDetectedCorsPreflightFailure": "CORS-/preflight-fel upptäckt",
-    "webDiagnosticsMixedContentFailureBody": "Moonfin upptäckte att en HTTPS-sida försöker anropa en server-URL över HTTP. Webbläsare blockerar sådana anrop innan de når din server.",
-    "webDiagnosticsCorsFailureBody": "Moonfin upptäckte ett anropsfel på webbläsarnivå som vanligtvis beror på att CORS- eller preflight-huvuden saknas på mediaservern.",
+    "webDiagnosticsMixedContentFailureBody": "Lenny upptäckte att en HTTPS-sida försöker anropa en server-URL över HTTP. Webbläsare blockerar sådana anrop innan de når din server.",
+    "webDiagnosticsCorsFailureBody": "Lenny upptäckte ett anropsfel på webbläsarnivå som vanligtvis beror på att CORS- eller preflight-huvuden saknas på mediaservern.",
     "webDiagnosticsTargetUrl": "Mål-URL: {url}",
     "@webDiagnosticsTargetUrl": {
         "description": "Target URL shown in diagnostics summary",
@@ -7092,7 +7092,7 @@
     "notConfigured": "inte konfigurerad",
     "webDiagnosticsMixedContent": "Blandat innehåll",
     "webDiagnosticsMixedContentDetected": "Den här sidan läses in över HTTPS, men en eller flera konfigurerade URL:er använder HTTP. Webbläsare blockerar HTTPS-sidor från att anropa HTTP-API:er.",
-    "webDiagnosticsMixedContentFix": "Åtgärd: publicera din mediaserver eller proxyslutpunkt via HTTPS, eller läs in Moonfin över HTTP endast på betrodda lokala nätverk.",
+    "webDiagnosticsMixedContentFix": "Åtgärd: publicera din mediaserver eller proxyslutpunkt via HTTPS, eller läs in Lenny över HTTP endast på betrodda lokala nätverk.",
     "webDiagnosticsNoMixedContentDetected": "Ingen uppenbar konfiguration med blandat innehåll upptäcktes utifrån de aktuella körtidsinställningarna.",
     "webDiagnosticsCorsChecklist": "CORS-checklista",
     "webDiagnosticsCorsChecklistItem1": "• Tillåt webbläsarens ursprung i Access-Control-Allow-Origin.",
@@ -7320,13 +7320,13 @@
     "@recommendationSystem": {
         "description": "Label for the Recommendation System setting"
     },
-    "recommendationSystemSubtitle": "Använd algoritmen ”Moonfin Recommends” för lokala bibliotek, ”Server Recommends” från din mediaserver eller likhetsmått från TMDb online. Obs! Online-rekommendationer kräver integration med Seerr.",
+    "recommendationSystemSubtitle": "Använd algoritmen ”Lenny Recommends” för lokala bibliotek, ”Server Recommends” från din mediaserver eller likhetsmått från TMDb online. Obs! Online-rekommendationer kräver integration med Seerr.",
     "@recommendationSystemSubtitle": {
         "description": "Explanation under the recommendation system setting"
     },
-    "recommendationSystemMoonfin": "Moonfin Recommends",
+    "recommendationSystemMoonfin": "Lenny Recommends",
     "@recommendationSystemMoonfin": {
-        "description": "Recommendation system option: Moonfin Recommends"
+        "description": "Recommendation system option: Lenny Recommends"
     },
     "recommendationSystemTmdb": "TMDb-likhet",
     "@recommendationSystemTmdb": {
@@ -7336,7 +7336,7 @@
     "@recommendationsApplyParentalRatingCap": {
         "description": "Label for the toggle that controls whether similar suggestions are capped by target media parental rating"
     },
-    "recommendationsApplyParentalRatingCapSubtitle": "Begränsa förslag från Moonfin Recommends efter målmediets åldersgräns",
+    "recommendationsApplyParentalRatingCapSubtitle": "Begränsa förslag från Lenny Recommends efter målmediets åldersgräns",
     "@recommendationsApplyParentalRatingCapSubtitle": {
         "description": "Explanation under the parental rating cap setting toggle"
     },
@@ -7384,7 +7384,7 @@
     "@customThemeTitle": {
         "description": "Title for the custom theme settings section"
     },
-    "customThemeSubtitle": "Anpassade teman ändrar visuella element i hela Moonfin. Välj ett av alternativen som passar din stil.",
+    "customThemeSubtitle": "Anpassade teman ändrar visuella element i hela Lenny. Välj ett av alternativen som passar din stil.",
     "@customThemeSubtitle": {
         "description": "Description under custom themes section"
     },
@@ -7557,7 +7557,7 @@
     "@shuffleAllMusic": {
         "description": "Car browse action that shuffles the whole music library"
     },
-    "carSignInPrompt": "Logga in på Moonfin i din telefon",
+    "carSignInPrompt": "Logga in på Lenny i din telefon",
     "@carSignInPrompt": {
         "description": "Shown in the car when no account is signed in"
     },
@@ -8897,7 +8897,7 @@
     "@impellerRendering": {
         "description": "Title of the setting that selects the Flutter rendering engine (Impeller vs. legacy)."
     },
-    "impellerRenderingSubtitle": "Impeller är Flutters moderna GPU-renderare som ger mjukare animationer och mindre hackande. På vissa TV-boxar och äldre GPU:er kan den orsaka grafikfel eller svart video – stäng av den om du ser sådant. Automatiskt väljer det bästa standardvärdet för din enhet. Starta om Moonfin för att tillämpa ändringen.",
+    "impellerRenderingSubtitle": "Impeller är Flutters moderna GPU-renderare som ger mjukare animationer och mindre hackande. På vissa TV-boxar och äldre GPU:er kan den orsaka grafikfel eller svart video – stäng av den om du ser sådant. Automatiskt väljer det bästa standardvärdet för din enhet. Starta om Lenny för att tillämpa ändringen.",
     "@impellerRenderingSubtitle": {
         "description": "Explanatory description under the rendering engine setting."
     },
@@ -8908,7 +8908,7 @@
     "@impellerRestartTitle": {
         "description": "Title of the dialog shown after changing the rendering engine."
     },
-    "impellerRestartMessage": "Moonfin måste startas om för att byta renderingsmotor. Stäng appen nu och öppna den igen för att tillämpa ändringen.",
+    "impellerRestartMessage": "Lenny måste startas om för att byta renderingsmotor. Stäng appen nu och öppna den igen för att tillämpa ändringen.",
     "@impellerRestartMessage": {
         "description": "Body of the dialog shown after changing the rendering engine."
     },
@@ -9141,9 +9141,9 @@
     "@screensaverBackdropBlack": {
         "description": "Screensaver backdrop: Black"
     },
-    "screensaverBackdropMoonfin": "Moonfin",
+    "screensaverBackdropMoonfin": "Lenny",
     "@screensaverBackdropMoonfin": {
-        "description": "Screensaver backdrop: Moonfin"
+        "description": "Screensaver backdrop: Lenny"
     },
     "autoDownloadKeepAll": "Alla",
     "@autoDownloadKeepAll": {
@@ -9515,7 +9515,7 @@
     "@settingsPreviewSaved": {
         "description": "Tag on the option that is saved while another option is being tried in the Settings live preview"
     },
-    "sinceYouWatchedSourceLocal": "Moonfin Recommends",
+    "sinceYouWatchedSourceLocal": "Lenny Recommends",
     "sinceYouWatchedSourceOnline": "TMDb-likhet",
     "calendarSettingsView": "Se",
     "@calendarSettingsView": {
@@ -9900,7 +9900,7 @@
     "@interfaceLayout": {
         "description": "Setting to override which UI layout the app uses"
     },
-    "interfaceLayoutSubtitle": "Åsidosätt den upptäckta layouten om enheten avläses felaktigt. Starta om Moonfin för att ändringarna ska träda i kraft.",
+    "interfaceLayoutSubtitle": "Åsidosätt den upptäckta layouten om enheten avläses felaktigt. Starta om Lenny för att ändringarna ska träda i kraft.",
     "@interfaceLayoutSubtitle": {
         "description": "Subtitle for the interface layout setting"
     },
@@ -10395,7 +10395,7 @@
     "@shortcutToggleFullscreen": {
         "description": "F11 and Alt+Enter anywhere, F in the player"
     },
-    "shortcutQuit": "Avsluta Moonfin",
+    "shortcutQuit": "Avsluta Lenny",
     "@shortcutQuit": {
         "description": "What Ctrl+Q does on desktop"
     },
@@ -10535,7 +10535,7 @@
     "@bookReadingUnavailableTitle": {
         "description": "Title of the dialog shown on Apple TV when the user tries to open a book or comic, which tvOS has no reader for"
     },
-    "bookReadingUnavailableMessage": "Öppna den i Moonfin på en mobil, surfplatta eller dator för att läsa den. Ljudböckerna kan fortfarande spelas upp här.",
+    "bookReadingUnavailableMessage": "Öppna den i Lenny på en mobil, surfplatta eller dator för att läsa den. Ljudböckerna kan fortfarande spelas upp här.",
     "@bookReadingUnavailableMessage": {
         "description": "Body of the dialog shown on Apple TV when the user tries to open a book or comic"
     },
@@ -10777,7 +10777,7 @@
     "@loadingAnimation": {
         "description": "Setting title for custom loading animation"
     },
-    "loadingAnimationDescription": "Anpassa de laddningsanimationer som används i hela Moonfin",
+    "loadingAnimationDescription": "Anpassa de laddningsanimationer som används i hela Lenny",
     "@loadingAnimationDescription": {
         "description": "Description for loading animation customization settings"
     },
@@ -10789,9 +10789,9 @@
     "@loadingAnimationImage": {
         "description": "Title for loading animation image selection"
     },
-    "loadingAnimationImageMoonfinLogo": "Moonfin logotypen",
+    "loadingAnimationImageMoonfinLogo": "Lenny logotypen",
     "@loadingAnimationImageMoonfinLogo": {
-        "description": "Loading animation image option: Moonfin Logo"
+        "description": "Loading animation image option: Lenny Logo"
     },
     "loadingAnimationImageSpinner": "Spinner",
     "@loadingAnimationImageSpinner": {
@@ -10807,7 +10807,7 @@
     },
     "loadingAnimationImageMoonfinPhases": "Moonfin-faser",
     "@loadingAnimationImageMoonfinPhases": {
-        "description": "Loading animation image option: Moonfin Phases in brand gradient"
+        "description": "Loading animation image option: Lenny Phases in brand gradient"
     },
     "loadingAnimationImageNeonfinPhases": "Neonfins faser",
     "@loadingAnimationImageNeonfinPhases": {
@@ -11145,9 +11145,9 @@
     "@detailButtonsSectionDescription": {
         "description": "Explains that the play buttons can't be hidden and that the list is per device kind"
     },
-    "screensaverComponentMoonfinLogo": "Moonfin logotypen",
+    "screensaverComponentMoonfinLogo": "Lenny logotypen",
     "@screensaverComponentMoonfinLogo": {
-        "description": "Screensaver component: Moonfin Logo"
+        "description": "Screensaver component: Lenny Logo"
     },
     "screensaverComponentRunner": "Löpare",
     "@screensaverComponentRunner": {
@@ -11671,7 +11671,7 @@
     "@sdCard": {
         "description": "Download location option for a removable storage volume"
     },
-    "downloadLocationLimitedByAndroid": "Android tillåter endast Moonfin att skriva till de mappar som appen äger, och den här enheten har inget utbytbart lagringsutrymme. Aktivera alternativet ”Spara i mappen Nedladdningar” ovan för att spara nedladdningar på en plats som andra appar kan komma åt.",
+    "downloadLocationLimitedByAndroid": "Android tillåter endast Lenny att skriva till de mappar som appen äger, och den här enheten har inget utbytbart lagringsutrymme. Aktivera alternativet ”Spara i mappen Nedladdningar” ovan för att spara nedladdningar på en plats som andra appar kan komma åt.",
     "@downloadLocationLimitedByAndroid": {
         "description": "Note shown when the only download location Android allows is the default one"
     },
@@ -12058,11 +12058,11 @@
     "@sleepAfterIdle": {
         "description": "TV setting for how long without a button press before the TV's own screensaver and sleep timer take over"
     },
-    "sleepAfterIdleDescriptionAndroid": "Stäng Moonfin efter en så lång tid utan att du tryckt på någon knapp, så att TV:ns egen skärmsläckare och vilolägesinställning kan ta över. Allt som är pausat avbryts först, så att återupptagningspunkten bevaras.",
+    "sleepAfterIdleDescriptionAndroid": "Stäng Lenny efter en så lång tid utan att du tryckt på någon knapp, så att TV:ns egen skärmsläckare och vilolägesinställning kan ta över. Allt som är pausat avbryts först, så att återupptagningspunkten bevaras.",
     "@sleepAfterIdleDescriptionAndroid": {
         "description": "Description under the Let TV Sleep After setting on Android TV, where the app closes"
     },
-    "sleepAfterIdleDescriptionAppleTv": "Efter en längre tid utan att du tryckt på någon knapp återgår skärmen till Apple TV:s egen skärmsläckare och viloläge. Moonfin förblir öppet, så du kan fortsätta precis där du slutade.",
+    "sleepAfterIdleDescriptionAppleTv": "Efter en längre tid utan att du tryckt på någon knapp återgår skärmen till Apple TV:s egen skärmsläckare och viloläge. Lenny förblir öppet, så du kan fortsätta precis där du slutade.",
     "@sleepAfterIdleDescriptionAppleTv": {
         "description": "Description under the Let TV Sleep After setting on Apple TV, where the app stays open"
     },
@@ -13646,7 +13646,7 @@
     "displaySinceYouWatchedRows": "Visa antalet rader sedan du tittade",
     "displaySinceYouWatchedRowsSubtitle": "Visa och anpassa raderna ”Sedan du tittade på” i avsnitten på startsidan.",
     "sinceYouWatchedSource": "Källa till rekommendationen",
-    "sinceYouWatchedSourceDescription": "Välj rekommendationskälla (Moonfin Recommends – anpassad lokal algoritm, Server Recommends från din mediaserver eller TMDb:s likhetsmått. Obs! Online-rekommendationer kräver Seerr-integration).",
+    "sinceYouWatchedSourceDescription": "Välj rekommendationskälla (Lenny Recommends – anpassad lokal algoritm, Server Recommends från din mediaserver eller TMDb:s likhetsmått. Obs! Online-rekommendationer kräver Seerr-integration).",
     "sinceYouWatchedSourceType": "Källtyp",
     "sinceYouWatchedSourceTypeDescription": "Välj vilken typ av artiklar som ska rekommenderas",
     "sinceYouWatchedSourceItem": "Källobjekt",
@@ -13693,7 +13693,7 @@
     "cadenceSlowdownSubtitle": "När funktionen ”Match Frame Rate” är avstängd spelas videon med 24 fps upp 0,1 % långsammare så att den passar TV:n utan att bildrutor går förlorade. Används inte när ljudet skickas vidare till en receiver.",
     "cadenceTipTitle": "Aktivera anpassning till bildfrekvens",
     "cadenceTipMessage": "Den här videon kan inte spelas upp smidigt med din TV:s nuvarande uppdateringsfrekvens. Öppna Inställningar > Video och ljud > Anpassa innehåll på din Apple TV och aktivera Anpassa bildfrekvens.",
-    "cadenceTipSlowdownHint": "Eller aktivera ”Smooth 24 fps” på en 60 Hz-TV i Moonfin under Uppspelning > Kvalitet och avkodning.",
+    "cadenceTipSlowdownHint": "Eller aktivera ”Smooth 24 fps” på en 60 Hz-TV i Lenny under Uppspelning > Kvalitet och avkodning.",
     "externalPlayerLiveTvOnly": "Endast direktsänd TV",
     "@externalPlayerLiveTvOnly": {
         "description": "Setting that limits the external player to Live TV channels"
@@ -13977,7 +13977,7 @@
     "@watchPartyRoomsEmpty": {
         "description": "Empty room list on the Watch Parties screen"
     },
-    "watchPartyPasteHint": "Det går också bra att klistra in en inbjudningslänk här. På en mobil öppnar länken Moonfin direkt i festen.",
+    "watchPartyPasteHint": "Det går också bra att klistra in en inbjudningslänk här. På en mobil öppnar länken Lenny direkt i festen.",
     "@watchPartyPasteHint": {
         "description": "Hint under the room code field on the Watch Parties screen"
     },
@@ -14043,7 +14043,7 @@
     "@watchPartyYours": {
         "description": "Title of the lobby and party controls"
     },
-    "watchPartyInviteHint": "Klistra in den i valfri chatt. Då öppnas en sida på den här servern med en knapp som heter ”Öppna i Moonfin”.",
+    "watchPartyInviteHint": "Klistra in den i valfri chatt. Då öppnas en sida på den här servern med en knapp som heter ”Öppna i Lenny”.",
     "@watchPartyInviteHint": {
         "description": "Hint under Copy invite link in the lobby"
     },
@@ -15867,11 +15867,11 @@
     "@setupMoonbaseTitle": {
         "description": "Row on the last setup wizard step that opens the Moonbase server plugin dialog"
     },
-    "setupMoonbaseHint": "Ett kostnadsfritt serverplugin som ger tillgång till fler funktioner i Moonfin",
+    "setupMoonbaseHint": "Ett kostnadsfritt serverplugin som ger tillgång till fler funktioner i Lenny",
     "@setupMoonbaseHint": {
         "description": "Line under the Moonbase row on the last setup wizard step"
     },
-    "setupMoonbaseIntro": "Moonbase är gratis och körs på din server. Med det får Moonfin:",
+    "setupMoonbaseIntro": "Moonbase är gratis och körs på din server. Med det får Lenny:",
     "@setupMoonbaseIntro": {
         "description": "First line of the Moonbase dialog, followed by a list of features"
     },

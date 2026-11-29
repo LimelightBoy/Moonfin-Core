@@ -277,18 +277,26 @@ class ItemDetailViewModel extends ChangeNotifier {
   /// gave none, so every details style draws its Continuing or Ended badge.
   AggregatedItem? get item {
     final item = _item;
-    final status = _plusStatus;
-    if (item == null || status == null || item.status != null) return item;
+    final status = item?.status == null ? _plusStatus : null;
+    final rating = (item?.rawData['OfficialRating'] as String?)?.isNotEmpty == true
+        ? null
+        : _plusRating;
+    if (item == null || (status == null && rating == null)) return item;
     if (identical(_plusPatchedFrom, item)) return _plusPatched;
     _plusPatchedFrom = item;
     return _plusPatched = AggregatedItem(
       id: item.id,
       serverId: item.serverId,
-      rawData: {...item.rawData, 'Status': status},
+      rawData: {
+        ...item.rawData,
+        'Status': ?status,
+        'OfficialRating': ?rating,
+      },
     );
   }
 
   String? _plusStatus;
+  String? _plusRating;
   AggregatedItem? _plusPatchedFrom;
   AggregatedItem? _plusPatched;
 
@@ -308,6 +316,12 @@ class ItemDetailViewModel extends ChangeNotifier {
           : null;
       _plusPatchedFrom = null;
       _plusStudioLogos = PlusTmdb.logos(details);
+      // Lenny: an age rating from TMDB when Plex has none.
+      if ((item.rawData['OfficialRating'] as String?)?.isNotEmpty != true) {
+        _plusRating = await PlusTmdb.instance.ageRating(item);
+        _plusPatchedFrom = null;
+      }
+      if (_isDisposed) return;
       notifyListeners();
     } catch (_) {}
   }

@@ -1,5 +1,7 @@
 import 'data/services/plus_phone_keyboard.dart';
 import 'data/services/plus_settings_sync.dart';
+import 'data/services/plus_startup.dart';
+import 'data/services/plus_look.dart';
 import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
@@ -881,6 +883,8 @@ void main() async {
 
   registerGameCoreLicenses();
   registerEpubJsLicenses();
+  // Lenny: the saved-lists folder, ready before Live TV is first asked for.
+  await PlusStartup.init();
 
   if (!PlatformDetection.isWeb && PlatformDetection.isWindows) {
     try {
@@ -1000,6 +1004,11 @@ void main() async {
   }
 
   final prefs = GetIt.instance<UserPreferences>();
+  // Lenny: Snappy mode and the Lenny Cinema look, the first time this version
+  // runs on a TV, before the theme is read.
+  try {
+    await PlusLook.applyOnceBeforeStart(prefs);
+  } catch (_) {}
   _bindScrollSensitivity(prefs);
   WidgetsBinding.instance.addObserver(_PreferenceWriteFlushObserver(prefs));
   WidgetsBinding.instance.addObserver(_ImageCacheSweepObserver(prefs));
@@ -1096,10 +1105,16 @@ Future<void> _initDeferredStartupServices(UserPreferences prefs) async {
 
   // Lenny: type into the TV from a phone, and keep the two TVs' settings in
   // step.
-  if (PlatformDetection.isTV && PlatformDetection.isAndroid) {
-    unawaited(PlusPhoneKeyboard.instance.start());
-  }
-  unawaited(PlusSettingsSync.instance.start(prefs));
+  unawaited(plusAddTypePresetsOnce(prefs));
+  // Started a few seconds in, so they don't compete with the first screen.
+  unawaited(
+    Future<void>.delayed(const Duration(seconds: 6), () async {
+      if (PlatformDetection.isTV && PlatformDetection.isAndroid) {
+        await PlusPhoneKeyboard.instance.start();
+      }
+      await PlusSettingsSync.instance.start(prefs);
+    }),
+  );
 
   try {
     await GetIt.instance<DownloadNotificationService>().initialize();

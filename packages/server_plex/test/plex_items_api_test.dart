@@ -1676,7 +1676,7 @@ void main() {
 
     expect(asked.map((q) => q.keys.first), ['tvdb_id', 'tmdb_id']);
     expect(segments.map((s) => s['Type']), ['Intro']);
-    expect(TheIntroDb.lastLookup, contains('tmdb_id 1396: found Intro'));
+    expect(TheIntroDb.lastLookup, contains('TMDB 1396: Intro found'));
   });
 
   test('intro and credits markers become skip segments', () async {

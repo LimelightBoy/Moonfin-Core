@@ -10,7 +10,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => 'Moonfin';
+  String get appTitle => 'Lenny';
 
   @override
   String get animeMarkerFiller => '原创剧情';
@@ -80,7 +80,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get absOpenIdIntro =>
-      'Sign in on your server\'s sign-in page in the browser. Moonfin finishes signing in once the page sends you back.';
+      'Sign in on your server\'s sign-in page in the browser. Lenny finishes signing in once the page sends you back.';
 
   @override
   String get absOpenIdWaiting =>
@@ -94,7 +94,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String absOpenIdRedirectRefused(String address) {
-    return 'Audiobookshelf didn\'t accept Moonfin\'s sign-in address. An admin has to add $address to Allowed Mobile Redirect URIs in Audiobookshelf\'s authentication settings.';
+    return 'Audiobookshelf didn\'t accept Lenny\'s sign-in address. An admin has to add $address to Allowed Mobile Redirect URIs in Audiobookshelf\'s authentication settings.';
   }
 
   @override
@@ -202,7 +202,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String appVersionFooter(String version) {
-    return 'Moonfin 版本 $version';
+    return 'Lenny 版本 $version';
   }
 
   @override
@@ -254,7 +254,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get secureStorageUnavailableMessage =>
-      'Moonfin 无法访问系统密钥环。仍可继续登录，但在密钥环解锁前，安全令牌存储可能不可用。';
+      'Lenny 无法访问系统密钥环。仍可继续登录，但在密钥环解锁前，安全令牌存储可能不可用。';
 
   @override
   String get ok => '确定';
@@ -267,10 +267,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get detailScreenStyleSubtitle =>
-      'Moonfin 是经典布局；Modern 是自适应影院风布局。Spotlight 是一种以主视觉区优先、带有弹出式内容卡片的布局。Nouveau 是一种全屏布局，各个版块沿页面自上而下堆叠。Minimalist 是有封面图、一个播放按钮和各集列表。';
+      'Lenny 是经典布局；Modern 是自适应影院风布局。Spotlight 是一种以主视觉区优先、带有弹出式内容卡片的布局。Nouveau 是一种全屏布局，各个版块沿页面自上而下堆叠。Minimalist 是有封面图、一个播放按钮和各集列表。';
 
   @override
-  String get detailScreenStyleMoonfin => 'Moonfin';
+  String get detailScreenStyleMoonfin => 'Lenny';
 
   @override
   String get detailScreenStyleModern => '现代';
@@ -535,10 +535,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recommendationSystemSubtitle =>
-      '使用 Moonfin Recommends 本地媒体库算法、Jellyfin Recommends 服务器引擎，或在线 TMDb 的相似度指标。注意：在线推荐需要集成 Seerr。';
+      '使用 Lenny Recommends 本地媒体库算法、Jellyfin Recommends 服务器引擎，或在线 TMDb 的相似度指标。注意：在线推荐需要集成 Seerr。';
 
   @override
-  String get recommendationSystemMoonfin => 'Moonfin 智能推荐';
+  String get recommendationSystemMoonfin => 'Lenny 智能推荐';
 
   @override
   String get recommendationSystemJellyfin => '服务器推荐';
@@ -551,7 +551,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recommendationsApplyParentalRatingCapSubtitle =>
-      '按目标媒体的家长分级限制 Moonfin 推荐内容';
+      '按目标媒体的家长分级限制 Lenny 推荐内容';
 
   @override
   String get interfaceStyle => '界面风格';
@@ -573,7 +573,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get interfaceLayout => '界面布局';
 
   @override
-  String get interfaceLayoutSubtitle => '当此设备识别错误时覆盖检测到的布局。重启 Moonfin 使更改生效。';
+  String get interfaceLayoutSubtitle => '当此设备识别错误时覆盖检测到的布局。重启 Lenny 使更改生效。';
 
   @override
   String get interfaceLayoutAutomatic => '自动';
@@ -649,26 +649,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAppearanceThemeSubtitle =>
-      '可在 Moonfin 与 Neon Pulse 之间切换，无需重启应用。';
+      '可在 Lenny 与 Neon Pulse 之间切换，无需重启应用。';
 
   @override
   String get customThemeTitle => '自定义主题';
 
   @override
-  String get customThemeSubtitle => '自定义主题可更改 Moonfin 全部视觉元素，从中挑选一款贴合你的使用风格。';
+  String get customThemeSubtitle => '自定义主题可更改 Lenny 全部视觉元素，从中挑选一款贴合你的使用风格。';
 
   @override
   String get keyboardStyle => '键盘样式';
 
   @override
   String get keyboardStyleDescription =>
-      '原生使用电视自带的键盘。经典是 Moonfin 原有的键盘。玻璃是带更大按键的磨砂面板。停靠式占据屏幕底部，并在按键上方显示你输入的内容。';
+      '原生使用电视自带的键盘。经典是 Lenny 原有的键盘。玻璃是带更大按键的磨砂面板。停靠式占据屏幕底部，并在按键上方显示你输入的内容。';
 
   @override
   String get keyboardStyleNative => '原生';
 
   @override
-  String get keyboardStyleClassic => 'Moonfin';
+  String get keyboardStyleClassic => 'Lenny';
 
   @override
   String get keyboardStyleGlass => '玻璃';
@@ -695,10 +695,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gamepadNavigationDescription => '允许已连接游戏手柄移动焦点并选择项目';
 
   @override
-  String get themeMoonfin => 'Moonfin';
+  String get themeMoonfin => 'Lenny';
 
   @override
-  String get themeMoonfinSubtitle => '原版简洁清爽的 Moonfin 默认界面。';
+  String get themeMoonfinSubtitle => '原版简洁清爽的 Lenny 默认界面。';
 
   @override
   String get themeNeonPulse => 'Neon Pulse';
@@ -784,7 +784,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get exitApp => '退出 Moonfin？';
+  String get exitApp => '退出 Lenny？';
 
   @override
   String get exitAppConfirmation => '确定要退出吗？';
@@ -1946,7 +1946,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shuffleAllMusic => '随机播放所有音乐';
 
   @override
-  String get carSignInPrompt => '在手机上登录 Moonfin';
+  String get carSignInPrompt => '在手机上登录 Lenny';
 
   @override
   String get carServerUnreachable => '无法连接到服务器';
@@ -2248,7 +2248,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shortcutToggleFullscreen => '开启或关闭全屏';
 
   @override
-  String get shortcutQuit => '退出 Moonfin';
+  String get shortcutQuit => '退出 Lenny';
 
   @override
   String get shortcutPlayPause => '播放或暂停';
@@ -2416,7 +2416,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bookReadingUnavailableMessage =>
-      '请在手机、平板电脑或电脑上的 Moonfin 中打开阅读。有声读物仍可在此播放。';
+      '请在手机、平板电脑或电脑上的 Lenny 中打开阅读。有声读物仍可在此播放。';
 
   @override
   String formatCannotRenderInApp(String extension) {
@@ -3228,7 +3228,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadingAnimation => '加载动画';
 
   @override
-  String get loadingAnimationDescription => '自定义 Moonfin 各处使用的加载动画';
+  String get loadingAnimationDescription => '自定义 Lenny 各处使用的加载动画';
 
   @override
   String get loadingAnimationConfiguration => '加载动画配置';
@@ -3237,7 +3237,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadingAnimationImage => '图像';
 
   @override
-  String get loadingAnimationImageMoonfinLogo => 'Moonfin 徽标';
+  String get loadingAnimationImageMoonfinLogo => 'Lenny 徽标';
 
   @override
   String get loadingAnimationImageSpinner => '旋转环';
@@ -3249,7 +3249,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadingAnimationImageMoonPhases => '月相';
 
   @override
-  String get loadingAnimationImageMoonfinPhases => 'Moonfin 月相';
+  String get loadingAnimationImageMoonfinPhases => 'Lenny 月相';
 
   @override
   String get loadingAnimationImageNeonfinPhases => '霓虹月相';
@@ -4320,7 +4320,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get customMpvConfPath => '自定义 mpv.conf 路径';
 
   @override
-  String get notSetMpvConf => '未设置。Moonfin 将尝试使用应用/数据文件夹中的默认 mpv.conf。';
+  String get notSetMpvConf => '未设置。Lenny 将尝试使用应用/数据文件夹中的默认 mpv.conf。';
 
   @override
   String get selectMpvConf => '选择 mpv.conf';
@@ -4607,7 +4607,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get downloadLocationLimitedByAndroid =>
-      'Android 系统只允许 Moonfin 写入其拥有的文件夹，而此设备没有可移动存储设备。请启用上方的“保存到下载文件夹”选项，将下载内容保存到其他应用可以访问的位置。';
+      'Android 系统只允许 Lenny 写入其拥有的文件夹，而此设备没有可移动存储设备。请启用上方的“保存到下载文件夹”选项，将下载内容保存到其他应用可以访问的位置。';
 
   @override
   String get saveToDownloadsFolder => '保存到下载文件夹';
@@ -4813,7 +4813,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '经典为带图标按钮的原始头部。现代在搜索框下方添加带标签的排序、分组和筛选按钮组。停靠将控件保留在屏幕底部的栏中。';
 
   @override
-  String get libraryStyleClassic => 'Moonfin';
+  String get libraryStyleClassic => 'Lenny';
 
   @override
   String get libraryStyleModern => '现代';
@@ -4829,7 +4829,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '经典为精选作品下方的原始书架。阅览室以大卡片突出你正在阅读的图书。书店以网格形式浏览整个媒体库。';
 
   @override
-  String get bookLibraryStyleClassic => 'Moonfin';
+  String get bookLibraryStyleClassic => 'Lenny';
 
   @override
   String get bookLibraryStyleReadingRoom => '阅览室';
@@ -4845,7 +4845,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '经典为“快速继续”卡片下方的原始列表。快捷访问以你最近的专辑和播放列表网格开始。沉浸以你正在聆听的专辑为主。';
 
   @override
-  String get musicLibraryStyleClassic => 'Moonfin';
+  String get musicLibraryStyleClassic => 'Lenny';
 
   @override
   String get musicLibraryStyleQuickAccess => '快捷访问';
@@ -4921,7 +4921,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryVisibility => '媒体库可见性';
 
   @override
-  String get libraryVisibilityDescription => '切换每个媒体库的主页可见性。重启 Moonfin 以使更改生效。';
+  String get libraryVisibilityDescription => '切换每个媒体库的主页可见性。重启 Lenny 以使更改生效。';
 
   @override
   String get showInNavigation => '在导航中显示';
@@ -4987,7 +4987,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get peekHomeRowsDescription => '在媒体栏底部显示第一行栏目的上半部分';
 
   @override
-  String get mediaBarModeMoonfin => 'Moonfin';
+  String get mediaBarModeMoonfin => 'Lenny';
 
   @override
   String get mediaBarModeMakd => 'MakD';
@@ -5348,11 +5348,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sleepAfterIdleDescriptionAndroid =>
-      '在无按键操作达到此时间后关闭 Moonfin，以便电视自带的屏幕保护程序和睡眠定时器接管。暂停的内容会先停止，从而保留续播进度。';
+      '在无按键操作达到此时间后关闭 Lenny，以便电视自带的屏幕保护程序和睡眠定时器接管。暂停的内容会先停止，从而保留续播进度。';
 
   @override
   String get sleepAfterIdleDescriptionAppleTv =>
-      '在无按键操作达到此时间后，将屏幕交还给 Apple TV 自带的屏幕保护程序和睡眠设置。Moonfin 保持运行，因此你可以从上次的位置继续观看。';
+      '在无按键操作达到此时间后，将屏幕交还给 Apple TV 自带的屏幕保护程序和睡眠设置。Lenny 保持运行，因此你可以从上次的位置继续观看。';
 
   @override
   String get maxAgeRating => '最高年龄分级';
@@ -5396,7 +5396,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get screensaverBackdropBlack => '纯黑';
 
   @override
-  String get screensaverBackdropMoonfin => 'Moonfin';
+  String get screensaverBackdropMoonfin => 'Lenny';
 
   @override
   String get screensaverBackdropCalm => '静谧';
@@ -5411,7 +5411,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get screensaverAdditionalComponent => '附加组件';
 
   @override
-  String get screensaverComponentMoonfinLogo => 'Moonfin 徽标';
+  String get screensaverComponentMoonfinLogo => 'Lenny 徽标';
 
   @override
   String get screensaverComponentRunner => '奔跑者';
@@ -5970,7 +5970,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cancelRequest4k => '取消 4K 版本请求';
 
   @override
-  String get playInMoonfin => '在 Moonfin 中播放';
+  String get playInMoonfin => '在 Lenny 中播放';
 
   @override
   String get requestedByLabel => '请求者';
@@ -6036,7 +6036,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'Couldn\'t remove the request. Try again.';
 
   @override
-  String get itemNotFoundInLibrary => '在你的 Moonfin 媒体库中未找到此媒体项';
+  String get itemNotFoundInLibrary => '在你的 Lenny 媒体库中未找到此媒体项';
 
   @override
   String get errorSearchingLibrary => '搜索媒体库时出错';
@@ -7924,7 +7924,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adminServerRebootInProgress => '服务器正在重启';
 
   @override
-  String get adminServerRebootMessage => '服务器正在重启，请重启 Moonfin';
+  String get adminServerRebootMessage => '服务器正在重启，请重启 Lenny';
 
   @override
   String get adminActiveSessions => '活跃会话';
@@ -11580,7 +11580,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsLibraryVisibilitySubtitle =>
-      '切换每个媒体库的主页可见性。重启 Moonfin 以使更改生效。';
+      '切换每个媒体库的主页可见性。重启 Lenny 以使更改生效。';
 
   @override
   String get settingsMediaBarAndLocalPreviews => '媒体栏和本地预览';
@@ -11693,7 +11693,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsJoinTheDiscord => '加入 Discord';
 
   @override
-  String get settingsSupportMoonfin => '支持 Moonfin';
+  String get settingsSupportMoonfin => '支持 Lenny';
 
   @override
   String get settingsSupportMoonfinSubtitle => '请开发者喝杯咖啡';
@@ -11711,13 +11711,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPrivacyPolicy => '隐私政策';
 
   @override
-  String get settingsPrivacyPolicySubtitle => 'Moonfin 如何处理你的数据';
+  String get settingsPrivacyPolicySubtitle => 'Lenny 如何处理你的数据';
 
   @override
   String get settingsCheckForUpdates => '检查更新';
 
   @override
-  String get settingsCheckForUpdatesSubtitle => '检查最新的 Moonfin 版本';
+  String get settingsCheckForUpdatesSubtitle => '检查最新的 Lenny 版本';
 
   @override
   String get settingsBoth => '两者';
@@ -12145,7 +12145,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get savedThemesDescription =>
-      '这些主题来自当前服务器的 Moonfin 插件。删除时只会移除此设备上的本地副本。';
+      '这些主题来自当前服务器的 Lenny 插件。删除时只会移除此设备上的本地副本。';
 
   @override
   String get savedThemesEmpty => '找不到该服务器的已保存主题。';
@@ -12165,7 +12165,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeEditor => '主题编辑器';
 
   @override
-  String get themeEditorSubtitle => '在浏览器中打开 Moonfin 主题编辑器';
+  String get themeEditorSubtitle => '在浏览器中打开 Lenny 主题编辑器';
 
   @override
   String get homeScreen => '主屏幕';
@@ -12297,10 +12297,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sinceYouWatchedSourceDescription =>
-      '选择推荐来源（Moonfin Recommends 为本地媒体库算法，Server Recommends 来自媒体服务器，TMDb 使用在线相似度指标。注意：在线推荐需要集成 Seerr）。';
+      '选择推荐来源（Lenny Recommends 为本地媒体库算法，Server Recommends 来自媒体服务器，TMDb 使用在线相似度指标。注意：在线推荐需要集成 Seerr）。';
 
   @override
-  String get sinceYouWatchedSourceLocal => 'Moonfin 智能推荐';
+  String get sinceYouWatchedSourceLocal => 'Lenny 智能推荐';
 
   @override
   String get sinceYouWatchedSourceServer => '服务器推荐';
@@ -12588,7 +12588,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hdrToneMappingDescription =>
-      'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Moonfin instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.';
+      'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Lenny instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.';
 
   @override
   String get binauralHeadphones => 'Binaural audio for headphones';
@@ -12619,7 +12619,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cadenceTipSlowdownHint =>
-      '或在 Moonfin 的“播放”>“画质与解码”下开启“在 60 Hz 电视上流畅播放 24 fps”。';
+      '或在 Lenny 的“播放”>“画质与解码”下开启“在 60 Hz 电视上流畅播放 24 fps”。';
 
   @override
   String get useExternalPlayer => '始终使用外部播放器';
@@ -12659,7 +12659,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webDiagnostics => 'Web 诊断';
 
   @override
-  String get webDiagnosticsTitle => 'Moonfin Web 诊断';
+  String get webDiagnosticsTitle => 'Lenny Web 诊断';
 
   @override
   String get webDiagnosticsIntro => '使用此页面可以诊断浏览器连接问题（CORS、混合内容和发现设置）。';
@@ -12672,11 +12672,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get webDiagnosticsMixedContentFailureBody =>
-      'Moonfin 检测到一个 HTTPS 页面试图调用 HTTP 服务器 URL。浏览器会在请求到达你的服务器之前阻止该请求。';
+      'Lenny 检测到一个 HTTPS 页面试图调用 HTTP 服务器 URL。浏览器会在请求到达你的服务器之前阻止该请求。';
 
   @override
   String get webDiagnosticsCorsFailureBody =>
-      'Moonfin 检测到浏览器请求失败，常见原因是媒体服务器缺少 CORS 或预检请求标头。';
+      'Lenny 检测到浏览器请求失败，常见原因是媒体服务器缺少 CORS 或预检请求标头。';
 
   @override
   String webDiagnosticsTargetUrl(String url) {
@@ -12724,7 +12724,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get webDiagnosticsMixedContentFix =>
-      '修复：通过 HTTPS 为你的媒体服务器或代理端点提供服务，或仅在受信任的本地网络上通过 HTTP 加载 Moonfin。';
+      '修复：通过 HTTPS 为你的媒体服务器或代理端点提供服务，或仅在受信任的本地网络上通过 HTTP 加载 Lenny。';
 
   @override
   String get webDiagnosticsNoMixedContentDetected => '从当前运行时设置中未检测到明显的混合内容配置。';
@@ -13022,7 +13022,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watchPartyPasteHint =>
-      '也可以在此粘贴邀请链接。在手机上，该链接会直接在 Moonfin 中打开并进入派对。';
+      '也可以在此粘贴邀请链接。在手机上，该链接会直接在 Lenny 中打开并进入派对。';
 
   @override
   String watchPartyWatchingCount(int count) {
@@ -13076,7 +13076,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watchPartyInviteHint =>
-      '将其粘贴到任意聊天中即可。它会打开此服务器上的一个页面，其中带有“在 Moonfin 中打开”按钮。';
+      '将其粘贴到任意聊天中即可。它会打开此服务器上的一个页面，其中带有“在 Lenny 中打开”按钮。';
 
   @override
   String get watchPartySendInvite => '发送邀请';
@@ -14812,7 +14812,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get impellerRestartMessage =>
-      'Moonfin 需要重启以更改渲染引擎。立即关闭应用，然后重新打开以应用更改。';
+      'Lenny 需要重启以更改渲染引擎。立即关闭应用，然后重新打开以应用更改。';
 
   @override
   String get impellerCloseNow => '立即关闭应用';
@@ -15378,10 +15378,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupMoonbaseTitle => '将 Moonbase 添加到你的服务器';
 
   @override
-  String get setupMoonbaseHint => '一个免费的服务器插件，可解锁 Moonfin 的更多功能';
+  String get setupMoonbaseHint => '一个免费的服务器插件，可解锁 Lenny 的更多功能';
 
   @override
-  String get setupMoonbaseIntro => 'Moonbase 免费且运行在你的服务器上。安装后，Moonfin 将获得：';
+  String get setupMoonbaseIntro => 'Moonbase 免费且运行在你的服务器上。安装后，Lenny 将获得：';
 
   @override
   String get setupMoonbaseAskAdmin => '只有服务器管理员才能安装。请将此链接发送给他们。';
@@ -15514,14 +15514,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoDownloadTranscodedForegroundNote =>
-      '转码画质仅在 Moonfin 运行时下载；原片画质可后台下载。';
+      '转码画质仅在 Lenny 运行时下载；原片画质可后台下载。';
 
   @override
   String get autoDownloadTranscodedRunningNote =>
       '转码下载中断后无法续传，需要从头开始；原片画质支持断点续传。';
 
   @override
-  String get autoDownloadForegroundOnly => '仅 Moonfin 运行时才会下载';
+  String get autoDownloadForegroundOnly => '仅 Lenny 运行时才会下载';
 
   @override
   String get autoDownloadQualityTitle => '自动下载画质';
@@ -15544,7 +15544,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get smartDownloadsEnableDescription =>
-      '当你在任意设备上观看完一集后，Moonfin 会自动下载后续剧集。已下载的剧集在观看后会被删除。';
+      '当你在任意设备上观看完一集后，Lenny 会自动下载后续剧集。已下载的剧集在观看后会被删除。';
 
   @override
   String get smartDownloadsKeepReady => '保持下载的集数';
@@ -15627,15 +15627,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoDownloadBackgroundRefreshSubtitle =>
-      '允许系统在 Moonfin 关闭时定期检查新剧集';
+      '允许系统在 Lenny 关闭时定期检查新剧集';
 
   @override
   String get autoDownloadBackgroundRefreshDenied =>
-      'Moonfin 的后台应用刷新已被禁用，请前往 iOS 设置开启。';
+      'Lenny 的后台应用刷新已被禁用，请前往 iOS 设置开启。';
 
   @override
   String get autoDownloadBackgroundRestrictedAndroid =>
-      'Android 设置限制了 Moonfin 后台运行权限。';
+      'Android 设置限制了 Lenny 后台运行权限。';
 
   @override
   String get autoDownloadCheckNow => '立即检查';
@@ -15845,13 +15845,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get topShelfDescription =>
-      '选中 Moonfin 图标时，Apple TV 主屏幕上方显示的内容。此设置仅在本设备上生效。';
+      '选中 Lenny 图标时，Apple TV 主屏幕上方显示的内容。此设置仅在本设备上生效。';
 
   @override
   String get topShelfLatestMedia => '最近媒体';
 
   @override
-  String get topShelfAppBanner => 'Moonfin 横幅';
+  String get topShelfAppBanner => 'Lenny 横幅';
 
   @override
   String get keepVideoClearOfDynamicIsland => '视频避开灵动岛';
@@ -16657,7 +16657,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String siloNativeOfferMessage(String serverName, String address) {
-    return '此地址是 $serverName 的 Jellyfin 兼容服务。Moonfin 可以直接通过 $address 连接到 Silo，并使用 Silo 自有功能。';
+    return '此地址是 $serverName 的 Jellyfin 兼容服务。Lenny 可以直接通过 $address 连接到 Silo，并使用 Silo 自有功能。';
   }
 
   @override
@@ -16668,11 +16668,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get siloAppUpdateRequired =>
-      '此 Silo 服务器需要更高版本的 Moonfin。请更新 Moonfin 后再使用。';
+      '此 Silo 服务器需要更高版本的 Lenny。请更新 Lenny 后再使用。';
 
   @override
   String get siloServerUpdateRequired =>
-      '此 Silo 服务器版本过低，无法兼容当前版本的 Moonfin。请更新 Silo 后再使用。';
+      '此 Silo 服务器版本过低，无法兼容当前版本的 Lenny。请更新 Silo 后再使用。';
 
   @override
   String get siloTooManyAttempts => '尝试次数过多。请稍后重试。';
@@ -16716,7 +16716,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get siloPlaybackUnavailable => '此 Silo 服务器不支持播放。';
 
   @override
-  String get siloPlaybackUpdateRequired => '此 Silo 服务器需要更高版本的 Moonfin 才能播放。';
+  String get siloPlaybackUpdateRequired => '此 Silo 服务器需要更高版本的 Lenny 才能播放。';
 
   @override
   String get siloPlaybackEndedOnServer => '播放已在 Silo 服务器上结束。';
@@ -16806,7 +16806,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get rommUnlinkNote =>
-      '解除关联后，Moonfin 将无法使用你的 RomM 密钥。该密钥会一直保留在 RomM 中，直到你在 RomM 的 API 令牌里将其移除。';
+      '解除关联后，Lenny 将无法使用你的 RomM 密钥。该密钥会一直保留在 RomM 中，直到你在 RomM 的 API 令牌里将其移除。';
 
   @override
   String get rommUnlink => '解除关联';
@@ -16818,7 +16818,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rommLinkDenied => '关联请求在 RomM 中被拒绝。';
 
   @override
-  String get rommUnreachable => 'Moonfin 无法连接到 RomM。请稍后重试。';
+  String get rommUnreachable => 'Lenny 无法连接到 RomM。请稍后重试。';
 
   @override
   String get rommNotAvailable => '此服务器没有 RomM 媒体库。';
@@ -17204,7 +17204,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get calendarProblemAdminsOnly => '此服务器上的日历仅限管理员使用。';
 
   @override
-  String get calendarProblemNeedsSeerr => '需要先在 Moonfin 中登录 Seerr，日历才能加载。';
+  String get calendarProblemNeedsSeerr => '需要先在 Lenny 中登录 Seerr，日历才能加载。';
 
   @override
   String get calendarProblemNotConfigured => '尚未关联 Sonarr 或 Radarr 服务器。';
@@ -17693,10 +17693,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteMediaNotificationSubtitle => '在另一台设备上观看时显示系统媒体控件';
 
   @override
-  String get remoteActivityWatching => '正在 Moonfin 上观看';
+  String get remoteActivityWatching => '正在 Lenny 上观看';
 
   @override
-  String get remoteActivityListening => '正在 Moonfin 上收听';
+  String get remoteActivityListening => '正在 Lenny 上收听';
 
   @override
   String get clickpadSeeking => '允许触控板定位进度';
@@ -17983,7 +17983,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
 
   @override
-  String get appTitle => 'Moonfin';
+  String get appTitle => 'Lenny';
 
   @override
   String get animeMarkerPending => '待辦的';
@@ -18056,7 +18056,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String appVersionFooter(String version) {
-    return 'Moonfin 版本 $version';
+    return 'Lenny 版本 $version';
   }
 
   @override
@@ -18108,7 +18108,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get secureStorageUnavailableMessage =>
-      'Moonfin 無法存取您的系統金鑰環。登入可以繼續，但在密鑰環解鎖之前，安全令牌儲存可能不可用。';
+      'Lenny 無法存取您的系統金鑰環。登入可以繼續，但在密鑰環解鎖之前，安全令牌儲存可能不可用。';
 
   @override
   String get ok => '好的';
@@ -18121,7 +18121,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get detailScreenStyleSubtitle =>
-      '「經典」是 Moonfin 原本的置中版面；「現代」是自適應的電影感版面。';
+      '「經典」是 Lenny 原本的置中版面；「現代」是自適應的電影感版面。';
 
   @override
   String get detailScreenStyleMoonfin => '經典';
@@ -18152,10 +18152,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recommendationSystemSubtitle =>
-      '使用 Moonfin Recommends 的本機媒體庫演算法，或線上 TMDb 的相似度指標。注意：線上推薦需要整合 Seerr。';
+      '使用 Lenny Recommends 的本機媒體庫演算法，或線上 TMDb 的相似度指標。注意：線上推薦需要整合 Seerr。';
 
   @override
-  String get recommendationSystemMoonfin => 'Moonfin 推薦';
+  String get recommendationSystemMoonfin => 'Lenny 推薦';
 
   @override
   String get recommendationSystemTmdb => 'TMDb 相似度';
@@ -18165,7 +18165,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recommendationsApplyParentalRatingCapSubtitle =>
-      '依目標媒體的家長分級限制 Moonfin Recommends 的建議';
+      '依目標媒體的家長分級限制 Lenny Recommends 的建議';
 
   @override
   String get interfaceStyle => '介面風格';
@@ -18219,13 +18219,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsAppearanceThemeSubtitle =>
-      '在 Moonfin 和 Neon Pulse 之間切換，無需重新啟動應用程式';
+      '在 Lenny 和 Neon Pulse 之間切換，無需重新啟動應用程式';
 
   @override
   String get customThemeTitle => '自訂主題';
 
   @override
-  String get customThemeSubtitle => '自訂主題會改變整個 Moonfin 的視覺元素。請選擇一個符合您風格的選項。';
+  String get customThemeSubtitle => '自訂主題會改變整個 Lenny 的視覺元素。請選擇一個符合您風格的選項。';
 
   @override
   String get keyboardStyleClassic => '經典';
@@ -18234,10 +18234,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get keyboardStyleGlass => '玻璃';
 
   @override
-  String get themeMoonfin => 'Moonfin';
+  String get themeMoonfin => 'Lenny';
 
   @override
-  String get themeMoonfinSubtitle => '目前的 Moonfin 外觀你們都喜歡';
+  String get themeMoonfinSubtitle => '目前的 Lenny 外觀你們都喜歡';
 
   @override
   String get themeNeonPulse => '霓虹脈動';
@@ -18302,7 +18302,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get exitApp => '退出Moonfin？';
+  String get exitApp => '退出Lenny？';
 
   @override
   String get exitAppConfirmation => '確定要退出嗎？';
@@ -19297,7 +19297,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get shuffleAllMusic => '隨機播放所有音樂';
 
   @override
-  String get carSignInPrompt => '請在您的手機上登入 Moonfin';
+  String get carSignInPrompt => '請在您的手機上登入 Lenny';
 
   @override
   String get carServerUnreachable => '無法連線到您的伺服器';
@@ -20690,7 +20690,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get customMpvConfPath => '自訂 mpv.conf 路徑';
 
   @override
-  String get notSetMpvConf => '未設定。 Moonfin 將嘗試應用程式/資料資料夾中的預設 mpv.conf。';
+  String get notSetMpvConf => '未設定。 Lenny 將嘗試應用程式/資料資料夾中的預設 mpv.conf。';
 
   @override
   String get selectMpvConf => '選擇mpv.conf';
@@ -21050,7 +21050,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get libraryVisibilityDescription =>
-      '切換各媒體庫在首頁的顯示狀態。重新啟動 Moonfin 後設定才會生效。';
+      '切換各媒體庫在首頁的顯示狀態。重新啟動 Lenny 後設定才會生效。';
 
   @override
   String get showInNavigation => '在導航中顯示';
@@ -21091,10 +21091,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get mediaBarMode => '媒體欄風格';
 
   @override
-  String get mediaBarModeDescription => '在 Moonfin、MakD 之間進行選擇，或關閉媒體列';
+  String get mediaBarModeDescription => '在 Lenny、MakD 之間進行選擇，或關閉媒體列';
 
   @override
-  String get mediaBarModeMoonfin => 'Moonfin';
+  String get mediaBarModeMoonfin => 'Lenny';
 
   @override
   String get mediaBarModeMakd => '馬克D';
@@ -21359,7 +21359,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get screensaverBackdropBlack => '黑色的';
 
   @override
-  String get screensaverBackdropMoonfin => 'Moonfin';
+  String get screensaverBackdropMoonfin => 'Lenny';
 
   @override
   String get screensaverBackdropNeonPulse => '霓虹脈動';
@@ -21695,7 +21695,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get cancelRequest => '取消請求';
 
   @override
-  String get playInMoonfin => '在 Moonfin 中播放';
+  String get playInMoonfin => '在 Lenny 中播放';
 
   @override
   String requestedByName(String name) {
@@ -21728,7 +21728,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get keep => '保持';
 
   @override
-  String get itemNotFoundInLibrary => '在您的 Moonfin 媒體庫中找不到此項目';
+  String get itemNotFoundInLibrary => '在您的 Lenny 媒體庫中找不到此項目';
 
   @override
   String get errorSearchingLibrary => '搜尋媒體庫時出錯';
@@ -22349,7 +22349,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get adminServerRebootInProgress => '伺服器正在重啟';
 
   @override
-  String get adminServerRebootMessage => '伺服器正在重新啟動，請重新啟動 Moonfin';
+  String get adminServerRebootMessage => '伺服器正在重新啟動，請重新啟動 Lenny';
 
   @override
   String get adminActiveSessions => '活躍會話';
@@ -25642,7 +25642,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsLibraryVisibilitySubtitle =>
-      '切換各媒體庫在首頁的顯示狀態。重新啟動 Moonfin 後設定才會生效。';
+      '切換各媒體庫在首頁的顯示狀態。重新啟動 Lenny 後設定才會生效。';
 
   @override
   String get settingsMediaBarAndLocalPreviews => '媒體欄和本地預覽';
@@ -25693,7 +25693,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsJoinTheDiscord => '加入 Discord';
 
   @override
-  String get settingsSupportMoonfin => '支援Moonfin';
+  String get settingsSupportMoonfin => '支援Lenny';
 
   @override
   String get settingsSupportMoonfinSubtitle => '請開發者喝杯咖啡';
@@ -25711,13 +25711,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsPrivacyPolicy => '隱私權政策';
 
   @override
-  String get settingsPrivacyPolicySubtitle => 'Moonfin 如何處理您的數據';
+  String get settingsPrivacyPolicySubtitle => 'Lenny 如何處理您的數據';
 
   @override
   String get settingsCheckForUpdates => '檢查更新';
 
   @override
-  String get settingsCheckForUpdatesSubtitle => '檢查最新的 Moonfin 版本';
+  String get settingsCheckForUpdatesSubtitle => '檢查最新的 Lenny 版本';
 
   @override
   String get settingsBoth => '兩個都';
@@ -26074,7 +26074,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get savedThemesDescription =>
-      '這些是為目前伺服器從 Moonfin 外掛程式下載的主題。刪除僅會移除此本機副本。';
+      '這些是為目前伺服器從 Lenny 外掛程式下載的主題。刪除僅會移除此本機副本。';
 
   @override
   String get savedThemesEmpty => '找不到此伺服器的已儲存主題。';
@@ -26094,7 +26094,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get themeEditor => '主題編輯器';
 
   @override
-  String get themeEditorSubtitle => '在您的瀏覽器中開啟 Moonfin 主題編輯器';
+  String get themeEditorSubtitle => '在您的瀏覽器中開啟 Lenny 主題編輯器';
 
   @override
   String get homeScreen => '首頁畫面';
@@ -26169,7 +26169,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get displayStudiosRowsSubtitle => '在首頁中顯示製片商列。';
 
   @override
-  String get sinceYouWatchedSourceLocal => 'Moonfin 推薦';
+  String get sinceYouWatchedSourceLocal => 'Lenny 推薦';
 
   @override
   String get sinceYouWatchedSourceOnline => 'TMDb 相似度';
@@ -26315,7 +26315,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get webDiagnostics => '網頁診斷';
 
   @override
-  String get webDiagnosticsTitle => 'Moonfin 網頁診斷';
+  String get webDiagnosticsTitle => 'Lenny 網頁診斷';
 
   @override
   String get webDiagnosticsIntro => '使用此頁面診斷瀏覽器連線問題（CORS、混合內容與探索設定）。';
@@ -26328,11 +26328,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get webDiagnosticsMixedContentFailureBody =>
-      'Moonfin 偵測到 HTTPS 頁面嘗試呼叫 HTTP 的伺服器 URL。瀏覽器會在要求送達您的伺服器之前將其封鎖。';
+      'Lenny 偵測到 HTTPS 頁面嘗試呼叫 HTTP 的伺服器 URL。瀏覽器會在要求送達您的伺服器之前將其封鎖。';
 
   @override
   String get webDiagnosticsCorsFailureBody =>
-      'Moonfin 偵測到瀏覽器層級的要求失敗，這通常是因為媒體伺服器缺少 CORS 或預檢標頭所造成。';
+      'Lenny 偵測到瀏覽器層級的要求失敗，這通常是因為媒體伺服器缺少 CORS 或預檢標頭所造成。';
 
   @override
   String webDiagnosticsTargetUrl(String url) {
@@ -26380,7 +26380,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get webDiagnosticsMixedContentFix =>
-      '解決方式：透過 HTTPS 提供您的媒體伺服器或代理端點，或僅在受信任的本地網路上以 HTTP 載入 Moonfin。';
+      '解決方式：透過 HTTPS 提供您的媒體伺服器或代理端點，或僅在受信任的本地網路上以 HTTP 載入 Lenny。';
 
   @override
   String get webDiagnosticsNoMixedContentDetected =>
@@ -27179,7 +27179,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get impellerRenderingSubtitle =>
-      'Impeller 是 Flutter 新一代的 GPU 算圖器，可帶來更流暢的動畫並減少卡頓。在部分電視盒與較舊的 GPU 上可能造成畫面異常或黑畫面；若您遇到這些狀況請將其關閉。「自動」會為您的裝置選擇最合適的預設值。需重新啟動 Moonfin 才會生效。';
+      'Impeller 是 Flutter 新一代的 GPU 算圖器，可帶來更流暢的動畫並減少卡頓。在部分電視盒與較舊的 GPU 上可能造成畫面異常或黑畫面；若您遇到這些狀況請將其關閉。「自動」會為您的裝置選擇最合適的預設值。需重新啟動 Lenny 才會生效。';
 
   @override
   String get impellerAuto => '自動';
@@ -27195,7 +27195,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get impellerRestartMessage =>
-      'Moonfin 需要重新啟動才能變更算圖引擎。請立即關閉應用程式，再重新開啟以套用。';
+      'Lenny 需要重新啟動才能變更算圖引擎。請立即關閉應用程式，再重新開啟以套用。';
 
   @override
   String get impellerCloseNow => '立即關閉應用程式';

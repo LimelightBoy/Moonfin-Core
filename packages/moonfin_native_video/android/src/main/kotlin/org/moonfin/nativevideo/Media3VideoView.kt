@@ -713,6 +713,23 @@ class Media3VideoView(
     val isHeadlessHost: Boolean = false,
 ) : PlatformView, MethodChannel.MethodCallHandler {
     companion object {
+        /**
+         * Lenny: while split screen shows an HDMI input, video draws inside the
+         * app (TextureView) instead of on the TV's own video layer, which the
+         * input needs. Live views switch over as soon as it changes.
+         */
+        @Volatile
+        @JvmStatic
+        var lennyTextureMode: Boolean = false
+            set(value) {
+                if (field == value) return
+                field = value
+                val views = synchronized(lennyLiveViews) { lennyLiveViews.toList() }
+                for (view in views) view.lennyApplySurfaceMode()
+            }
+
+        private val lennyLiveViews = mutableSetOf<Media3VideoView>()
+
         private const val TS_SEARCH_BYTES_LOW_RAM = TsExtractor.TS_PACKET_SIZE * 1800
         private const val TS_SEARCH_BYTES_DEFAULT = TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES
         private const val EXTERNAL_SUBTITLE_ID_BASE = 10000
@@ -844,7 +861,8 @@ class Media3VideoView(
     // on SurfaceView); TextureView never receives it, so 24/25fps content judders. SurfaceView works
     // on older Android too once it is lifted above Flutter's background on the legacy hybrid-
     // composition path (see newVideoView). Previously gated to API 30+.
-    private val useSurfaceView = true
+    private val useSurfaceView: Boolean
+        get() = !lennyTextureMode
     private var videoView: View = newVideoView()
     private var lastSourceArguments: Map<*, *>? = null
     private var lastPlaybackPositionMs: Long = 0L
@@ -1865,6 +1883,7 @@ class Media3VideoView(
     }
 
     init {
+        synchronized(lennyLiveViews) { lennyLiveViews.add(this) }
         // createPlayer() constructs trackSelector, so build the player first.
         player = createPlayer()
         secondarySubtitleOverlay = SecondarySubtitleOverlay(
@@ -2006,6 +2025,7 @@ class Media3VideoView(
     }
 
     override fun dispose() {
+        synchronized(lennyLiveViews) { lennyLiveViews.remove(this) }
         leaveCensus?.invoke()
         isDisposedByFlutter = true
         // Unregister before the audio early return so a disposed view can
@@ -3033,7 +3053,7 @@ class Media3VideoView(
                     MoonfinAssPlayerListener(assHandler, assDialogue, requireNotNull(assOverlayView)),
                 )
                 if (currentMediaType != "audio") {
-                    if (useSurfaceView) {
+                    if (videoView is SurfaceView) {
                         it.setVideoSurfaceView(videoView as SurfaceView)
                     } else {
                         it.setVideoTextureView(videoView as TextureView)
@@ -3165,7 +3185,7 @@ class Media3VideoView(
         Media3Bridge.emitEvent(
             mapOf(
                 "event" to "playerRebuilt",
-                "viewType" to if (useSurfaceView) "surfaceview" else "textureview",
+                "viewType" to if (videoView is SurfaceView) "surfaceview" else "textureview",
                 "sdk" to Build.VERSION.SDK_INT,
                 "passthroughMode" to passthroughMode,
                 "passthroughCodecs" to passthroughCodecs.sorted(),
@@ -3177,6 +3197,29 @@ class Media3VideoView(
     // Swaps in a fresh SurfaceView/TextureView so each new source gets a brand
     // new Surface. Reusing the same Surface across sources hangs the decoder in
     // buffering on some Android TVs even after the ExoPlayer is recreated.
+    // Lenny: swaps the live view between SurfaceView and TextureView when split
+    // screen comes or goes, and points the player at the new one.
+    fun lennyApplySurfaceMode() {
+        mainHandler.post {
+            if ((videoView is SurfaceView) == useSurfaceView) return@post
+            try {
+                player.clearVideoSurface()
+                recreateVideoView()
+                if (currentMediaType != "audio") {
+                    val view = videoView
+                    if (view is SurfaceView) {
+                        player.setVideoSurfaceView(view)
+                    } else if (view is TextureView) {
+                        player.setVideoTextureView(view)
+                    }
+                }
+                videoView.visibility = View.VISIBLE
+            } catch (e: Exception) {
+                android.util.Log.w("Media3VideoView", "Lenny surface switch failed", e)
+            }
+        }
+    }
+
     private fun recreateVideoView() {
         val params = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,

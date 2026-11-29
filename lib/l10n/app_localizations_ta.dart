@@ -10,7 +10,7 @@ class AppLocalizationsTa extends AppLocalizations {
   AppLocalizationsTa([String locale = 'ta']) : super(locale);
 
   @override
-  String get appTitle => 'Moonfin';
+  String get appTitle => 'Lenny';
 
   @override
   String get animeMarkerFiller => 'Filler';
@@ -80,7 +80,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get absOpenIdIntro =>
-      'Sign in on your server\'s sign-in page in the browser. Moonfin finishes signing in once the page sends you back.';
+      'Sign in on your server\'s sign-in page in the browser. Lenny finishes signing in once the page sends you back.';
 
   @override
   String get absOpenIdWaiting =>
@@ -94,7 +94,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String absOpenIdRedirectRefused(String address) {
-    return 'Audiobookshelf didn\'t accept Moonfin\'s sign-in address. An admin has to add $address to Allowed Mobile Redirect URIs in Audiobookshelf\'s authentication settings.';
+    return 'Audiobookshelf didn\'t accept Lenny\'s sign-in address. An admin has to add $address to Allowed Mobile Redirect URIs in Audiobookshelf\'s authentication settings.';
   }
 
   @override
@@ -206,7 +206,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String appVersionFooter(String version) {
-    return 'Moonfin பதிப்பு $version';
+    return 'Lenny பதிப்பு $version';
   }
 
   @override
@@ -258,7 +258,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get secureStorageUnavailableMessage =>
-      'Moonfin உங்கள் கணினி கீரிங்கை அணுக முடியவில்லை. உள்நுழைவு தொடரலாம், ஆனால் கீரிங் திறக்கப்படும் வரை பாதுகாப்பான டோக்கன் சேமிப்பிடம் கிடைக்காமல் போகலாம்.';
+      'Lenny உங்கள் கணினி கீரிங்கை அணுக முடியவில்லை. உள்நுழைவு தொடரலாம், ஆனால் கீரிங் திறக்கப்படும் வரை பாதுகாப்பான டோக்கன் சேமிப்பிடம் கிடைக்காமல் போகலாம்.';
 
   @override
   String get ok => 'சரி';
@@ -271,7 +271,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get detailScreenStyleSubtitle =>
-      'கிளாசிக் என்பது Moonfin இன் அசல் மையப்படுத்தப்பட்ட அமைப்பு. மாடர்ன் என்பது திரைக்கேற்ப மாறும் சினிமா பாணி அமைப்பு.';
+      'கிளாசிக் என்பது Lenny இன் அசல் மையப்படுத்தப்பட்ட அமைப்பு. மாடர்ன் என்பது திரைக்கேற்ப மாறும் சினிமா பாணி அமைப்பு.';
 
   @override
   String get detailScreenStyleMoonfin => 'கிளாசிக்';
@@ -541,10 +541,10 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get recommendationSystemSubtitle =>
-      'Moonfin பரிந்துரைகள் என்ற உள்ளூர் நூலக அல்காரிதத்தையோ அல்லது ஆன்லைன் TMDb இன் ஒற்றுமை அளவீடுகளையோ பயன்படுத்தும். குறிப்பு: ஆன்லைன் பரிந்துரைகளுக்கு Seerr ஒருங்கிணைப்பு தேவை.';
+      'Lenny பரிந்துரைகள் என்ற உள்ளூர் நூலக அல்காரிதத்தையோ அல்லது ஆன்லைன் TMDb இன் ஒற்றுமை அளவீடுகளையோ பயன்படுத்தும். குறிப்பு: ஆன்லைன் பரிந்துரைகளுக்கு Seerr ஒருங்கிணைப்பு தேவை.';
 
   @override
-  String get recommendationSystemMoonfin => 'Moonfin பரிந்துரைகள்';
+  String get recommendationSystemMoonfin => 'Lenny பரிந்துரைகள்';
 
   @override
   String get recommendationSystemJellyfin => 'Server Recommends';
@@ -558,7 +558,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get recommendationsApplyParentalRatingCapSubtitle =>
-      'இலக்கு மீடியாவின் பெற்றோர் மதிப்பீட்டின்படி Moonfin பரிந்துரைகளை வரம்பிடும்';
+      'இலக்கு மீடியாவின் பெற்றோர் மதிப்பீட்டின்படி Lenny பரிந்துரைகளை வரம்பிடும்';
 
   @override
   String get interfaceStyle => 'இடைமுக பாணி';
@@ -581,7 +581,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get interfaceLayoutSubtitle =>
-      'Override the detected layout when this device is read wrong. Restart Moonfin for changes to take effect.';
+      'Override the detected layout when this device is read wrong. Restart Lenny for changes to take effect.';
 
   @override
   String get interfaceLayoutAutomatic => 'தானியங்கி';
@@ -659,21 +659,21 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get settingsAppearanceThemeSubtitle =>
-      'பயன்பாட்டை மறுதொடக்கம் செய்யாமல் Moonfin மற்றும் Neon Pulse இடையே மாறவும்';
+      'பயன்பாட்டை மறுதொடக்கம் செய்யாமல் Lenny மற்றும் Neon Pulse இடையே மாறவும்';
 
   @override
   String get customThemeTitle => 'தனிப்பயன் தீம்';
 
   @override
   String get customThemeSubtitle =>
-      'தனிப்பயன் தீம்கள் Moonfin முழுவதும் காட்சிக் கூறுகளை மாற்றும். உங்கள் பாணிக்கு ஏற்ற ஒன்றைத் தேர்வுசெய்யவும்.';
+      'தனிப்பயன் தீம்கள் Lenny முழுவதும் காட்சிக் கூறுகளை மாற்றும். உங்கள் பாணிக்கு ஏற்ற ஒன்றைத் தேர்வுசெய்யவும்.';
 
   @override
   String get keyboardStyle => 'Keyboard Style';
 
   @override
   String get keyboardStyleDescription =>
-      'Native uses your TV\'s own keyboard. Classic is the original Moonfin keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.';
+      'Native uses your TV\'s own keyboard. Classic is the original Lenny keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.';
 
   @override
   String get keyboardStyleNative => 'Native';
@@ -707,11 +707,11 @@ class AppLocalizationsTa extends AppLocalizations {
       'Let a connected game controller move focus and select items';
 
   @override
-  String get themeMoonfin => 'Moonfin';
+  String get themeMoonfin => 'Lenny';
 
   @override
   String get themeMoonfinSubtitle =>
-      'தற்போதைய Moonfin நீங்கள் அனைவரும் விரும்பி இருக்கிறீர்கள்';
+      'தற்போதைய Lenny நீங்கள் அனைவரும் விரும்பி இருக்கிறீர்கள்';
 
   @override
   String get themeNeonPulse => 'நியான் பல்ஸ்';
@@ -807,7 +807,7 @@ class AppLocalizationsTa extends AppLocalizations {
   }
 
   @override
-  String get exitApp => 'Moonfin இலிருந்து வெளியேறவா?';
+  String get exitApp => 'Lenny இலிருந்து வெளியேறவா?';
 
   @override
   String get exitAppConfirmation => 'நிச்சயமாக வெளியேற விரும்புகிறீர்களா?';
@@ -2000,7 +2000,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get shuffleAllMusic => 'எல்லா இசையையும் கலைத்து இயக்கு';
 
   @override
-  String get carSignInPrompt => 'உங்கள் ஃபோனில் Moonfin இல் உள்நுழையவும்';
+  String get carSignInPrompt => 'உங்கள் ஃபோனில் Lenny இல் உள்நுழையவும்';
 
   @override
   String get carServerUnreachable => 'உங்கள் சர்வரை அணுக முடியவில்லை';
@@ -2309,7 +2309,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get shortcutToggleFullscreen => 'Fullscreen on or off';
 
   @override
-  String get shortcutQuit => 'Quit Moonfin';
+  String get shortcutQuit => 'Quit Lenny';
 
   @override
   String get shortcutPlayPause => 'Play or pause';
@@ -2480,7 +2480,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get bookReadingUnavailableMessage =>
-      'Open it in Moonfin on a phone, tablet or computer to read it. Audiobooks still play here.';
+      'Open it in Lenny on a phone, tablet or computer to read it. Audiobooks still play here.';
 
   @override
   String formatCannotRenderInApp(String extension) {
@@ -3323,7 +3323,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get loadingAnimationDescription =>
-      'Customize the loading animations used throughout Moonfin';
+      'Customize the loading animations used throughout Lenny';
 
   @override
   String get loadingAnimationConfiguration => 'Loading Animation Configuration';
@@ -3332,7 +3332,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get loadingAnimationImage => 'Image';
 
   @override
-  String get loadingAnimationImageMoonfinLogo => 'Moonfin Logo';
+  String get loadingAnimationImageMoonfinLogo => 'Lenny Logo';
 
   @override
   String get loadingAnimationImageSpinner => 'Spinner';
@@ -3344,7 +3344,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get loadingAnimationImageMoonPhases => 'Moon Phases';
 
   @override
-  String get loadingAnimationImageMoonfinPhases => 'Moonfin Phases';
+  String get loadingAnimationImageMoonfinPhases => 'Lenny Phases';
 
   @override
   String get loadingAnimationImageNeonfinPhases => 'Neonfin Phases';
@@ -4467,7 +4467,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get notSetMpvConf =>
-      'அமைக்கப்படவில்லை. Moonfin பயன்பாடு/தரவு கோப்புறைகளில் இயல்புநிலை mpv.conf ஐ முயற்சிக்கும்.';
+      'அமைக்கப்படவில்லை. Lenny பயன்பாடு/தரவு கோப்புறைகளில் இயல்புநிலை mpv.conf ஐ முயற்சிக்கும்.';
 
   @override
   String get selectMpvConf => 'mpv.conf ஐத் தேர்ந்தெடுக்கவும்';
@@ -4767,7 +4767,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get downloadLocationLimitedByAndroid =>
-      'Android only lets Moonfin write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.';
+      'Android only lets Lenny write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.';
 
   @override
   String get saveToDownloadsFolder => 'பதிவிறக்கங்கள் கோப்புறையில் சேமிக்கவும்';
@@ -5093,7 +5093,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get libraryVisibilityDescription =>
-      'ஒரு நூலகத்திற்கு முகப்புப் பக்கத் தெரிவுநிலையை நிலைமாற்று. மாற்றங்கள் நடைமுறைக்கு வர Moonfin ஐ மீண்டும் தொடங்கவும்.';
+      'ஒரு நூலகத்திற்கு முகப்புப் பக்கத் தெரிவுநிலையை நிலைமாற்று. மாற்றங்கள் நடைமுறைக்கு வர Lenny ஐ மீண்டும் தொடங்கவும்.';
 
   @override
   String get showInNavigation => 'வழிசெலுத்தலில் காட்டு';
@@ -5152,7 +5152,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get mediaBarModeDescription =>
-      'Moonfin, MakD ஆகியவற்றிற்கு இடையே தேர்வு செய்யவும் அல்லது மீடியா பட்டியை அணைக்கவும்';
+      'Lenny, MakD ஆகியவற்றிற்கு இடையே தேர்வு செய்யவும் அல்லது மீடியா பட்டியை அணைக்கவும்';
 
   @override
   String get peekHomeRows => 'Peek Home Rows';
@@ -5162,7 +5162,7 @@ class AppLocalizationsTa extends AppLocalizations {
       'Show the top half of the first row along the bottom of the media bar';
 
   @override
-  String get mediaBarModeMoonfin => 'Moonfin';
+  String get mediaBarModeMoonfin => 'Lenny';
 
   @override
   String get mediaBarModeMakd => 'MakD';
@@ -5546,11 +5546,11 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get sleepAfterIdleDescriptionAndroid =>
-      'Close Moonfin after this long without a button press so your TV\'s own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.';
+      'Close Lenny after this long without a button press so your TV\'s own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.';
 
   @override
   String get sleepAfterIdleDescriptionAppleTv =>
-      'After this long without a button press, hand the screen back to your Apple TV\'s own screensaver and sleep setting. Moonfin stays open, so you pick up right where you left off.';
+      'After this long without a button press, hand the screen back to your Apple TV\'s own screensaver and sleep setting. Lenny stays open, so you pick up right where you left off.';
 
   @override
   String get maxAgeRating => 'அதிகபட்ச வயது மதிப்பீடு';
@@ -5596,7 +5596,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get screensaverBackdropBlack => 'கருப்பு';
 
   @override
-  String get screensaverBackdropMoonfin => 'Moonfin';
+  String get screensaverBackdropMoonfin => 'Lenny';
 
   @override
   String get screensaverBackdropCalm => 'Calm';
@@ -5611,7 +5611,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get screensaverAdditionalComponent => 'Additional Component';
 
   @override
-  String get screensaverComponentMoonfinLogo => 'Moonfin Logo';
+  String get screensaverComponentMoonfinLogo => 'Lenny Logo';
 
   @override
   String get screensaverComponentRunner => 'Runner';
@@ -6207,7 +6207,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get cancelRequest4k => 'Cancel 4K Request';
 
   @override
-  String get playInMoonfin => 'Moonfin இல் விளையாடு';
+  String get playInMoonfin => 'Lenny இல் விளையாடு';
 
   @override
   String get requestedByLabel => 'Requested by';
@@ -6274,7 +6274,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get itemNotFoundInLibrary =>
-      'உங்கள் Moonfin நூலகத்தில் உருப்படி இல்லை';
+      'உங்கள் Lenny நூலகத்தில் உருப்படி இல்லை';
 
   @override
   String get errorSearchingLibrary => 'நூலகத்தைத் தேடுவதில் பிழை';
@@ -8283,7 +8283,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get adminServerRebootMessage =>
-      'சேவையக மறுதொடக்கம் செயலில் உள்ளது, Moonfin ஐ மீண்டும் தொடங்கவும்';
+      'சேவையக மறுதொடக்கம் செயலில் உள்ளது, Lenny ஐ மீண்டும் தொடங்கவும்';
 
   @override
   String get adminActiveSessions => 'செயலில் உள்ள அமர்வுகள்';
@@ -12127,7 +12127,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get settingsLibraryVisibilitySubtitle =>
-      'ஒரு நூலகத்திற்கு முகப்புப் பக்கத் தெரிவுநிலையை நிலைமாற்று. மாற்றங்கள் நடைமுறைக்கு வர Moonfin ஐ மீண்டும் தொடங்கவும்.';
+      'ஒரு நூலகத்திற்கு முகப்புப் பக்கத் தெரிவுநிலையை நிலைமாற்று. மாற்றங்கள் நடைமுறைக்கு வர Lenny ஐ மீண்டும் தொடங்கவும்.';
 
   @override
   String get settingsMediaBarAndLocalPreviews =>
@@ -12249,7 +12249,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get settingsJoinTheDiscord => 'Discord இல் சேரவும்';
 
   @override
-  String get settingsSupportMoonfin => 'ஆதரவு Moonfin';
+  String get settingsSupportMoonfin => 'ஆதரவு Lenny';
 
   @override
   String get settingsSupportMoonfinSubtitle =>
@@ -12269,14 +12269,14 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get settingsPrivacyPolicySubtitle =>
-      'Moonfin உங்கள் தரவை எவ்வாறு கையாள்கிறது';
+      'Lenny உங்கள் தரவை எவ்வாறு கையாள்கிறது';
 
   @override
   String get settingsCheckForUpdates => 'புதுப்பிப்புகளைச் சரிபார்க்கவும்';
 
   @override
   String get settingsCheckForUpdatesSubtitle =>
-      'சமீபத்திய Moonfin வெளியீட்டைப் பார்க்கவும்';
+      'சமீபத்திய Lenny வெளியீட்டைப் பார்க்கவும்';
 
   @override
   String get settingsBoth => 'இரண்டும்';
@@ -12742,7 +12742,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get savedThemesDescription =>
-      'இவை தற்போதைய சர்வருக்காக Moonfin செருகுநிரலிலிருந்து பதிவிறக்கப்பட்ட தீம்கள். நீக்குவது இந்த உள்ளூர் நகலை மட்டுமே அகற்றும்.';
+      'இவை தற்போதைய சர்வருக்காக Lenny செருகுநிரலிலிருந்து பதிவிறக்கப்பட்ட தீம்கள். நீக்குவது இந்த உள்ளூர் நகலை மட்டுமே அகற்றும்.';
 
   @override
   String get savedThemesEmpty =>
@@ -12765,7 +12765,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get themeEditorSubtitle =>
-      'உங்கள் உலாவியில் Moonfin தீம் எடிட்டரைத் திறக்கும்';
+      'உங்கள் உலாவியில் Lenny தீம் எடிட்டரைத் திறக்கும்';
 
   @override
   String get homeScreen => 'முகப்புத் திரை';
@@ -12910,10 +12910,10 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get sinceYouWatchedSourceDescription =>
-      'Choose recommendation source (Moonfin Recommends custom local algorithm, Server Recommends from your media server, or TMDb\'s similarity metrics. Note: Online recommendations require Seerr integration).';
+      'Choose recommendation source (Lenny Recommends custom local algorithm, Server Recommends from your media server, or TMDb\'s similarity metrics. Note: Online recommendations require Seerr integration).';
 
   @override
-  String get sinceYouWatchedSourceLocal => 'Moonfin பரிந்துரைகள்';
+  String get sinceYouWatchedSourceLocal => 'Lenny பரிந்துரைகள்';
 
   @override
   String get sinceYouWatchedSourceServer => 'Server Recommends';
@@ -13225,7 +13225,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get hdrToneMappingDescription =>
-      'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Moonfin instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.';
+      'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Lenny instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.';
 
   @override
   String get binauralHeadphones => 'Binaural audio for headphones';
@@ -13256,7 +13256,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get cadenceTipSlowdownHint =>
-      'Or turn on Smooth 24 fps on a 60 Hz TV in Moonfin under Playback > Quality & Decoding.';
+      'Or turn on Smooth 24 fps on a 60 Hz TV in Lenny under Playback > Quality & Decoding.';
 
   @override
   String get useExternalPlayer => 'Use external player';
@@ -13300,7 +13300,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get webDiagnostics => 'வலை கண்டறிதல்கள்';
 
   @override
-  String get webDiagnosticsTitle => 'Moonfin வலை கண்டறிதல்கள்';
+  String get webDiagnosticsTitle => 'Lenny வலை கண்டறிதல்கள்';
 
   @override
   String get webDiagnosticsIntro =>
@@ -13316,11 +13316,11 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get webDiagnosticsMixedContentFailureBody =>
-      'ஒரு HTTPS பக்கம் HTTP சர்வர் URL ஐ அழைக்க முயல்வதை Moonfin கண்டறிந்தது. உங்கள் சர்வரை அடையும் முன்பே உலாவிகள் இந்தக் கோரிக்கையைத் தடுக்கின்றன.';
+      'ஒரு HTTPS பக்கம் HTTP சர்வர் URL ஐ அழைக்க முயல்வதை Lenny கண்டறிந்தது. உங்கள் சர்வரை அடையும் முன்பே உலாவிகள் இந்தக் கோரிக்கையைத் தடுக்கின்றன.';
 
   @override
   String get webDiagnosticsCorsFailureBody =>
-      'மீடியா சர்வரில் CORS அல்லது preflight தலைப்புகள் இல்லாததால் பொதுவாக ஏற்படும் உலாவி-நிலைக் கோரிக்கைத் தோல்வியை Moonfin கண்டறிந்தது.';
+      'மீடியா சர்வரில் CORS அல்லது preflight தலைப்புகள் இல்லாததால் பொதுவாக ஏற்படும் உலாவி-நிலைக் கோரிக்கைத் தோல்வியை Lenny கண்டறிந்தது.';
 
   @override
   String webDiagnosticsTargetUrl(String url) {
@@ -13369,7 +13369,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get webDiagnosticsMixedContentFix =>
-      'தீர்வு: உங்கள் மீடியா சர்வர் அல்லது ப்ராக்ஸி எண்ட்பாயின்ட்டை HTTPS வழியாக வழங்கவும், அல்லது நம்பகமான உள்ளூர் நெட்வொர்க்குகளில் மட்டும் Moonfin ஐ HTTP வழியாக ஏற்றவும்.';
+      'தீர்வு: உங்கள் மீடியா சர்வர் அல்லது ப்ராக்ஸி எண்ட்பாயின்ட்டை HTTPS வழியாக வழங்கவும், அல்லது நம்பகமான உள்ளூர் நெட்வொர்க்குகளில் மட்டும் Lenny ஐ HTTP வழியாக ஏற்றவும்.';
 
   @override
   String get webDiagnosticsNoMixedContentDetected =>
@@ -13688,7 +13688,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get watchPartyPasteHint =>
-      'Pasting an invite link here works too. On a phone, the link opens Moonfin straight into the party.';
+      'Pasting an invite link here works too. On a phone, the link opens Lenny straight into the party.';
 
   @override
   String watchPartyWatchingCount(int count) {
@@ -13744,7 +13744,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get watchPartyInviteHint =>
-      'Paste it in any chat. It opens a page on this server with an Open in Moonfin button.';
+      'Paste it in any chat. It opens a page on this server with an Open in Lenny button.';
 
   @override
   String get watchPartySendInvite => 'Send the invite';
@@ -15546,7 +15546,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get impellerRenderingSubtitle =>
-      'Impeller என்பது மென்மையான அனிமேஷன்கள் மற்றும் குறைவான தடங்கலுக்கான Flutter இன் நவீன GPU ரெண்டரர். சில TV பாக்ஸ்கள் மற்றும் பழைய GPU களில் இது கோளாறுகள் அல்லது கருப்பு வீடியோவை ஏற்படுத்தலாம்; அவற்றைக் கண்டால் இதை அணைக்கவும். தானியங்கி உங்கள் சாதனத்திற்கு ஏற்ற சிறந்த இயல்பைத் தேர்வுசெய்யும். பயன்படுத்த Moonfin ஐ மறுதொடக்கம் செய்யவும்.';
+      'Impeller என்பது மென்மையான அனிமேஷன்கள் மற்றும் குறைவான தடங்கலுக்கான Flutter இன் நவீன GPU ரெண்டரர். சில TV பாக்ஸ்கள் மற்றும் பழைய GPU களில் இது கோளாறுகள் அல்லது கருப்பு வீடியோவை ஏற்படுத்தலாம்; அவற்றைக் கண்டால் இதை அணைக்கவும். தானியங்கி உங்கள் சாதனத்திற்கு ஏற்ற சிறந்த இயல்பைத் தேர்வுசெய்யும். பயன்படுத்த Lenny ஐ மறுதொடக்கம் செய்யவும்.';
 
   @override
   String get impellerAuto => 'தானியங்கி';
@@ -15562,7 +15562,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get impellerRestartMessage =>
-      'ரெண்டரிங் எஞ்சினை மாற்ற Moonfin மறுதொடக்கம் செய்ய வேண்டும். இப்போது ஆப்பை மூடி, பயன்படுத்த மீண்டும் திறக்கவும்.';
+      'ரெண்டரிங் எஞ்சினை மாற்ற Lenny மறுதொடக்கம் செய்ய வேண்டும். இப்போது ஆப்பை மூடி, பயன்படுத்த மீண்டும் திறக்கவும்.';
 
   @override
   String get impellerCloseNow => 'இப்போது ஆப்பை மூடு';
@@ -16158,11 +16158,11 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get setupMoonbaseHint =>
-      'A free server plugin that unlocks more of Moonfin';
+      'A free server plugin that unlocks more of Lenny';
 
   @override
   String get setupMoonbaseIntro =>
-      'Moonbase is free and runs on your server. With it, Moonfin gets:';
+      'Moonbase is free and runs on your server. With it, Lenny gets:';
 
   @override
   String get setupMoonbaseAskAdmin =>
@@ -16308,7 +16308,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get autoDownloadTranscodedForegroundNote =>
-      'Transcoded qualities only download while Moonfin is open. Original quality also downloads in the background.';
+      'Transcoded qualities only download while Lenny is open. Original quality also downloads in the background.';
 
   @override
   String get autoDownloadTranscodedRunningNote =>
@@ -16316,7 +16316,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get autoDownloadForegroundOnly =>
-      'Downloads only while Moonfin is open';
+      'Downloads only while Lenny is open';
 
   @override
   String get autoDownloadQualityTitle => 'Auto-download quality';
@@ -16339,7 +16339,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get smartDownloadsEnableDescription =>
-      'When you finish an episode on any device, Moonfin downloads the next ones. Episodes it downloads are deleted once watched.';
+      'When you finish an episode on any device, Lenny downloads the next ones. Episodes it downloads are deleted once watched.';
 
   @override
   String get smartDownloadsKeepReady => 'Episodes to Keep Downloaded';
@@ -16427,15 +16427,15 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get autoDownloadBackgroundRefreshSubtitle =>
-      'Allow the system to check for new episodes periodically while Moonfin is closed';
+      'Allow the system to check for new episodes periodically while Lenny is closed';
 
   @override
   String get autoDownloadBackgroundRefreshDenied =>
-      'Background App Refresh is disabled for Moonfin. Enable it in iOS Settings.';
+      'Background App Refresh is disabled for Lenny. Enable it in iOS Settings.';
 
   @override
   String get autoDownloadBackgroundRestrictedAndroid =>
-      'Background usage is restricted for Moonfin in Android Settings.';
+      'Background usage is restricted for Lenny in Android Settings.';
 
   @override
   String get autoDownloadCheckNow => 'Check Now';
@@ -16653,13 +16653,13 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get topShelfDescription =>
-      'What the Apple TV home screen shows above the Moonfin icon when it is selected. This setting stays on this device.';
+      'What the Apple TV home screen shows above the Lenny icon when it is selected. This setting stays on this device.';
 
   @override
   String get topShelfLatestMedia => 'Latest media';
 
   @override
-  String get topShelfAppBanner => 'Moonfin banner';
+  String get topShelfAppBanner => 'Lenny banner';
 
   @override
   String get keepVideoClearOfDynamicIsland =>
@@ -17513,7 +17513,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String siloNativeOfferMessage(String serverName, String address) {
-    return 'This address is the Jellyfin-compatible service of $serverName. Moonfin can connect to Silo directly at $address, with Silo\'s own features.';
+    return 'This address is the Jellyfin-compatible service of $serverName. Lenny can connect to Silo directly at $address, with Silo\'s own features.';
   }
 
   @override
@@ -17524,11 +17524,11 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get siloAppUpdateRequired =>
-      'This Silo server needs a newer version of Moonfin. Update Moonfin to use it.';
+      'This Silo server needs a newer version of Lenny. Update Lenny to use it.';
 
   @override
   String get siloServerUpdateRequired =>
-      'This Silo server is too old for this version of Moonfin. Update Silo to use it.';
+      'This Silo server is too old for this version of Lenny. Update Silo to use it.';
 
   @override
   String get siloTooManyAttempts => 'Too many attempts. Try again later.';
@@ -17575,7 +17575,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get siloPlaybackUpdateRequired =>
-      'This Silo server needs a newer version of Moonfin to play.';
+      'This Silo server needs a newer version of Lenny to play.';
 
   @override
   String get siloPlaybackEndedOnServer =>
@@ -17668,7 +17668,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get rommUnlinkNote =>
-      'Unlinking stops Moonfin from using your RomM key. The key stays in RomM until you remove it from your API tokens there.';
+      'Unlinking stops Lenny from using your RomM key. The key stays in RomM until you remove it from your API tokens there.';
 
   @override
   String get rommUnlink => 'Unlink';
@@ -17682,7 +17682,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get rommUnreachable =>
-      'Moonfin couldn\'t reach RomM. Try again in a moment.';
+      'Lenny couldn\'t reach RomM. Try again in a moment.';
 
   @override
   String get rommNotAvailable => 'This server has no RomM library.';
@@ -18081,7 +18081,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get calendarProblemNeedsSeerr =>
-      'An admin needs to sign in to Seerr in Moonfin before the calendar can load.';
+      'An admin needs to sign in to Seerr in Lenny before the calendar can load.';
 
   @override
   String get calendarProblemNotConfigured =>
@@ -18612,10 +18612,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'Show system media controls when watching on another device';
 
   @override
-  String get remoteActivityWatching => 'Watching on Moonfin';
+  String get remoteActivityWatching => 'Watching on Lenny';
 
   @override
-  String get remoteActivityListening => 'Listening on Moonfin';
+  String get remoteActivityListening => 'Listening on Lenny';
 
   @override
   String get clickpadSeeking => 'Allow Clickpad Seeking';

@@ -120,6 +120,33 @@ class PlexPlusApi {
     return first is Map<String, dynamic> ? first : null;
   }
 
+  /// The most watched films and shows on the server, most first.
+  Future<List<Map<String, dynamic>>> topWatched({int count = 10}) async {
+    final all = <Map<String, dynamic>>[];
+    for (final section in await sections()) {
+      if (section.type != 'movie' && section.type != 'show') continue;
+      try {
+        final container = await plexContainer(
+          _dio,
+          '/library/sections/${section.key}/all',
+          {
+            'sort': 'viewCount:desc',
+            'X-Plex-Container-Start': 0,
+            'X-Plex-Container-Size': count,
+          },
+        );
+        for (final m in container['Metadata'] as List? ?? const []) {
+          if (m is Map<String, dynamic>) all.add(m);
+        }
+      } catch (_) {}
+    }
+    int views(Map<String, dynamic> m) =>
+        ((m['viewCount'] ?? m['viewedLeafCount'] ?? 0) as num).toInt();
+    all.removeWhere((m) => views(m) == 0);
+    all.sort((a, b) => views(b).compareTo(views(a)));
+    return all.take(count).toList();
+  }
+
   /// Recently watched titles, newest first, for "Because you watched".
   Future<List<Map<String, dynamic>>> recentlyWatched({int count = 10}) async {
     try {

@@ -2610,9 +2610,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (duration <= Duration.zero) return;
 
     final remaining = duration - position;
-    final threshold = nextUpBehavior == NextUpBehavior.extended
+    final baseThreshold = nextUpBehavior == NextUpBehavior.extended
         ? const Duration(seconds: 1)
         : const Duration(milliseconds: 500);
+    // Lenny: the next-episode screen comes up this long before the end.
+    final leadSeconds = _prefs.get(UserPreferences.plusNextUpSeconds);
+    final threshold = showNextUp && leadSeconds > 0 && duration > const Duration(minutes: 5)
+        ? Duration(seconds: leadSeconds)
+        : baseThreshold;
 
     final activeSegment = _segmentService.activeSegment;
     final inOutro = activeSegment?.type == MediaSegmentType.outro;
@@ -2689,6 +2694,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     // Holds the player on the last frame so the card isn't closed with it.
     _manager.suppressAutoNext = true;
     _resetSkipSegmentAutoHide();
+    // Lenny: shown early, the countdown runs to the end of the episode rather
+    // than cutting its last seconds off.
+    final remaining = _state.duration - _state.position;
+    final configured = _prefs.get(UserPreferences.nextUpTimeout);
+    _nextUpLeadTimeoutMs =
+        configured > 0 && remaining > const Duration(seconds: 3)
+        ? remaining.inMilliseconds
+        : null;
     setState(() {
       _showNextUp = true;
       _nextUpItem = null;
@@ -4580,7 +4593,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                                   tag: _nextUpItem!.primaryImageTag,
                                 )
                               : null,
-                          timeoutMs: _prefs.get(UserPreferences.nextUpTimeout),
+                          timeoutMs: _nextUpLeadTimeoutMs ?? _prefs.get(UserPreferences.nextUpTimeout),
                           onPlayNext: _handleNextUpPlay,
                           // TV dismisses with Back, so its X exits the player.
                           onDismiss: PlatformDetection.isTV
@@ -4601,7 +4614,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                           isMinimal:
                               _prefs.get(UserPreferences.nextUpBehavior) ==
                               NextUpBehavior.minimal,
-                          timeoutMs: _prefs.get(UserPreferences.nextUpTimeout),
+                          timeoutMs: _nextUpLeadTimeoutMs ?? _prefs.get(UserPreferences.nextUpTimeout),
                           // The episode has ended, so there's nothing to go
                           // back to.
                           onDismiss: _handleNextUpCancel,
@@ -7891,6 +7904,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     subs.sort((a, b) => score(b).compareTo(score(a)));
     return (subs.first['Index'] as num).toInt();
   }
+
+  /// Lenny: the countdown for a next-episode screen shown before the end.
+  int? _nextUpLeadTimeoutMs;
 
   /// Where the intro being marked starts, between the two presses.
   Duration? _introMarkStart;

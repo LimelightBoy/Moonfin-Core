@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexItemToJellyfin;
+import '../../../data/services/plus_free_rows.dart';
+import '../../../data/services/plus_startup.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -714,6 +717,8 @@ class HomeViewModel extends ChangeNotifier {
       _isLoading = false;
       done.complete();
       notifyListeners();
+      // Lenny: how long start-up took, for Settings > Lenny.
+      unawaited(PlusStartup.markHomeShown());
       if (_reloadRequestedWhileLoading) {
         final nextPreserveExisting = _pendingReloadPreserveExisting;
         final nextForceRefresh = _pendingReloadForceRefresh;
@@ -1634,9 +1639,11 @@ class HomeViewModel extends ChangeNotifier {
             : await _dataSource.loadNextUp(_serverId);
         return [row.copyWith(items: _prefs.filterNextUp(row.items))];
       case HomeSectionType.latestMedia:
-        return _multiServerEnabled
+        final latest = _multiServerEnabled
             ? await _multiServerRepo.getAggregatedLatestMediaRows()
-            : _loadLatestMediaRows();
+            : await _loadLatestMediaRows();
+        final extras = await _lennyRows();
+        return [...extras.before, ...latest, ...extras.after];
       case HomeSectionType.playlists:
         final playlistsSortBy = sortBy(UserPreferences.playlistsRowSortBy);
         final playlistsSortOrder = sortOrder(
@@ -1997,6 +2004,67 @@ class HomeViewModel extends ChangeNotifier {
       case HomeSectionType.none:
         return [];
     }
+  }
+
+  /// Lenny: "Top 10 in Lenny" ahead of the new arrivals, and the free film
+  /// rows after them. Each is skipped quietly if it can't load in time.
+  Future<({List<HomeRow> before, List<HomeRow> after})> _lennyRows() async {
+    final client = _client;
+    if (client is! PlexMediaServerClient) return (before: <HomeRow>[], after: <HomeRow>[]);
+    Future<T?> soft<T>(Future<T> f) =>
+        f.timeout(const Duration(seconds: 8)).then<T?>((v) => v).catchError((Object _) => null);
+    final top = _prefs.get(UserPreferences.plusRowTop10)
+        ? soft(client.plus.topWatched())
+        : Future.value(null);
+    final classics = _prefs.get(UserPreferences.plusRowClassics)
+        ? soft(PlusFreeRows.classics())
+        : Future.value(null);
+    final youTube = _prefs.get(UserPreferences.plusRowYouTube)
+        ? Future.wait([
+            for (final MapEntry(key: handle, value: name)
+                in PlusFreeRows.youTubeChannels.entries)
+              soft(PlusFreeRows.youTube(handle)).then((items) => (name, handle, items)),
+          ])
+        : Future.value(const <(String, String, List<AggregatedItem>?)>[]);
+    final topItems = await top;
+    final before = <HomeRow>[
+      if (topItems != null && topItems.length >= 3)
+        HomeRow(
+          id: 'lennyTop10',
+          title: 'Top 10 in Lenny',
+          rowType: HomeRowType.latestMedia,
+          items: [
+            for (final (i, m) in topItems.indexed)
+              AggregatedItem(
+                id: '${m['ratingKey']}',
+                serverId: _serverId,
+                rawData: {...plexItemToJellyfin(m), 'LennyRank': i + 1},
+              ),
+          ],
+          totalCount: topItems.length,
+        ),
+    ];
+    final classicItems = await classics;
+    final after = <HomeRow>[
+      if (classicItems != null && classicItems.isNotEmpty)
+        HomeRow(
+          id: 'lennyClassics',
+          title: 'Free classics from the Internet Archive',
+          rowType: HomeRowType.latestMedia,
+          items: classicItems,
+          totalCount: classicItems.length,
+        ),
+      for (final (name, handle, items) in await youTube)
+        if (items != null && items.isNotEmpty)
+          HomeRow(
+            id: 'lennyYouTube:$handle',
+            title: 'Free films from $name on YouTube',
+            rowType: HomeRowType.latestMedia,
+            items: items,
+            totalCount: items.length,
+          ),
+    ];
+    return (before: before, after: after);
   }
 
   Future<List<HomeRow>> _loadLatestMediaRows() {

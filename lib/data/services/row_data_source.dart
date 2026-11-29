@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient;
 import 'plus_smarts.dart';
@@ -217,6 +218,49 @@ class RowDataSource {
   /// Moonfin Plus: the channels last watched, newest first, from the
   /// LastPlayedDate the server gives them.
   Future<HomeRow> loadRecentChannels(String serverId) async {
+    // Lenny: the row shows the copy saved last time straight away, and the
+    // fresh one (which reads every channel list) is worked out behind it for
+    // next time.
+    final saved = await _savedRecentChannels(serverId);
+    if (saved != null && saved.isNotEmpty) {
+      unawaited(_buildRecentChannels(serverId).catchError((Object _) => const <AggregatedItem>[]));
+      return _recentRow(saved);
+    }
+    return _recentRow(await _buildRecentChannels(serverId));
+  }
+
+  static const _recentSavedKey = 'plus_recent_channels_snapshot';
+
+  HomeRow _recentRow(List<AggregatedItem> items) => HomeRow(
+    id: 'liveTvRecent',
+    title: 'Recently watched channels',
+    items: items,
+    rowType: HomeRowType.liveTvFavorites,
+    totalCount: items.length,
+  );
+
+  Future<List<AggregatedItem>?> _savedRecentChannels(String serverId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_recentSavedKey);
+      if (raw == null) return null;
+      final list = jsonDecode(raw);
+      if (list is! List) return null;
+      return [
+        for (final data in list)
+          if (data is Map)
+            AggregatedItem(
+              id: '${data['Id']}',
+              serverId: serverId,
+              rawData: data.cast<String, dynamic>(),
+            ),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<AggregatedItem>> _buildRecentChannels(String serverId) async {
     final response = await _client.liveTvApi.getChannels(
       fields: 'ImageTags,UserData',
     );
@@ -228,13 +272,14 @@ class RowDataSource {
     String played(AggregatedItem item) =>
         (item.rawData['UserData'] as Map)['LastPlayedDate'] as String;
     items.sort((a, b) => played(b).compareTo(played(a)));
-    return HomeRow(
-      id: 'liveTvRecent',
-      title: 'Recently watched channels',
-      items: items,
-      rowType: HomeRowType.liveTvFavorites,
-      totalCount: items.length,
-    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _recentSavedKey,
+        jsonEncode([for (final i in items.take(20)) i.rawData]),
+      );
+    } catch (_) {}
+    return items;
   }
 
   Future<HomeRow> loadOnNow(String serverId) async {

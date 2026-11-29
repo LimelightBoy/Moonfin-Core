@@ -75,39 +75,54 @@ class TheIntroDb {
 
     final tried = <String>[];
     List<Map<String, dynamic>> result = const [];
-    try {
-      for (final id in candidates) {
-        final query = <String, dynamic>{
-          id.key: id.value,
-          'season': ?season,
-          'episode': ?episode,
-          // Helps TheIntroDB pick the right cut when a show has several
-          // versions.
-          if (durationMs != null && durationMs > 0) 'duration_ms': durationMs,
-        };
+    var serverTrouble = false;
+    for (final id in candidates) {
+      final query = <String, dynamic>{
+        id.key: id.value,
+        'season': ?season,
+        'episode': ?episode,
+        // Helps TheIntroDB pick the right cut when a show has several
+        // versions.
+        if (durationMs != null && durationMs > 0) 'duration_ms': durationMs,
+      };
+      final name = switch (id.key) {
+        'tvdb_id' => 'TVDB',
+        'tmdb_id' => 'TMDB',
+        _ => 'IMDb',
+      };
+      try {
         final response = await _dio.get<dynamic>(
           '/media',
           queryParameters: query,
+          options: Options(validateStatus: (s) => s != null && s < 600),
         );
+        final status = response.statusCode ?? 0;
         final data = response.data;
-        if (response.statusCode == 200 && data is Map) {
+        if (status == 200 && data is Map) {
           result = _parse(itemId, data, durationMs);
         }
+        if (status >= 500) serverTrouble = true;
         final found = {for (final s in result) s['Type']}.join(', ');
         tried.add(
-          '${id.key} ${id.value}: '
-          '${response.statusCode == 404 ? 'nothing submitted' : result.isEmpty ? 'no segments' : 'found $found'}',
+          '$name ${id.value}: ${status >= 500
+              ? 'TheIntroDB had a problem'
+              : result.isNotEmpty
+              ? '$found found'
+              : 'no timestamps submitted yet'}',
         );
-        if (result.isNotEmpty) break;
+      } catch (_) {
+        serverTrouble = true;
+        tried.add("$name ${id.value}: couldn't reach TheIntroDB");
       }
-      lastLookup =
-          '${season == null ? 'Movie' : 'S$season E$episode'} - '
-          '${tried.join('; ')}.';
-    } catch (e) {
-      // Offline, timed out or an unexpected reply: just no community segments.
-      lastLookup = "Couldn't reach TheIntroDB: $e";
-      return const [];
+      if (result.isNotEmpty) break;
     }
+    final what = season == null ? 'Film' : 'S$season E$episode';
+    lastLookup = result.isEmpty && serverTrouble
+        ? '$what: TheIntroDB is having problems right now. Lenny will try '
+              'again next time you play it. (${tried.join('; ')})'
+        : '$what: ${tried.join('; ')}.';
+    // Trouble on their side isn't kept, so the next play asks again.
+    if (result.isEmpty && serverTrouble) return const [];
     _cache[cacheKey] = result;
     return result;
   }

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
@@ -455,7 +457,7 @@ List<PlexIptvProgramme> parseXmltv(
 
 /// Fetches and keeps the user's playlists and their guides.
 class PlexIptv {
-  PlexIptv(this.store, [Dio? dio])
+  PlexIptv(this.store, [Dio? dio, this.cacheDir])
     : _dio =
           dio ??
           Dio(
@@ -468,6 +470,10 @@ class PlexIptv {
 
   final PlexIptvStore store;
   final Dio _dio;
+
+  /// Where downloaded lists and guides are kept between launches, so Live TV
+  /// opens from the saved copy and the fresh one is fetched behind it.
+  final String? cacheDir;
 
   /// Playlists and guides are fetched again after this long.
   static const _life = Duration(hours: 6);
@@ -567,12 +573,52 @@ class PlexIptv {
   }
 
   Future<String> _text(String url) async {
+    final file = _cacheFile(url);
+    if (file != null) {
+      try {
+        final stat = await file.stat();
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
+          final bytes = await file.readAsBytes();
+          // Old but there: use it now and fetch a fresh copy behind it.
+          if (DateTime.now().difference(stat.modified) >= _life) {
+            unawaited(_download(url, file).catchError((Object _) => ''));
+          }
+          return _decode(bytes);
+        }
+      } catch (_) {}
+    }
+    return _download(url, file);
+  }
+
+  Future<String> _download(String url, File? file) async {
     final response = await _dio.get<List<int>>(url);
     final bytes = response.data ?? const <int>[];
+    if (file != null && bytes.isNotEmpty) {
+      try {
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes, flush: true);
+      } catch (_) {}
+    }
+    return _decode(bytes);
+  }
+
+  static String _decode(List<int> bytes) {
     final unzipped = bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b
         ? GZipDecoder().decodeBytes(bytes)
         : bytes;
     return utf8.decode(unzipped, allowMalformed: true);
+  }
+
+  /// A stable file name for [url]: FNV-1a over its characters.
+  File? _cacheFile(String url) {
+    final dir = cacheDir;
+    if (dir == null) return null;
+    var hash = 0xcbf29ce484222325;
+    for (final unit in url.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x100000001b3) & 0x7fffffffffffffff;
+    }
+    return File('$dir/${hash.toRadixString(16)}.cache');
   }
 
   Future<List<PlexIptvChannel>> _playlist(String url) {

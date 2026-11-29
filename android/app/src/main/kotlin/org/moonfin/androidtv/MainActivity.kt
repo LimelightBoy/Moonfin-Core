@@ -473,6 +473,13 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     exitHistory.setAppState(call.argument<String>("state") ?: "")
                     result.success(null)
                 }
+                // Lenny: video draws inside the app while split screen shows an
+                // HDMI input, so the two don't fight over the TV's video layer.
+                "lennySplitTextureMode" -> {
+                    org.moonfin.nativevideo.Media3VideoView.lennyTextureMode =
+                        call.argument<Boolean>("on") == true
+                    result.success(null)
+                }
                 // Lenny: the TV's own inputs, for the HDMI split screen test.
                 "listTvInputs" -> {
                     try {
@@ -559,6 +566,18 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 }
                 "exitApp" -> {
                     result.success(true)
+                    // Lenny: on a TV, always back to the home screen, not to
+                    // whichever app opened Lenny (such as Downloader).
+                    if (isTvDevice() == true) {
+                        try {
+                            startActivity(
+                                Intent(Intent.ACTION_MAIN)
+                                    .addCategory(Intent.CATEGORY_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } catch (_: Exception) {
+                        }
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         finishAndRemoveTask()
                     } else {

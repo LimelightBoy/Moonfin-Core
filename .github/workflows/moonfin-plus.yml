@@ -75,6 +75,12 @@ jobs:
           kotlin.daemon.jvmargs=-Xmx2G
           EOF
 
+      # Lenny: every built-in channel list is checked before a release. Lists
+      # that are gone are hidden in this version, and Pluto TV comes back on
+      # its own if it plays again. Never holds up the build.
+      - name: Check the channel lists
+        run: python3 .github/plus/check_lists.py || echo "### Channel list check could not run" > lenny-check.md
+
       - name: Build APK
         run: |
           set -o pipefail
@@ -88,16 +94,28 @@ jobs:
           # The same file under the new name. MoonfinPlus.apk stays so the
           # old download link keeps working.
           cp MoonfinPlus.apk Lenny.apk
+          # Smaller builds for each kind of TV, with the same version number so
+          # any of them installs over another. Most TVs and sticks are armv7.
+          for abi in arm arm64; do
+            flutter build apk --release \
+              --flavor mobile \
+              --target-platform "android-$abi" \
+              --build-name "${{ steps.version.outputs.name }}" \
+              --build-number "${{ github.run_number }}" \
+              --dart-define=DISTRIBUTION_CHANNEL=apk 2>&1 | tee -a "$LOG"
+            cp build/app/outputs/flutter-apk/app-mobile-release.apk "Lenny-$abi.apk"
+          done
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${{ steps.version.outputs.name }}"
-          gh release create "$tag" Lenny.apk MoonfinPlus.apk \
+          { git log -1 --format=%B; echo; cat lenny-check.md 2>/dev/null; } > notes.md
+          gh release create "$tag" Lenny.apk MoonfinPlus.apk Lenny-arm.apk Lenny-arm64.apk \
             --target "$GITHUB_SHA" \
             --title "Lenny ${{ steps.version.outputs.name }}" \
-            --notes "$(git log -1 --format=%B)" \
+            --notes-file notes.md \
             --latest
           gh release delete build-log --yes --cleanup-tag || true
 

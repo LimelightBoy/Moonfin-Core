@@ -260,6 +260,22 @@ class AppUpdateService {
 
     switch (AppDistribution.channel) {
       case DistributionChannel.apk:
+        // Lenny: the build made for this device's processor, else the one
+        // that runs everywhere.
+        final version = Platform.version.toLowerCase();
+        final abiName = version.contains('android_arm64')
+            ? 'lenny-arm64.apk'
+            : version.contains('"android_arm"')
+            ? 'lenny-arm.apk'
+            : null;
+        for (final asset in assets) {
+          if (abiName != null && asset.name.toLowerCase() == abiName) {
+            return asset;
+          }
+        }
+        for (final asset in assets) {
+          if (asset.name.toLowerCase() == 'lenny.apk') return asset;
+        }
         return _firstByExtension(assets, const ['.apk']);
       case DistributionChannel.macosDmg:
         return _firstByExtension(assets, const ['.dmg']);

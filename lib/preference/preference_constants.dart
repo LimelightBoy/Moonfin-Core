@@ -381,7 +381,8 @@ enum AppTheme {
   indigo(0xFF4B0082),
   moonfinCyan(0xFF00A4DC),
   neonPulseMagenta(0xFFFF2E92),
-  eightBitGold(0xFFFFCD75);
+  eightBitGold(0xFFFFCD75),
+  lennyOrange(0xFFF4A259);
 
   const AppTheme(this.colorValue);
   final int colorValue;
@@ -392,6 +393,7 @@ enum VisualThemeId {
   neonPulse,
   glass,
   eightbitHero,
+  lennyCinema,
 }
 
 /// Selectable structural style for the media detail screen.

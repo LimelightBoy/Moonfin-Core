@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import 'plus_startup.dart';
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
@@ -185,6 +187,7 @@ class MediaServerClientFactory {
                 ],
           configStore: _plexConfigStore(serverId),
           iptvStore: plusIptvStore(),
+          iptvCacheDir: PlusStartup.cacheDir,
         );
       case ServerType.silo:
         return SiloMediaServerClient(
@@ -318,6 +321,22 @@ List<PlexIptvPlaylist> readPlusIptvPlaylists(UserPreferences? prefs) {
   } catch (_) {
     return const [];
   }
+}
+
+/// Lenny: the channel lists by type and Free-TV come switched on once, the
+/// first time this version runs.
+Future<void> plusAddTypePresetsOnce(UserPreferences prefs) async {
+  const flag = 'plus_type_presets_added';
+  final shared = await SharedPreferences.getInstance();
+  if (shared.getBool(flag) == true) return;
+  final saved = readPlusIptvPlaylists(prefs);
+  final urls = {for (final p in saved) p.url};
+  await writePlusIptvPlaylists(prefs, [
+    ...saved,
+    for (final preset in PlusPresetStatus.live(plusTypePresets))
+      if (!urls.contains(preset.url)) preset.playlist,
+  ]);
+  await shared.setBool(flag, true);
 }
 
 Future<void> writePlusIptvPlaylists(

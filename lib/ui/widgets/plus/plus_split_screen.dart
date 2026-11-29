@@ -52,13 +52,24 @@ class PlusSplitScreen extends ChangeNotifier {
   void start(String inputId, String label) {
     _inputId = inputId;
     _label = label;
+    _setTextureMode(true);
     notifyListeners();
   }
 
   void stop() {
     _inputId = null;
     _viewId = null;
+    _setTextureMode(false);
     notifyListeners();
+  }
+
+  /// Media3 draws inside the app while the input is on screen, so both show.
+  static void _setTextureMode(bool on) {
+    unawaited(
+      _platform
+          .invokeMethod<void>('lennySplitTextureMode', {'on': on})
+          .catchError((Object _) {}),
+    );
   }
 
   void cycleSize() {
