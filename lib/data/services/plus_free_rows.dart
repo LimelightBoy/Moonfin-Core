@@ -53,10 +53,9 @@ class PlusFreeRows {
           'output': 'json',
         },
       );
-      final docs = (response.data is Map
-              ? (response.data['response'] as Map?)?['docs']
-              : null) as List? ??
-          const [];
+      final data = response.data;
+      final inner = data is Map ? data['response'] : null;
+      final docs = (inner is Map ? inner['docs'] : null) as List? ?? const [];
       final items = [
         for (final doc in docs)
           if (doc is Map && doc['identifier'] is String)
