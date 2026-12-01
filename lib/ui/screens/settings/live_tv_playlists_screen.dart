@@ -8,6 +8,8 @@ import '../../../data/services/plus_drive_games_api.dart';
 import '../../../preference/user_preferences.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
+import 'plus_websites_screen.dart';
+import '../../widgets/plus/plus_phone_add_dialog.dart';
 import 'emulator_cores_screen.dart';
 import 'plus_hdmi_test_screen.dart';
 import '../../widgets/plus/plus_split_screen.dart';
@@ -311,6 +313,27 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     ]);
   }
 
+  Future<void> _addFromPhone() async {
+    final added = await PlusPhoneAddDialog.show(context, 'playlist');
+    if (added == null || !mounted) return;
+    final link = added['url'] ?? '';
+    final guide = added['guide'] ?? '';
+    final playlist = PlexIptvPlaylist(
+      name: (added['name'] ?? '').isEmpty ? 'My playlist' : added['name']!,
+      url: link,
+      epg: guide.isEmpty ? null : guide,
+    );
+    await _save([
+      for (final p in _playlists)
+        if (p.url != playlist.url) p,
+      playlist,
+    ]);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added ${playlist.name}.')),
+    );
+  }
+
   Future<void> _editTmdbKey() async {
     final key = TextEditingController(
       text: _prefs.get(UserPreferences.tmdbApiKey),
@@ -573,6 +596,25 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Add a playlist'),
               subtitle: const Text('Any M3U link, with an optional TV guide'),
               onTap: _add,
+            ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_2),
+              title: const Text('Add a playlist from your phone'),
+              subtitle: const Text('Scan the code and paste the links on your phone'),
+              onTap: _addFromPhone,
+            ),
+            _header('Websites'),
+            ListTile(
+              leading: const Icon(Icons.public),
+              title: const Text('Websites'),
+              subtitle: const Text(
+                'Sites you add show as tiles on Home and open inside Lenny',
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PlusWebsitesScreen(),
+                ),
+              ),
             ),
             _header('Games'),
             for (final folder in _gameFolders)

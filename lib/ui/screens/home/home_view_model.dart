@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexItemToJellyfin;
 import '../../../data/services/plus_free_rows.dart';
 import '../../../data/services/plus_startup.dart';
+import '../../../data/services/plus_calendar.dart';
+import '../../../data/services/plus_cbs.dart';
+import '../../../data/services/plus_websites.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -2028,8 +2031,97 @@ class HomeViewModel extends ChangeNotifier {
               soft(PlusFreeRows.youTube(handle)).then((items) => (name, handle, items)),
           ])
         : Future.value(const <(String, String, List<AggregatedItem>?)>[]);
+    final upcoming = soft(
+      PlusCalendar.instance.load(
+        client,
+        start: DateTime.now(),
+        end: DateTime.now().add(const Duration(days: 14)),
+      ),
+    );
+    final cbs = soft(PlusCbs.rows());
+    final sites = await PlusWebsites.load();
+    final hub = _prefs.get(UserPreferences.visualTheme) == VisualThemeId.lennyHub;
     final topItems = await top;
+    final upcomingEntries = [...?await upcoming]
+      ..sort((a, b) => a.date.compareTo(b.date));
     final before = <HomeRow>[
+      HomeRow(
+        id: 'lennyServices',
+        title: hub ? 'Your services' : 'Your apps & sites',
+        rowType: HomeRowType.latestMedia,
+        items: [
+          for (final name in plusMyServiceNames)
+            if (plusStreamingServiceNamed(name) case final service?)
+              AggregatedItem(
+                id: 'service:$name',
+                serverId: 'seerr',
+                rawData: {
+                  'Name': plusServiceLabel(service),
+                  'Type': 'PlusTile',
+                  'PlusExternal': 'service',
+                  'PlusExternalId': name,
+                },
+              ),
+          AggregatedItem(
+            id: 'service:livetv',
+            serverId: 'seerr',
+            rawData: {
+              'Name': 'Live TV',
+              'Type': 'PlusTile',
+              'PlusExternal': 'livetv',
+              'PlusExternalId': 'guide',
+            },
+          ),
+          for (final site in sites)
+            AggregatedItem(
+              id: 'site:${site.url}',
+              serverId: 'seerr',
+              rawData: {
+                'Name': site.name,
+                'Type': 'PlusTile',
+                'PlusExternal': 'site',
+                'PlusExternalId': site.url,
+              },
+            ),
+        ],
+        totalCount: plusMyServiceNames.length + 1 + sites.length,
+      ),
+      if (upcomingEntries.isNotEmpty)
+        HomeRow(
+          id: 'lennyUpcoming',
+          title: 'Upcoming',
+          rowType: HomeRowType.latestMedia,
+          items: [
+            for (final e in upcomingEntries.take(15))
+              AggregatedItem(
+                id: 'upcoming:${e.key}',
+                serverId: 'seerr',
+                rawData: {
+                  'Name': e.title,
+                  'Type': 'PlusTile',
+                  'Subtitle': [
+                    if (e.seasonNumber != null && e.episodeNumber != null)
+                      'S${e.seasonNumber}E${e.episodeNumber}',
+                    if ((e.episodeTitle ?? '').isNotEmpty) e.episodeTitle!,
+                  ].join(' · '),
+                  'PosterPath': e.posterUrl ?? '',
+                  'BackdropPath': e.stillUrl ?? e.backdropUrl ?? '',
+                  'LennyBadge': plusDayBadge(e.date),
+                  'PlusExternal': 'upcoming',
+                  'PlusExternalId': e.key,
+                },
+              ),
+          ],
+          totalCount: upcomingEntries.length.clamp(0, 15),
+        ),
+      for (final row in [...?await cbs])
+        HomeRow(
+          id: row.id,
+          title: row.title,
+          rowType: HomeRowType.latestMedia,
+          items: row.items,
+          totalCount: row.items.length,
+        ),
       if (topItems != null && topItems.length >= 3)
         HomeRow(
           id: 'lennyTop10',

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:server_plex/server_plex.dart' show TheIntroDb;
+import '../../widgets/plus/plus_loading_splash.dart';
 import '../../widgets/plus/plus_split_screen.dart';
 import 'dart:math' as math;
 
@@ -4976,6 +4977,23 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
     final pos = _prefs.get(UserPreferences.loadingAnimationPosition);
 
+    // Lenny: films and episodes get the title logo loading screen.
+    final lennyItem = _queue.currentItem;
+    if (lennyItem is AggregatedItem &&
+        (lennyItem.type == 'Movie' || lennyItem.type == 'Episode')) {
+      return _withDisplayMatchFps((fps) {
+        final raw = _bringupLabel();
+        final label = fps != null
+            ? AppLocalizations.of(
+                context,
+              ).playerMatchingDisplayRate(frameRateLabel(fps))
+            : raw == _streamLoadingLabel
+            ? 'Loading video…'
+            : raw;
+        return Positioned.fill(child: IgnorePointer(child: _lennySplash(lennyItem, label)));
+      });
+    }
+
     return _withDisplayMatchFps((fps) {
       final label = fps == null
           ? _bringupLabel()
@@ -5008,6 +5026,49 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         ),
       );
     });
+  }
+
+  Widget _lennySplash(AggregatedItem item, String label) {
+    final isEpisode = item.type == 'Episode';
+    String? logoUrl;
+    try {
+      final imageApi = _clientForItem(item).imageApi;
+      if (isEpisode) {
+        final tag = item.seriesLogoImageTag;
+        final owner = item.parentLogoItemId ?? item.seriesId;
+        if (tag != null && owner != null) {
+          logoUrl = imageApi.getLogoImageUrl(owner, maxWidth: 800, tag: tag);
+        }
+      } else if (item.logoImageTag != null) {
+        logoUrl = imageApi.getLogoImageUrl(
+          item.id,
+          maxWidth: 800,
+          tag: item.logoImageTag,
+        );
+      }
+    } catch (_) {}
+    final s = item.parentIndexNumber;
+    final e = item.indexNumber;
+    final kicker = isEpisode
+        ? [
+            if (s != null) 'Series $s',
+            if (e != null) 'Episode $e',
+          ].join(' · ')
+        : ['Film', if (item.productionYear != null) '${item.productionYear}']
+              .join(' · ');
+    final title = isEpisode ? (item.seriesName ?? item.name) : item.name;
+    final hasIntro = _segmentService.segments.any(
+      (x) => x.type == MediaSegmentType.intro,
+    );
+    return PlusLoadingSplash(
+      title: title,
+      kicker: kicker.isEmpty ? title : kicker,
+      label: label,
+      logoUrl: logoUrl,
+      footer: isEpisode
+          ? '${item.name}${hasIntro ? ' · Intro skip ready' : ''}'
+          : null,
+    );
   }
 
   Widget _buildBufferingIndicator() {

@@ -188,4 +188,72 @@ class PlusTmdb {
         : null;
     return _cache['$path?${query ?? ''}']?.$2;
   }
+
+  /// Lenny: where a title streams in the UK, from TMDB's watch providers
+  /// (data by JustWatch). Subscription services only, by TMDB provider id
+  /// and name, in TMDB's order.
+  Future<List<(int, String)>> watchProviders(AggregatedItem item) async {
+    var id = int.tryParse(item.tmdbId ?? '');
+    if (item.type != 'Series' && item.type != 'Movie') return const [];
+    final isTv = item.type == 'Series';
+    if (id == null && isTv) {
+      final details = await forItem(item);
+      id = (details?['id'] as num?)?.toInt();
+    }
+    if (id == null) return const [];
+    final data = await _get('/${isTv ? 'tv' : 'movie'}/$id/watch/providers');
+    final results = data?['results'];
+    if (results is! Map) return const [];
+    final region = results['GB'] ?? results['US'];
+    if (region is! Map) return const [];
+    return [
+      for (final p in region['flatrate'] as List? ?? const [])
+        if (p is Map && p['provider_id'] is num)
+          ((p['provider_id'] as num).toInt(), '${p['provider_name'] ?? ''}'),
+    ];
+  }
+
+  /// Next episode due for a show, as TMDB has it, when it's known already
+  /// (no network call): its air date and season/episode numbers.
+  ({DateTime date, int? season, int? episode})? nextEpisode(
+    AggregatedItem show,
+  ) {
+    final next = peek(show)?['next_episode_to_air'];
+    if (next is! Map) return null;
+    final date = DateTime.tryParse('${next['air_date'] ?? ''}');
+    if (date == null) return null;
+    return (
+      date: date,
+      season: (next['season_number'] as num?)?.toInt(),
+      episode: (next['episode_number'] as num?)?.toInt(),
+    );
+  }
+
+  /// Searches TMDB for a show by name, for rows of shows not in the library.
+  Future<int?> searchTv(String name) async {
+    final data = await _get('/search/tv', {'query': name});
+    final results = data?['results'];
+    if (results is List && results.isNotEmpty && results.first is Map) {
+      return ((results.first as Map)['id'] as num?)?.toInt();
+    }
+    return null;
+  }
+
+  /// One season of a show, with its episodes.
+  Future<Map<String, dynamic>?> tvSeason(int id, int season) =>
+      _get('/tv/$id/season/$season');
+
+  /// TMDB's discover list for a service's browse screen.
+  Future<Map<String, dynamic>?> discover(
+    String type,
+    Map<String, dynamic> query,
+  ) => _get('/discover/$type', query);
+
+  /// TMDB's genres for films or shows.
+  Future<Map<String, dynamic>?> genres(String type) =>
+      _get('/genre/$type/list', {'language': 'en-GB'});
+
+  /// Films and shows matching a search, for the search screen.
+  Future<Map<String, dynamic>?> searchMulti(String query) =>
+      _get('/search/multi', {'query': query, 'language': 'en-GB'});
 }

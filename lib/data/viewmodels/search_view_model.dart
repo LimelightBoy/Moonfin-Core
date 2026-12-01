@@ -1,3 +1,5 @@
+import '../services/plus_streaming.dart';
+import '../services/plus_tmdb.dart';
 import 'dart:async';
 import '../services/plus_smarts.dart';
 import 'dart:math';
@@ -308,6 +310,21 @@ class SearchViewModel extends ChangeNotifier {
       if (run != _searchRun || query != _query) return;
 
       _results = _withPeople(groups, people ?? const []);
+      // Lenny: what's on the viewer's streaming services, added when found.
+      unawaited(
+        _lennyServiceResults(query).then((found) {
+          if (found.isEmpty || run != _searchRun || query != _query) return;
+          _results = [
+            ..._results.where((g) => g.title != 'On your services'),
+            SearchResultGroup(
+              title: 'On your services',
+              itemTypes: const ['PlusService'],
+              items: found,
+            ),
+          ];
+          notifyListeners();
+        }),
+      );
       _seerrResults = seerr;
       _gameResults = games;
       if (smart != null || _smartQuery != query) {
@@ -339,6 +356,55 @@ class SearchViewModel extends ChangeNotifier {
       _state = SearchState.error;
     }
     notifyListeners();
+  }
+
+  /// Lenny: TMDB's matches for [query] that stream on the viewer's
+  /// services in the UK, as cards that open the service's app.
+  Future<List<AggregatedItem>> _lennyServiceResults(String query) async {
+    if (!PlusTmdb.instance.hasKey || query.trim().length < 2) return const [];
+    try {
+      final data = await PlusTmdb.instance.searchMulti(query.trim());
+      final hits = [
+        for (final r in data?['results'] as List? ?? const [])
+          if (r is Map && (r['media_type'] == 'movie' || r['media_type'] == 'tv'))
+            r,
+      ].take(10).toList();
+      final cards = await Future.wait(
+        hits.map((r) async {
+          final isTv = r['media_type'] == 'tv';
+          final probe = AggregatedItem(
+            id: '${r['id']}',
+            serverId: 'seerr',
+            rawData: {
+              'Name': isTv ? r['name'] : r['title'],
+              'Type': isTv ? 'Series' : 'Movie',
+              'ProviderIds': {'Tmdb': '${r['id']}'},
+            },
+          );
+          final providers = await PlusTmdb.instance.watchProviders(probe);
+          for (final (_, name) in providers) {
+            final service = plusServiceForProvider(name);
+            if (service == null) continue;
+            final poster = r['poster_path'] as String?;
+            return AggregatedItem(
+              id: 'svc:${r['id']}',
+              serverId: 'seerr',
+              rawData: {
+                'Name': '${(isTv ? r['name'] : r['title']) ?? ''}',
+                'Type': isTv ? 'Series' : 'Movie',
+                'Subtitle': 'On ${plusServiceLabel(service)}',
+                'PosterPath': poster == null ? '' : '${PlusTmdb.imageBase}w342$poster',
+                'PlusStreamingService': service.name,
+              },
+            );
+          }
+          return null;
+        }),
+      );
+      return [for (final c in cards) ?c];
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Every group in order with the People group left empty, and the people

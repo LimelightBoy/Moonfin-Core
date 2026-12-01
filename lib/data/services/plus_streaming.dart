@@ -200,3 +200,24 @@ Future<String> openPlusStreamingApp(
     return 'missing';
   }
 }
+
+/// Lenny: the streaming services the viewer pays for. Only these get "Watch
+/// on" buttons; others are mentioned as "Also on".
+const plusMyServiceNames = ['Netflix', 'Prime Video', 'Apple TV', 'Disney+'];
+
+/// Which of the viewer's services a TMDB provider is, by its name (TMDB lists
+/// "Netflix Standard with Ads", "Amazon Prime Video" and so on).
+PlusStreamingService? plusServiceForProvider(String providerName) {
+  final n = providerName.toLowerCase();
+  if (n.contains('netflix')) return plusStreamingServiceNamed('Netflix');
+  if (n.contains('prime video') || n.contains('amazon video')) {
+    return plusStreamingServiceNamed('Prime Video');
+  }
+  if (n.contains('apple tv')) return plusStreamingServiceNamed('Apple TV');
+  if (n.contains('disney')) return plusStreamingServiceNamed('Disney+');
+  return null;
+}
+
+/// Shown name for a service: Apple's is "Apple TV+" to the viewer.
+String plusServiceLabel(PlusStreamingService s) =>
+    s.name == 'Apple TV' ? 'Apple TV+' : s.name;

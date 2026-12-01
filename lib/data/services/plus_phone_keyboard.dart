@@ -26,6 +26,15 @@ class PlusPhoneKeyboard {
   /// The page's address, once the server is up and the TV has a LAN address.
   final ValueNotifier<String?> url = ValueNotifier<String?>(null);
 
+  /// Lenny: the phone page for adding a playlist or a website, sent here as
+  /// `{kind, name, url, guide}`. Settings listens while its QR code shows.
+  final StreamController<Map<String, String>> added =
+      StreamController<Map<String, String>>.broadcast();
+
+  /// The add page's address for [kind] (`playlist` or `website`).
+  String? addUrl(String kind) =>
+      url.value == null ? null : '${url.value}/add?kind=$kind';
+
   Future<void> start() async {
     if (_server != null || kIsWeb) return;
     try {
@@ -78,6 +87,34 @@ class PlusPhoneKeyboard {
         response
           ..headers.contentType = ContentType.html
           ..write(_page);
+      } else if (path == '/$_token/add' && request.method == 'GET') {
+        final kind = request.uri.queryParameters['kind'] == 'website'
+            ? 'website'
+            : 'playlist';
+        response
+          ..headers.contentType = ContentType.html
+          ..write(_addPage.replaceAll('__KIND__', kind));
+      } else if (path == '/$_token/add' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request).timeout(
+          const Duration(seconds: 5),
+        );
+        if (body.length > 8000) {
+          response.statusCode = HttpStatus.requestEntityTooLarge;
+        } else {
+          final json = jsonDecode(body) as Map;
+          final link = '${json['url'] ?? ''}'.trim();
+          final uri = Uri.tryParse(link);
+          if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+            response.statusCode = HttpStatus.badRequest;
+          } else {
+            added.add({
+              'kind': '${json['kind'] ?? 'playlist'}',
+              'name': '${json['name'] ?? ''}'.trim(),
+              'url': link,
+              'guide': '${json['guide'] ?? ''}'.trim(),
+            });
+          }
+        }
       } else if (path == '/$_token/state' && request.method == 'GET') {
         final field = CustomTVTextField.activeField.value;
         response
@@ -122,6 +159,35 @@ class PlusPhoneKeyboard {
     const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
     return List.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
   }
+
+  static const _addPage = '''<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add to Lenny</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#14110f;color:#fff;padding:24px}
+h1{font-size:22px;margin:0 0 6px}p{color:#bfb8b2;margin:0 0 18px}
+label{display:block;font-size:14px;margin:14px 0 6px;color:#ece7e2}
+input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border-radius:10px;border:1px solid #4a403b;background:#28221f;color:#fff}
+button{margin-top:22px;width:100%;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:999px;background:#f4a259;color:#14110f}
+#done{margin-top:16px;color:#7ed98f}
+</style></head><body>
+<h1 id="h"></h1><p id="p"></p>
+<label for="name">Name</label><input id="name" autocomplete="off">
+<label for="url">Link</label><input id="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://">
+<div id="g"><label for="guide">TV guide link (optional)</label><input id="guide" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://"></div>
+<button id="send">Add to Lenny</button><div id="done"></div>
+<script>
+const kind='__KIND__';
+document.getElementById('h').textContent=kind==='website'?'Add a website':'Add a playlist';
+document.getElementById('p').textContent=kind==='website'?'It shows as a tile on your Lenny Home screen.':'Paste the playlist link, and its guide link if it has one.';
+if(kind==='website')document.getElementById('g').style.display='none';
+document.getElementById('send').onclick=async()=>{
+ const body={kind,name:document.getElementById('name').value,url:document.getElementById('url').value,guide:document.getElementById('guide').value};
+ const r=await fetch(location.pathname,{method:'POST',body:JSON.stringify(body)});
+ document.getElementById('done').textContent=r.ok?'Added. Check your TV.':'That link does not look right. It needs to start with http:// or https://';
+ if(r.ok){document.getElementById('url').value='';document.getElementById('guide').value='';document.getElementById('name').value='';}
+};
+</script></body></html>''';
 
   static const _page = '''<!doctype html>
 <html><head><meta charset="utf-8">

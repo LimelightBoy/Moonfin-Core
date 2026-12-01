@@ -1,4 +1,5 @@
 import '../../widgets/plus/plus_fix_match_dialog.dart';
+import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 import '../../../data/services/plus_tmdb.dart';
 import '../../widgets/plus/plus_studio_logos.dart';
@@ -7814,8 +7815,57 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
           )
         : null;
 
+    // Lenny: "Watch on" buttons for the viewer's streaming services.
+    final lennyProviders = _lennyProvidersFor(item);
+    final lennyWatchOn = <PlusStreamingService>[];
+    final lennyAlsoOn = <String>[];
+    for (final (_, providerName) in lennyProviders ?? const <(int, String)>[]) {
+      final service = plusServiceForProvider(providerName);
+      if (service != null) {
+        if (!lennyWatchOn.contains(service)) lennyWatchOn.add(service);
+      } else if (!lennyAlsoOn.contains(providerName)) {
+        lennyAlsoOn.add(providerName);
+      }
+    }
+    final lennyWatchButtons = <Widget>[
+      for (final service in lennyWatchOn)
+        _DetailActionButton(
+          label: 'Watch on ${plusServiceLabel(service)}',
+          icon: Icons.open_in_new_rounded,
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            final result = await openPlusStreamingApp(service, item.name);
+            if (result == 'missing') {
+              messenger?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    "${plusServiceLabel(service)} isn't installed on this TV",
+                  ),
+                ),
+              );
+            }
+          },
+        ),
+      if (lennyAlsoOn.isNotEmpty)
+        _DetailActionButton(
+          label: 'Also on ${lennyAlsoOn.take(2).join(', ')}',
+          icon: Icons.info_outline_rounded,
+          onPressed: () {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Streaming on ${lennyAlsoOn.join(', ')} in the UK. '
+                  'Where-to-watch data by JustWatch.',
+                ),
+              ),
+            );
+          },
+        ),
+    ];
+
     var allButtons = <Widget>[
       ?primaryAction,
+      ...lennyWatchButtons,
       ?extrasButton,
       ?collectionsButton,
       for (final button in _orderedButtons(prefs)) ...[
@@ -7828,6 +7878,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
     // follow it when the buttons before it come and go.
     final allIds = <Object>[
       if (primaryAction != null) 'primary',
+      for (var i = 0; i < lennyWatchButtons.length; i++) ('lennyWatch', i),
       if (extrasButton != null) 'extras',
       if (collectionsButton != null) 'collections',
       for (final button in _orderedButtons(prefs)) ...[
@@ -9159,6 +9210,22 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         }).toList(),
       ),
     );
+  }
+
+  // Lenny: where each title streams, looked up once per title.
+  final Map<String, List<(int, String)>?> _lennyProviders = {};
+
+  List<(int, String)>? _lennyProvidersFor(AggregatedItem item) {
+    if (item.type != 'Movie' && item.type != 'Series') return null;
+    if (_lennyProviders.containsKey(item.id)) return _lennyProviders[item.id];
+    _lennyProviders[item.id] = null;
+    unawaited(
+      PlusTmdb.instance.watchProviders(item).then((found) {
+        if (!mounted) return;
+        setState(() => _lennyProviders[item.id] = found);
+      }),
+    );
+    return null;
   }
 
   Future<void> _play(

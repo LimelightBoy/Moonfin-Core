@@ -1,3 +1,7 @@
+import '../../../data/services/plus_cbs.dart';
+import '../../../data/services/plus_tmdb.dart';
+import '../plus/plus_web_screen.dart';
+import '../plus/plus_service_browse_screen.dart';
 import 'dart:async';
 import '../../../data/services/plus_free_rows.dart';
 import '../playback/plus_direct_player_screen.dart';
@@ -6249,7 +6253,10 @@ class _ContentRowsState extends State<_ContentRows>
                         ? _buildWatchingNowOverlays(item, l10n)
                         : (isSeerrGenreCard
                             ? [Positioned.fill(child: SeerrGenreLabel(name: item.name))]
-                            : mergedServerCountOverlays(context, item)),
+                            : [
+                                ...mergedServerCountOverlays(context, item),
+                                ..._lennyCardTags(item, row.id),
+                              ]),
                     imageUnderlays: [
                       if (glide != null &&
                           canUseExpandedV2Card &&
@@ -6934,6 +6941,97 @@ class _ContentRowsState extends State<_ContentRows>
     );
   }
 
+  /// Lenny: the small pills on cards. Time left on part-watched episodes
+  /// and films, "Airs Fri" on shows with a new episode coming, the day on
+  /// upcoming and CBS episodes, and a coloured mark on service tiles.
+  List<Widget> _lennyCardTags(AggregatedItem item, String rowId) {
+    Widget pill(String text, {Color? color}) => Positioned(
+      top: 8,
+      right: 8,
+      child: IgnorePointer(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: color ?? Colors.black.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (item.rawData['Type'] == 'PlusTile') {
+      final external = item.rawData['PlusExternal'];
+      final badge = item.rawData['LennyBadge'] as String?;
+      if (badge != null && badge.isNotEmpty) return [pill(badge.toUpperCase())];
+      final mark = switch (item.rawData['PlusExternalId']) {
+        'Netflix' => const Color(0xFFE50914),
+        'Prime Video' => const Color(0xFF1FA8E0),
+        'Apple TV' => const Color(0xFFD9D9DE),
+        'Disney+' => const Color(0xFF2F6FD6),
+        _ => external == 'livetv'
+            ? const Color(0xFF3FBF8A)
+            : const Color(0xFFF4A259),
+      };
+      return [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: Align(
+              alignment: const Alignment(0, -0.35),
+              child: Container(
+                width: 34,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: mark,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+    final position = item.playbackPosition;
+    final runtime = item.runTimeTicks;
+    if (position != null && position.inSeconds > 30 && runtime != null) {
+      final left = Duration(microseconds: runtime ~/ 10) - position;
+      if (left.inMinutes >= 1) {
+        final h = left.inHours;
+        final m = left.inMinutes % 60;
+        return [pill(h > 0 ? '${h}h ${m}m left' : '${m}m left')];
+      }
+    }
+    if (item.type == 'Series') {
+      final next = PlusTmdb.instance.nextEpisode(item);
+      if (next != null) {
+        final days = next.date
+            .difference(DateTime(
+              DateTime.now().year,
+              DateTime.now().month,
+              DateTime.now().day,
+            ))
+            .inDays;
+        if (days >= 0 && days <= 7) {
+          final label = days == 0
+              ? 'New today'
+              : 'Airs ${plusDayBadge(next.date).toLowerCase() == 'tomorrow' ? 'tomorrow' : plusDayBadge(next.date)}';
+          return [pill(label, color: const Color(0xCCF4A259))];
+        }
+      }
+    }
+    return const [];
+  }
+
   static void _navigateToSeerrItem(BuildContext context, AggregatedItem item) {
     // Lenny: free films from the Internet Archive and studios' YouTube
     // channels.
@@ -6942,6 +7040,44 @@ class _ContentRowsState extends State<_ContentRows>
     if (external != null && externalId != null) {
       final messenger = ScaffoldMessenger.maybeOf(context);
       final navigator = Navigator.of(context);
+      // Lenny Hub tiles, websites, CBS episodes and upcoming episodes.
+      switch (external) {
+        case 'service':
+          final service = plusStreamingServiceNamed(externalId);
+          if (service != null) {
+            unawaited(PlusServiceBrowseScreen.open(context, service));
+          }
+          return;
+        case 'livetv':
+          context.push(Destinations.liveTvGuide);
+          return;
+        case 'site':
+          unawaited(
+            PlusWebScreen.open(context, url: externalId, title: item.name),
+          );
+          return;
+        case 'cbs':
+          unawaited(
+            PlusWebScreen.open(
+              context,
+              url: externalId,
+              title: item.name,
+              showVpnChip: true,
+            ),
+          );
+          return;
+        case 'upcoming':
+          messenger?.showSnackBar(
+            SnackBar(
+              content: Text(
+                '${item.name} ${item.subtitle ?? ''} is due '
+                '${(item.rawData['LennyBadge'] as String? ?? '').toLowerCase()}. '
+                'Set a reminder for it in Settings > Lenny > Calendar.',
+              ),
+            ),
+          );
+          return;
+      }
       if (external == 'youtube') {
         unawaited(
           PlusFreeRows.openYouTube(externalId).then((ok) {

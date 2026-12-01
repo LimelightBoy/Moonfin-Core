@@ -1,0 +1,289 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../widgets/plus_vpn_chip.dart';
+
+/// Lenny: a website inside the app, driven with the TV remote. The arrows
+/// move a pointer, OK clicks, the pointer scrolls the page at the edges, and
+/// Back goes back a page, then back to Lenny.
+class PlusWebScreen extends StatefulWidget {
+  const PlusWebScreen({
+    super.key,
+    required this.url,
+    required this.title,
+    this.showVpnChip = false,
+  });
+
+  final String url;
+  final String title;
+
+  /// For US-only sites like CBS: shows whether the VPN looks to be on.
+  final bool showVpnChip;
+
+  static Future<void> open(
+    BuildContext context, {
+    required String url,
+    required String title,
+    bool showVpnChip = false,
+  }) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PlusWebScreen(url: url, title: title, showVpnChip: showVpnChip),
+      ),
+    );
+  }
+
+  @override
+  State<PlusWebScreen> createState() => _PlusWebScreenState();
+}
+
+class _PlusWebScreenState extends State<PlusWebScreen> {
+  InAppWebViewController? _web;
+  final _focus = FocusNode(debugLabel: 'lenny-web');
+  Offset _pointer = const Offset(400, 300);
+  double _step = 18;
+  DateTime _lastMove = DateTime.now();
+  double _progress = 0;
+  bool _showBar = true;
+  Timer? _barTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _hideBarSoon();
+  }
+
+  @override
+  void dispose() {
+    _barTimer?.cancel();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _hideBarSoon() {
+    _barTimer?.cancel();
+    _barTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _showBar = false);
+    });
+  }
+
+  Future<void> _scroll(double dx, double dy) async {
+    await _web?.evaluateJavascript(source: 'window.scrollBy($dx,$dy);');
+  }
+
+  Future<void> _click() async {
+    final size = MediaQuery.sizeOf(context);
+    final x = _pointer.dx;
+    final y = _pointer.dy;
+    // CSS pixels can differ from Flutter's, so the page works out its own
+    // scale from its width.
+    await _web?.evaluateJavascript(
+      source:
+          '''
+(function(){
+  var s = window.innerWidth / ${size.width};
+  var x = $x * s, y = $y * s;
+  var el = document.elementFromPoint(x, y);
+  if (!el) return;
+  ['pointerdown','mousedown','pointerup','mouseup'].forEach(function(t){
+    el.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,clientX:x,clientY:y,view:window}));
+  });
+  if (el.focus) el.focus();
+  el.click();
+})();
+''',
+    );
+  }
+
+  Future<void> _togglePlay() async {
+    await _web?.evaluateJavascript(
+      source:
+          "var v=document.querySelector('video'); if(v){ if(v.paused) v.play(); else v.pause(); }",
+    );
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final size = MediaQuery.sizeOf(context);
+    // Held arrows speed up, so crossing the screen doesn't take forever.
+    final now = DateTime.now();
+    _step = now.difference(_lastMove).inMilliseconds < 150
+        ? (_step * 1.25).clamp(18.0, 90.0)
+        : 18.0;
+    _lastMove = now;
+    var dx = 0.0;
+    var dy = 0.0;
+    if (key == LogicalKeyboardKey.arrowLeft) dx = -_step;
+    if (key == LogicalKeyboardKey.arrowRight) dx = _step;
+    if (key == LogicalKeyboardKey.arrowUp) dy = -_step;
+    if (key == LogicalKeyboardKey.arrowDown) dy = _step;
+    if (dx != 0 || dy != 0) {
+      final next = _pointer + Offset(dx, dy);
+      // At an edge the page scrolls instead.
+      if (next.dy < 40 && dy < 0) unawaited(_scroll(0, -220));
+      if (next.dy > size.height - 40 && dy > 0) unawaited(_scroll(0, 220));
+      if (next.dx < 20 && dx < 0) unawaited(_scroll(-220, 0));
+      if (next.dx > size.width - 20 && dx > 0) unawaited(_scroll(220, 0));
+      setState(() {
+        _pointer = Offset(
+          next.dx.clamp(8.0, size.width - 8),
+          next.dy.clamp(8.0, size.height - 8),
+        );
+        _showBar = true;
+      });
+      _hideBarSoon();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.gameButtonA) {
+      unawaited(_click());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaPlayPause ||
+        key == LogicalKeyboardKey.mediaPlay ||
+        key == LogicalKeyboardKey.mediaPause) {
+      unawaited(_togglePlay());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.channelUp ||
+        key == LogicalKeyboardKey.pageUp) {
+      unawaited(_scroll(0, -size.height * 0.8));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.channelDown ||
+        key == LogicalKeyboardKey.pageDown) {
+      unawaited(_scroll(0, size.height * 0.8));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Future<bool> _back() async {
+    final web = _web;
+    if (web != null && await web.canGoBack()) {
+      await web.goBack();
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await _back();
+        if (leave && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InAppWebView(
+                  initialUrlRequest: URLRequest(url: WebUri(widget.url)),
+                  initialSettings: InAppWebViewSettings(
+                    javaScriptEnabled: true,
+                    mediaPlaybackRequiresUserGesture: false,
+                    allowsInlineMediaPlayback: true,
+                    supportMultipleWindows: false,
+                    javaScriptCanOpenWindowsAutomatically: false,
+                    useWideViewPort: true,
+                    loadWithOverviewMode: true,
+                    builtInZoomControls: false,
+                  ),
+                  onWebViewCreated: (c) => _web = c,
+                  onProgressChanged: (_, p) {
+                    if (mounted) setState(() => _progress = p / 100);
+                  },
+                  // Pop-ups and new windows stay inside, or are dropped.
+                  onCreateWindow: (controller, action) async {
+                    final url = action.request.url;
+                    if (url != null) {
+                      await controller.loadUrl(
+                        urlRequest: URLRequest(url: url),
+                      );
+                    }
+                    return false;
+                  },
+                ),
+              ),
+              // The pointer.
+              Positioned(
+                left: _pointer.dx - 4,
+                top: _pointer.dy - 4,
+                child: const IgnorePointer(
+                  child: Icon(
+                    Icons.navigation_rounded,
+                    size: 34,
+                    color: Color(0xFFF4A259),
+                    shadows: [Shadow(color: Colors.black, blurRadius: 6)],
+                  ),
+                ),
+              ),
+              if (_progress > 0 && _progress < 1)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(
+                    value: _progress,
+                    minHeight: 3,
+                    color: const Color(0xFFF4A259),
+                    backgroundColor: Colors.transparent,
+                  ),
+                ),
+              Positioned(
+                top: 16,
+                left: 24,
+                right: 24,
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: _showBar ? 1 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${widget.title}  ·  Arrows move, OK clicks, '
+                            'Channel up/down scrolls, Back goes back',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (widget.showVpnChip) const PlusVpnChip(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

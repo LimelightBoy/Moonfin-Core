@@ -1,3 +1,4 @@
+import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
@@ -842,7 +843,33 @@ class _SearchScreenState extends State<SearchScreen>
     return KeyEventResult.ignored;
   }
 
+  /// Lenny: a title found on one of the viewer's services opens that app.
+  void _openOnService(AggregatedItem item) {
+    final service = plusStreamingServiceNamed(
+      item.rawData['PlusStreamingService'] as String?,
+    );
+    if (service == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    unawaited(
+      openPlusStreamingApp(service, item.name).then((result) {
+        if (result == 'missing') {
+          messenger?.showSnackBar(
+            SnackBar(
+              content: Text("${plusServiceLabel(service)} isn't installed on this TV"),
+            ),
+          );
+        }
+      }),
+    );
+  }
+
   String? _imageUrl(AggregatedItem item, {int? maxWidth, int? maxHeight}) {
+    final lennyPoster = item.rawData['PosterPath'];
+    if (item.rawData['PlusStreamingService'] != null &&
+        lennyPoster is String &&
+        lennyPoster.startsWith('http')) {
+      return lennyPoster;
+    }
     final api = _vm.imageApiFor(item);
     final type = item.type;
     if (type == 'Episode' || type == 'Program' || type == 'Recording') {
@@ -1642,7 +1669,9 @@ class _SearchScreenState extends State<SearchScreen>
               }
               return onNavKey(node, event);
             },
-      onTap: () => openPickedCopy(
+      onTap: () => item.rawData['PlusStreamingService'] != null
+          ? _openOnService(item)
+          : openPickedCopy(
         context,
         item,
         (copy) => context.push(
