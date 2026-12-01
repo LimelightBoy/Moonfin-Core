@@ -1,3 +1,4 @@
+import 'plus_plex.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient;
@@ -3312,8 +3313,8 @@ class RowDataSource {
 
       // Lenny: on a Plex server with no Moonbase, the library is scored on
       // the device by shared genres, cast, directors, studio and collections.
-      final plexClient = _client;
-      if (!usedServerRecs && isLocal && plexClient is PlexMediaServerClient) {
+      final plexClient = plusPlex(_client);
+      if (!usedServerRecs && isLocal && plexClient != null) {
         try {
           final picks = await PlusSmarts.similar(
             plexClient,

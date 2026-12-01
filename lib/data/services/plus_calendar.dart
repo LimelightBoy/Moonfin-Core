@@ -1,3 +1,4 @@
+import 'plus_plex.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -27,11 +28,12 @@ class PlusCalendar {
     required DateTime start,
     required DateTime end,
   }) async {
-    if (client is! PlexMediaServerClient || !PlusTmdb.instance.hasKey) {
+    final plex = plusPlex(client);
+    if (plex == null || !PlusTmdb.instance.hasKey) {
       return const [];
     }
     final shows = [
-      for (final m in await client.plus.library())
+      for (final m in await plex.plus.library())
         if (m['type'] == 'show') m,
     ];
     final today = DateTime.now();

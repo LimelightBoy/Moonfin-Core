@@ -1,3 +1,4 @@
+import '../../../data/services/plus_plex.dart';
 import 'plus_tv_field.dart';
 import 'dart:convert';
 
@@ -50,8 +51,7 @@ class PlusFixGuideDialog extends StatefulWidget {
       _tell(context, 'Only channels from your playlists can have their guide changed.');
       return false;
     }
-    final client = GetIt.instance<MediaServerClient>();
-    final iptv = client is PlexMediaServerClient ? client.iptv : null;
+    final iptv = plusPlex()?.iptv;
     final channel = await iptv?.channel(key);
     if (!context.mounted) return false;
     if (channel == null) {
@@ -80,8 +80,7 @@ class _PlusFixGuideDialogState extends State<PlusFixGuideDialog> {
   bool _busy = false;
 
   PlexIptv? get _iptv {
-    final client = GetIt.instance<MediaServerClient>();
-    return client is PlexMediaServerClient ? client.iptv : null;
+    return plusPlex()?.iptv;
   }
 
   @override

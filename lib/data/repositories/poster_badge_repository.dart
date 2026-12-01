@@ -1,3 +1,4 @@
+import '../services/plus_plex.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -183,8 +184,8 @@ class PosterBadgeRepository {
       if (ep == null) {
         // Lenny: no Moonbase, so a Plex server's own file details give the
         // 4K, HDR, Dolby Vision and Atmos labels.
-        final client = _client;
-        if (client is PlexMediaServerClient) {
+        final client = plusPlex(_client);
+        if (client != null) {
           await _plusLabels(client, ids);
           _setAvailable(true);
           return;

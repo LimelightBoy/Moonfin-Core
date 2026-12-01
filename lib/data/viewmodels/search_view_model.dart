@@ -1,3 +1,4 @@
+import '../services/plus_plex.dart';
 import '../services/plus_streaming.dart';
 import '../services/plus_tmdb.dart';
 import 'dart:async';
@@ -549,8 +550,8 @@ class SearchViewModel extends ChangeNotifier {
     final pluginSync = _pluginSync;
     // Lenny: a Plex server with no Moonbase gets plot search worked out on
     // the device.
-    final plexClient = _client;
-    if (plexClient is PlexMediaServerClient &&
+    final plexClient = plusPlex(_client);
+    if (plexClient != null &&
         (pluginSync == null || pluginSync.plusLocalSmarts) &&
         _scopedParentId == null &&
         !query.toLowerCase().startsWith('studio:')) {

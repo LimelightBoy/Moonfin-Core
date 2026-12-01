@@ -1,3 +1,4 @@
+import '../../../data/services/plus_plex.dart';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId;
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_live_window.dart';
@@ -1875,8 +1876,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_syncedChannels.isNotEmpty && await PlusRecorder.instance.liveWindowOn()) {
       final ch = _currentChannel;
       final key = plexIptvKeyFromChannelId(ch.id);
-      final client = GetIt.instance<MediaServerClient>();
-      if (key != null && client is PlexMediaServerClient) {
+      final client = plusPlex();
+      if (key != null && client != null) {
         windowUrl = (await client.iptv?.channel(key))?.url;
         windowName = ch.name;
       }

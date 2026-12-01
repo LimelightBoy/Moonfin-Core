@@ -1,3 +1,4 @@
+import '../services/plus_plex.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -2751,8 +2752,8 @@ class ItemDetailViewModel extends ChangeNotifier {
 
           // Lenny: on a Plex server with no Moonbase, score the library by
           // shared genres, cast, directors, studio and collections.
-          final plexClient = _client;
-          if (isLocal && plexClient is PlexMediaServerClient) {
+          final plexClient = plusPlex(_client);
+          if (isLocal && plexClient != null) {
             final picks = await PlusSmarts.similar(
               plexClient,
               itemId,

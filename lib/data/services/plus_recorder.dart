@@ -1,3 +1,4 @@
+import 'plus_plex.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -148,9 +149,7 @@ class PlusRecorder {
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
   PlexIptv? get _iptv {
-    if (!GetIt.instance.isRegistered<MediaServerClient>()) return null;
-    final client = GetIt.instance<MediaServerClient>();
-    return client is PlexMediaServerClient ? client.iptv : null;
+    return plusPlex()?.iptv;
   }
 
   // ---- Settings ---------------------------------------------------------

@@ -1,3 +1,4 @@
+import '../../../data/services/plus_plex.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_plex/server_plex.dart';
@@ -45,11 +46,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   List<PlexPlusSection>? _sections;
   String? _scanMessage;
 
-  PlexMediaServerClient? get _plex {
-    if (!GetIt.instance.isRegistered<MediaServerClient>()) return null;
-    final client = GetIt.instance<MediaServerClient>();
-    return client is PlexMediaServerClient ? client : null;
-  }
+  PlexMediaServerClient? get _plex => plusPlex();
 
   @override
   void initState() {

@@ -192,7 +192,7 @@ Future<void> _downloadAndInstallWindowsUpdate(
   }
 }
 
-class _UpdateOption extends StatelessWidget {
+class _UpdateOption extends StatefulWidget {
   final IconData icon;
   final String label;
   final String value;
@@ -204,20 +204,49 @@ class _UpdateOption extends StatelessWidget {
   });
 
   @override
+  State<_UpdateOption> createState() => _UpdateOptionState();
+}
+
+/// Lenny: the option the remote is on gets a clear orange highlight.
+class _UpdateOptionState extends State<_UpdateOption> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => Navigator.of(context).pop(value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: Colors.white70),
-            const SizedBox(width: 16),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 15, color: Colors.white),
-            ),
-          ],
+    const accent = Color(0xFFF4A259);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: InkWell(
+        autofocus: widget.value == 'download' || widget.value == 'notes',
+        borderRadius: BorderRadius.circular(10),
+        focusColor: Colors.transparent,
+        onFocusChange: (f) => setState(() => _focused = f),
+        onTap: () => Navigator.of(context).pop(widget.value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          decoration: BoxDecoration(
+            color: _focused ? accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                widget.icon,
+                size: 22,
+                color: _focused ? const Color(0xFF14110F) : Colors.white70,
+              ),
+              const SizedBox(width: 16),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: _focused ? FontWeight.w700 : FontWeight.w400,
+                  color: _focused ? const Color(0xFF14110F) : Colors.white,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

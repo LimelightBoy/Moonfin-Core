@@ -1,3 +1,4 @@
+import '../../../data/services/plus_plex.dart';
 import 'dart:async';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexItemToJellyfin;
 import '../../../data/services/plus_free_rows.dart';
@@ -2033,16 +2034,9 @@ class HomeViewModel extends ChangeNotifier {
   Future<({List<HomeRow> before, List<HomeRow> after})> _lennyRows() async {
     // Lenny: the server signed in now. Home is made once, sometimes before
     // the Plex server is chosen, so the client it was given can be stale.
-    final current = GetIt.instance.isRegistered<MediaServerClient>()
-        ? GetIt.instance<MediaServerClient>()
-        : _client;
-    final client = current is PlexMediaServerClient
-        ? current
-        : (_client is PlexMediaServerClient ? _client : null);
+    final client = plusPlex() ?? plusPlex(_client);
     if (client == null) {
-      PlusStartup.homeRowsNote.value =
-          'Lenny rows skipped: the server is ${current.runtimeType}, not Plex';
-      return (before: <HomeRow>[], after: <HomeRow>[]);
+      throw StateError('the signed-in server is not Plex');
     }
     Future<T?> soft<T>(Future<T> f) =>
         f.timeout(const Duration(seconds: 8)).then<T?>((v) => v).catchError((Object _) => null);

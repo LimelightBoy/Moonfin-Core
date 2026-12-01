@@ -1,3 +1,4 @@
+import '../../../data/services/plus_plex.dart';
 import 'plus_tv_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -19,9 +20,7 @@ class PlusFixMatchDialog extends StatefulWidget {
   final int? year;
 
   static PlexMediaServerClient? get plex {
-    if (!GetIt.instance.isRegistered<MediaServerClient>()) return null;
-    final client = GetIt.instance<MediaServerClient>();
-    return client is PlexMediaServerClient ? client : null;
+    return plusPlex();
   }
 
   /// True when something changed, so the page can reload.
