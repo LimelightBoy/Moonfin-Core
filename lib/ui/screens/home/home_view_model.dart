@@ -2019,6 +2019,8 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Lenny: "Top 10 in Lenny" ahead of the new arrivals, and the free film
   /// rows after them. Each is skipped quietly if it can't load in time.
+  static bool _plusOutsideScheduled = false;
+
   Future<({List<HomeRow> before, List<HomeRow> after})> _lennyRows() async {
     // Lenny: the server signed in now. Home is made once, sometimes before
     // the Plex server is chosen, so the client it was given can be stale.
@@ -2038,7 +2040,10 @@ class HomeViewModel extends ChangeNotifier {
     // again once a week, CBS and the free films once a day, behind Home,
     // after the Plex rows.
     final outside = await PlusOutsideRows.load();
-    if (outside.stale) {
+    // Once per run at most, so a refresh that fails or finds nothing can't
+    // keep reloading Home.
+    if (outside.stale && !_plusOutsideScheduled) {
+      _plusOutsideScheduled = true;
       unawaited(
         Future<void>.delayed(const Duration(seconds: 20), () async {
           await PlusOutsideRows.refresh(
@@ -2047,7 +2052,8 @@ class HomeViewModel extends ChangeNotifier {
             youTube: _prefs.get(UserPreferences.plusRowYouTube),
           );
           // The first time, show them as soon as they're in.
-          if (outside.empty) await load(preserveExisting: true);
+          final now = await PlusOutsideRows.load();
+          if (outside.empty && !now.empty) await load(preserveExisting: true);
         }),
       );
     }

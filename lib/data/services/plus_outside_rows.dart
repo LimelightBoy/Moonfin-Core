@@ -177,6 +177,11 @@ class PlusOutsideRows {
           await prefs.setInt(_upcomingAtKey, now);
         } catch (e) {
           debugPrint('[PlusOutsideRows] upcoming: $e');
+          // Try again in about six hours, not on every start.
+          await prefs.setInt(
+            _upcomingAtKey,
+            now - const Duration(days: 7).inMilliseconds + const Duration(hours: 6).inMilliseconds,
+          );
         }
       }
 
@@ -220,6 +225,10 @@ class PlusOutsideRows {
           await prefs.setInt(_dailyAtKey, now);
         } catch (e) {
           debugPrint('[PlusOutsideRows] daily: $e');
+          await prefs.setInt(
+            _dailyAtKey,
+            now - const Duration(days: 1).inMilliseconds + const Duration(hours: 6).inMilliseconds,
+          );
         }
       }
 
