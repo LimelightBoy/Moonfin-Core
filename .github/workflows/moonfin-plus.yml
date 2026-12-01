@@ -7,14 +7,14 @@ name: Lenny (Android)
 
 on:
   push:
-    branches: [main]
+    branches: [main, lenny-next]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: moonfin-plus
+  group: moonfin-plus-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -96,6 +96,8 @@ jobs:
           cp MoonfinPlus.apk Lenny.apk
           # Smaller builds for each kind of TV, with the same version number so
           # any of them installs over another. Most TVs and sticks are armv7.
+          # Test builds on lenny-next only check that everything compiles.
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then exit 0; fi
           for abi in arm arm64; do
             flutter build apk --release \
               --flavor mobile \
@@ -107,6 +109,7 @@ jobs:
           done
 
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -125,8 +128,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           touch "$LOG"
-          gh release delete build-log --yes --cleanup-tag || true
-          gh release create build-log "$LOG" \
+          name=build-log
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then name=build-log-next; fi
+          gh release delete "$name" --yes --cleanup-tag || true
+          gh release create "$name" "$LOG" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Last failed build" \
@@ -164,6 +169,16 @@ jobs:
           ./ios/game_host/fetch_cores.sh
           ./ios/game_host/wrap_frameworks.sh
 
+      # AetherEngine's benchmark file times out the newest Swift compiler, so
+      # its packages are fetched first and that one expression rewritten.
+      - name: Fetch and patch Swift packages
+        run: |
+          set -o pipefail
+          flutter build ios --config-only --release --no-codesign 2>&1 | tee -a "$LOG"
+          xcodebuild -resolvePackageDependencies -workspace ios/Runner.xcworkspace -scheme Runner \
+            -clonedSourcePackagesDirPath build/ios/SourcePackages 2>&1 | tail -5 | tee -a "$LOG"
+          python3 .github/plus/patch_aether.py build/ios/SourcePackages | tee -a "$LOG"
+
       - name: Build unsigned IPA
         run: |
           set -o pipefail
@@ -173,14 +188,16 @@ jobs:
           TMP=$(mktemp -d)
           mkdir -p "$TMP/Payload"
           cp -R "$APP_PATH" "$TMP/Payload/"
-          (cd "$TMP" && zip -qry "$GITHUB_WORKSPACE/MoonfinPlus-iOS-unsigned.ipa" Payload)
+          (cd "$TMP" && zip -qry "$GITHUB_WORKSPACE/Lenny-iPhone.ipa" Payload)
+          cp "$GITHUB_WORKSPACE/Lenny-iPhone.ipa" "$GITHUB_WORKSPACE/MoonfinPlus-iOS-unsigned.ipa"
 
       - name: Add to the release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           base=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')
-          gh release upload "v${base}.${{ github.run_number }}" MoonfinPlus-iOS-unsigned.ipa --clobber
+          gh release upload "v${base}.${{ github.run_number }}" Lenny-iPhone.ipa --clobber
 
       - name: Publish the iOS failure log
         if: failure()
