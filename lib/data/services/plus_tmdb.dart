@@ -115,6 +115,7 @@ class PlusTmdb {
             (item.name.isEmpty
                 ? null
                 : await searchTv(item.name, year: item.productionYear));
+        if (found != null) _foundTv[item.id] = found;
         return found == null ? null : tv(found);
       case 'Movie':
         return id == null ? null : movie(id);
@@ -185,8 +186,12 @@ class PlusTmdb {
   }
 
   /// What's already known for [item], with no network call.
+  /// Shows found by their TVDB or IMDb number, or by name, keyed by item.
+  final _foundTv = <String, int>{};
+
   Map<String, dynamic>? peek(AggregatedItem item) {
-    final id = int.tryParse(item.tmdbId ?? '');
+    final id = int.tryParse(item.tmdbId ?? '') ??
+        (item.type == 'Series' ? _foundTv[item.id] : null);
     if (id == null) return null;
     final path = item.type == 'Series' ? '/tv/$id' : '/movie/$id';
     final query = item.type == 'Series'

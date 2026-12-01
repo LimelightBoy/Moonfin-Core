@@ -317,6 +317,25 @@ class ItemDetailViewModel extends ChangeNotifier {
           : null;
       _plusPatchedFrom = null;
       _plusStudioLogos = PlusTmdb.logos(details);
+      // Lenny: the next episode's date from TMDB, when nothing else found
+      // one (older Plex matches, or no Sonarr).
+      final next = details['next_episode_to_air'];
+      if (item.type == 'Series' && _upcomingEpisode == null && next is Map) {
+        final date = DateTime.tryParse('${next['air_date'] ?? ''}');
+        final season = (next['season_number'] as num?)?.toInt();
+        final episode = (next['episode_number'] as num?)?.toInt();
+        if (date != null && season != null && episode != null) {
+          final info = UpcomingEpisodeInfo(
+            seasonNumber: season,
+            episodeNumber: episode,
+            airDate: date,
+            title: (next['name'] as String?)?.startsWith('Episode') == true
+                ? null
+                : next['name'] as String?,
+          );
+          if (!info.hasAired) _upcomingEpisode = info;
+        }
+      }
       // Lenny: an age rating from TMDB when Plex has none.
       if ((item.rawData['OfficialRating'] as String?)?.isNotEmpty != true) {
         _plusRating = await PlusTmdb.instance.ageRating(item);
