@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../preference/user_preferences.dart';
 import 'plus_calendar.dart';
+import 'plus_plex.dart';
 
 /// Lenny's NAS, where recordings go: an SMB share on the Synology.
 class PlusNas {
@@ -167,6 +168,35 @@ class PlusRecorder {
   Future<void> setNas(PlusNas nas) async {
     await (await _prefs).setString(_nasKey, jsonEncode(nas.toJson()));
     changed.value++;
+  }
+
+  /// The shared folders on the NAS at [host], to pick from. Throws with
+  /// what went wrong when it can't log in.
+  Future<List<String>> shares(String host, String user, String password) async {
+    final list = await _channel.invokeMethod<List<dynamic>>('shares', {
+      'nas': {'host': host, 'user': user, 'password': password},
+    });
+    return [for (final s in list ?? const []) '$s'];
+  }
+
+  /// The NAS's address from the Plex connection, since Plex runs on it.
+  String? nasHostFromPlex() {
+    final plex = plusPlex();
+    if (plex == null) return null;
+    final host = Uri.tryParse(plex.baseUrl)?.host;
+    if (host == null || host.isEmpty) return null;
+    // Only a home-network address; a plex.direct or remote one won't do.
+    final private = RegExp(
+      r'^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)',
+    ).hasMatch(host);
+    if (private) return host;
+    // plex.direct names carry the address, like 192-168-1-45.abc.plex.direct.
+    final m = RegExp(r'^(\d+)-(\d+)-(\d+)-(\d+)\.').firstMatch(host);
+    if (m != null) {
+      final ip = '${m[1]}.${m[2]}.${m[3]}.${m[4]}';
+      if (RegExp(r'^(10\.|192\.168\.|172\.)').hasMatch(ip)) return ip;
+    }
+    return null;
   }
 
   /// Null when Lenny can reach the share, else what went wrong.

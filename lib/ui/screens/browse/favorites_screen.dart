@@ -1,3 +1,5 @@
+import '../../../data/services/plus_favourites.dart';
+import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -213,6 +215,36 @@ class _FavoritesScreenState extends State<FavoritesScreen>
       ImageType.banner => kBannerAspectRatio,
       ImageType.poster => MediaCard.aspectRatioForType(item.type),
     };
+  }
+
+  // Lenny: a streaming favourite opens its service's app on the title.
+  void _lennyOpenService(AggregatedItem item) {
+    final service = plusStreamingServiceNamed(
+      item.rawData['PlusStreamingService'] as String?,
+    );
+    if (service == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    unawaited(
+      openPlusStreamingApp(service, item.name).then((result) {
+        if (result == 'missing') {
+          messenger?.showSnackBar(
+            SnackBar(content: Text("${plusServiceLabel(service)} isn't installed on this TV")),
+          );
+        }
+      }),
+    );
+  }
+
+  Future<void> _lennyUnfavourite(AggregatedItem item) async {
+    await PlusFavourites.toggle(
+      name: item.name,
+      service: '${item.rawData['PlusStreamingService']}',
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${item.name} taken out of Favourites.')),
+    );
+    await _vm.load();
   }
 
   List<FavoriteTypeFilter> _visibleTypes() {
@@ -665,15 +697,22 @@ class _FavoritesScreenState extends State<FavoritesScreen>
               event: event,
             )
           : null,
-      // Watchlist titles aren't library items, so they have no menu.
-      onLongPress: item.serverId == 'seerr'
+      // Watchlist titles aren't library items, so they have no menu. Lenny's
+      // streaming favourites: a long press takes it out of Favourites.
+      onLongPress: item.rawData['PlusStreamingService'] != null
+          ? () => _lennyUnfavourite(item)
+          : item.serverId == 'seerr'
           ? null
           : () => showContextMenu(
               context,
               item,
               onChanged: () => setState(() {}),
             ),
-      onTap: () => context.push(
+      onTap: () => item.rawData['PlusStreamingService'] != null
+          ? _lennyOpenService(item)
+          : item.type == 'TvChannel'
+          ? context.push(Destinations.liveTvChannel(item.id))
+          : context.push(
         item.serverId == 'seerr'
             ? Destinations.seerrMedia(
                 item.id,

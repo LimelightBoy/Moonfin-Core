@@ -1,3 +1,4 @@
+import '../services/plus_favourites.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -39,6 +40,8 @@ class FavoritesViewModel extends ChangeNotifier {
     FavoriteTypeFilter.musicAlbum,
     FavoriteTypeFilter.audio,
     FavoriteTypeFilter.watchlist,
+    FavoriteTypeFilter.streaming,
+    FavoriteTypeFilter.channels,
   ];
 
   FavoritesState _state = FavoritesState.loading;
@@ -235,6 +238,37 @@ class FavoritesViewModel extends ChangeNotifier {
     int startIndex = 0,
   }) async {
     if (type == FavoriteTypeFilter.watchlist) return _fetchWatchlist();
+    // Lenny: streaming favourites are kept on the TV; favourite channels
+    // come from Live TV.
+    if (type == FavoriteTypeFilter.streaming) {
+      if (startIndex > 0) return (const <AggregatedItem>[], 0);
+      final items = await PlusFavourites.load();
+      _rowFetchedCounts[type] = items.length;
+      return (items, items.length);
+    }
+    if (type == FavoriteTypeFilter.channels) {
+      if (startIndex > 0) return (const <AggregatedItem>[], 0);
+      try {
+        final response = await _client.liveTvApi.getChannels(
+          limit: 5000,
+          fields: 'PrimaryImageAspectRatio',
+        );
+        final items = [
+          for (final raw in (response['Items'] as List? ?? const []))
+            if (raw is Map &&
+                (raw['UserData'] as Map?)?['IsFavorite'] == true)
+              AggregatedItem(
+                id: '${raw['Id']}',
+                serverId: _client.baseUrl,
+                rawData: raw.cast<String, dynamic>(),
+              ),
+        ];
+        _rowFetchedCounts[type] = items.length;
+        return (items, items.length);
+      } catch (_) {
+        return (const <AggregatedItem>[], 0);
+      }
+    }
     try {
       final sortValue = _sortBy.apiValue;
       final sortOrder = _sortDirection == SortDirection.ascending

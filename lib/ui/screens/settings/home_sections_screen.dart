@@ -915,7 +915,9 @@ class _HomeSectionsScreenState extends State<HomeSectionsScreen> {
       }
       // The empty checks send a request per row, so the rows open without
       // waiting and the empty ones gray out as the answers come back.
-      unawaited(_checkEmptyStates());
+      // Lenny: on a TV the checks are skipped. A request per row was too much
+      // for it while the screen opened.
+      if (!PlatformDetection.isTV) unawaited(_checkEmptyStates());
     } finally {
       if (mounted) {
         setState(() {

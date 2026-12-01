@@ -1840,7 +1840,11 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     await _releasePlayerDisplayMode();
   }
 
+  /// Lenny: the guide was opened by Back, so Back again leaves Live TV.
+  bool _lennyGuideFromBack = false;
+
   void _closeGuideOverlay() {
+    _lennyGuideFromBack = false;
     if (!_isGuidePickerOpen) return;
     setState(() => _isGuidePickerOpen = false);
     _applyPlayerDisplayMode();
@@ -2175,6 +2179,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         }
         if (_isGuidePickerOpen) {
           if (_guideBackController.consumeBackPress()) return;
+          // Lenny: Back from the picture went to the guide; Back from the
+          // guide leaves Live TV.
+          if (_lennyGuideFromBack) {
+            _lennyGuideFromBack = false;
+            _exitPlayback();
+            return;
+          }
           _closeGuideOverlay();
           return;
         }
@@ -2186,7 +2197,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           _hideInfo();
           return;
         }
-        _exitPlayback();
+        // Lenny: Back shrinks the channel into the corner and opens the TV
+        // guide, so you can browse while it keeps playing.
+        _lennyGuideFromBack = true;
+        _showChannelPicker();
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -2368,10 +2382,22 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           // Lenny: the channel's loading screen while it starts.
           if (_syncedChannels.isNotEmpty) {
             final ch = _currentChannel;
+            String? logo;
+            final tag = ch.imageTag;
+            if (tag != null) {
+              try {
+                logo = _client.imageApi.getPrimaryImageUrl(
+                  ch.id,
+                  maxHeight: 300,
+                  tag: tag,
+                );
+              } catch (_) {}
+            }
             return _withDisplayMatchFps(
               (fps) => PlusLoadingSplash(
                 title: ch.name,
-                kicker: 'Live TV',
+                logoUrl: logo,
+                kicker: ch.number == null ? 'Live TV' : 'Live TV · ${ch.number}',
                 label: fps == null
                     ? 'Tuning in…'
                     : AppLocalizations.of(

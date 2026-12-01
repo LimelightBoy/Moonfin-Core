@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../data/services/plus_favourites.dart';
 import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/plus_tmdb.dart';
 import '../../../util/seasonal_country.dart';
@@ -161,6 +162,27 @@ class _PlusServiceBrowseScreenState extends State<PlusServiceBrowseScreen> {
     }
   }
 
+  /// Hold OK on a title to add it to (or take it out of) Favourites.
+  Future<void> _favourite(_Title t) async {
+    final now = await PlusFavourites.toggle(
+      name: t.name,
+      service: widget.service.name,
+      type: _shows ? 'Series' : 'Movie',
+      poster: t.poster,
+      year: int.tryParse(t.year ?? ''),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          now
+              ? '${t.name} added to Favourites.'
+              : '${t.name} taken out of Favourites.',
+        ),
+      ),
+    );
+  }
+
   Widget _chip(String label, bool on, VoidCallback onTap) => Padding(
     padding: const EdgeInsets.only(right: 8),
     child: ChoiceChip(label: Text(label), selected: on, onSelected: (_) => onTap()),
@@ -227,7 +249,7 @@ class _PlusServiceBrowseScreenState extends State<PlusServiceBrowseScreen> {
                   }),
                   const Spacer(),
                   const Text(
-                    'Where-to-watch data by JustWatch',
+                    'Hold OK to add to Favourites · Where-to-watch data by JustWatch',
                     style: TextStyle(color: Color(0xFFBFB8B2), fontSize: 12),
                   ),
                 ],
@@ -251,6 +273,7 @@ class _PlusServiceBrowseScreenState extends State<PlusServiceBrowseScreen> {
                         title: _titles[i],
                         autofocus: i == 0,
                         onTap: () => _open(_titles[i]),
+                        onLongPress: () => _favourite(_titles[i]),
                       ),
                     ),
                   ),
@@ -279,10 +302,16 @@ class _PlusServiceBrowseScreenState extends State<PlusServiceBrowseScreen> {
 }
 
 class _PosterCard extends StatefulWidget {
-  const _PosterCard({required this.title, required this.onTap, this.autofocus = false});
+  const _PosterCard({
+    required this.title,
+    required this.onTap,
+    required this.onLongPress,
+    this.autofocus = false,
+  });
 
   final _Title title;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final bool autofocus;
 
   @override
@@ -291,24 +320,40 @@ class _PosterCard extends StatefulWidget {
 
 class _PosterCardState extends State<_PosterCard> {
   bool _focused = false;
+  bool _held = false;
 
   @override
   Widget build(BuildContext context) {
     final t = widget.title;
+    bool isOk(KeyEvent e) =>
+        e.logicalKey == LogicalKeyboardKey.select ||
+        e.logicalKey == LogicalKeyboardKey.enter;
     return Focus(
       autofocus: widget.autofocus,
       onFocusChange: (f) => setState(() => _focused = f),
       onKeyEvent: (_, e) {
-        if (e is KeyDownEvent &&
-            (e.logicalKey == LogicalKeyboardKey.select ||
-                e.logicalKey == LogicalKeyboardKey.enter)) {
-          widget.onTap();
+        // A short press opens the app; holding OK adds to Favourites.
+        if (e is KeyDownEvent && isOk(e)) {
+          _held = false;
+          return KeyEventResult.handled;
+        }
+        if (e is KeyRepeatEvent && isOk(e)) {
+          if (!_held) {
+            _held = true;
+            widget.onLongPress();
+          }
+          return KeyEventResult.handled;
+        }
+        if (e is KeyUpEvent && isOk(e)) {
+          if (!_held) widget.onTap();
+          _held = false;
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
         child: AnimatedScale(
           scale: _focused ? 1.06 : 1,
           duration: const Duration(milliseconds: 120),

@@ -487,6 +487,18 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 try {
                     val answer: Any? = when (call.method) {
                         "test" -> nas()?.let { org.moonfin.androidtv.lenny.LennySmb.test(it) } ?: "No NAS details"
+                        "shares" -> {
+                            val m = call.argument<Map<*, *>>("nas") ?: emptyMap<String, String>()
+                            org.moonfin.androidtv.lenny.LennySmb.shares(
+                                org.moonfin.androidtv.lenny.LennyNas(
+                                    host = m["host"]?.toString().orEmpty(),
+                                    share = "IPC$",
+                                    folder = "",
+                                    user = m["user"]?.toString().orEmpty(),
+                                    password = m["password"]?.toString().orEmpty(),
+                                ),
+                            )
+                        }
                         "schedule" -> {
                             val n = nas() ?: throw IllegalArgumentException("No NAS details")
                             rec.schedule(

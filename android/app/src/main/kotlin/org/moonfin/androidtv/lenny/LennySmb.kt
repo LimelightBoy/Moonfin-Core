@@ -80,6 +80,15 @@ object LennySmb {
         if (!dir.exists()) dir.mkdirs()
     }
 
+    /** The shared folders on the NAS, for picking one. Hidden ($) ones are left out. */
+    fun shares(nas: LennyNas): List<String> {
+        val root = SmbFile("smb://${nas.host.trim()}/", context(nas))
+        return root.listFiles()
+            .map { it.name.trimEnd('/') }
+            .filter { it.isNotEmpty() && !it.endsWith("$") }
+            .sorted()
+    }
+
     /** Checks the login and folder, creating the folder if needed. */
     fun test(nas: LennyNas): String? = try {
         val root = SmbFile(nas.root, context(nas))

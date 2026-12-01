@@ -147,7 +147,10 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
   }
 
   Future<void> _editNas() async {
-    final host = TextEditingController(text: _nas.host);
+    // The NAS address comes from the Plex connection, since Plex runs on it.
+    final host = TextEditingController(
+      text: _nas.host.isNotEmpty ? _nas.host : (_rec.nasHostFromPlex() ?? ''),
+    );
     final share = TextEditingController(text: _nas.share);
     final folder = TextEditingController(text: _nas.folder);
     final user = TextEditingController(text: _nas.user);
@@ -177,19 +180,72 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
                 label: 'NAS address, like 192.168.1.45',
                 url: true,
               ),
-              PlusTvField(
-                controller: share,
-                label: 'Shared folder name, like video',
-              ),
-              PlusTvField(
-                controller: folder,
-                label: 'Folder inside it for Lenny',
-              ),
               PlusTvField(controller: user, label: 'NAS username'),
               PlusTvField(
                 controller: pass,
                 label: 'NAS password',
                 password: true,
+              ),
+              PlusTvField(
+                controller: share,
+                label: 'Shared folder name, like video',
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('Pick the shared folder from the NAS'),
+                  onPressed: () async {
+                    // Needs the address and the login filled in first.
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    try {
+                      final found = await _rec.shares(
+                        host.text.trim(),
+                        user.text.trim(),
+                        pass.text,
+                      );
+                      if (!context.mounted) return;
+                      if (found.isEmpty) {
+                        messenger?.showSnackBar(
+                          const SnackBar(content: Text('The NAS showed no shared folders for that login.')),
+                        );
+                        return;
+                      }
+                      final picked = await showDialog<String>(
+                        context: context,
+                        builder: (context) => SimpleDialog(
+                          title: const Text('Shared folders'),
+                          children: [
+                            for (final (i, name) in found.indexed)
+                              SimpleDialogOption(
+                                onPressed: () => Navigator.pop(context, name),
+                                child: Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontWeight: i == 0 ? FontWeight.w600 : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                      if (picked != null) share.text = picked;
+                    } catch (e) {
+                      messenger?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            "Couldn't list the folders. Check the address, "
+                            'username and password first. ($e)',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+              PlusTvField(
+                controller: folder,
+                label: 'Folder inside it for Lenny',
               ),
             ],
           ),
