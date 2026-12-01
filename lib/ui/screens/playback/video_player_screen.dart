@@ -1837,6 +1837,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     final item = _queue.currentItem;
     final trickplayLoad = _loadTrickplayInfo(item);
     _applyChapters();
+    _lennyStarted = false;
+    _lennyStartedAt = null;
     if (item is AggregatedItem) {
       _segmentService = _createSegmentService(item);
       _introMarkStart = null;
@@ -1857,6 +1859,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   // only while TheIntroDB couldn't be reached.
   String? _lennyNoticeText;
   Timer? _lennyNoticeTimer;
+
+  /// Lenny: whether the current item's picture has started showing.
+  bool _lennyStarted = false;
+  Duration? _lennyStartedAt;
 
   void _lennyIntroNotice(AggregatedItem item) {
     if (item.type != 'Episode' && item.type != 'Movie') return;
@@ -2506,6 +2512,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   void _onPositionUpdate(Duration position) {
+    // Lenny: the picture is showing once playback is moving.
+    if (!_lennyStarted &&
+        _state.isPlaying &&
+        !_state.isBuffering &&
+        position > Duration.zero) {
+      _lennyStartedAt ??= position;
+      if (position - _lennyStartedAt! > const Duration(milliseconds: 400) &&
+          mounted) {
+        setState(() => _lennyStarted = true);
+      }
+    }
     if (!mounted || _isSeeking || _isRestoringPosition) return;
     if (PlatformDetection.useNativeVideoSurface) {
       _syncSubtitleActive();
@@ -5083,6 +5100,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         if ((snap.data != true && !_reconnecting) ||
             _isBringupInProgress(_bringupState.phase)) {
           return const SizedBox.shrink();
+        }
+        // Lenny: until the picture first shows, keep the title logo screen
+        // rather than switching to the small loading spinner.
+        final lennyItem = _queue.currentItem;
+        if (!_lennyStarted &&
+            !_reconnecting &&
+            lennyItem is AggregatedItem &&
+            (lennyItem.type == 'Movie' || lennyItem.type == 'Episode')) {
+          return Positioned.fill(
+            child: IgnorePointer(
+              child: _withDisplayMatchFps(
+                (fps) => _lennySplash(
+                  lennyItem,
+                  fps != null
+                      ? AppLocalizations.of(
+                          context,
+                        ).playerMatchingDisplayRate(frameRateLabel(fps))
+                      : 'Loading video…',
+                ),
+              ),
+            ),
+          );
         }
         final label = _reconnecting
             ? AppLocalizations.of(context).watchPartyReconnecting
