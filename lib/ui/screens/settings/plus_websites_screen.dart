@@ -1,3 +1,4 @@
+import '../../widgets/plus/plus_tv_field.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/services/plus_websites.dart';
@@ -50,20 +51,23 @@ class _PlusWebsitesScreenState extends State<PlusWebsitesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add a website'),
-        content: Column(
+        content: SizedBox(
+          width: 560,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            PlusTvField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Name (optional)'),
+              label: 'Name (optional)',
             ),
-            TextField(
+            PlusTvField(
               controller: url,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'Link', hintText: 'https://'),
+              url: true,
+              label: 'Link, starting https://',
             ),
           ],
+        ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -108,7 +112,10 @@ class _PlusWebsitesScreenState extends State<PlusWebsitesScreen> {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Rename'),
-            content: TextField(controller: c, autofocus: true),
+            content: SizedBox(
+              width: 480,
+              child: PlusTvField(controller: c, autofocus: true, label: 'Name'),
+            ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
               FilledButton(onPressed: () => Navigator.pop(context, c.text.trim()), child: const Text('Save')),
@@ -148,7 +155,9 @@ class _PlusWebsitesScreenState extends State<PlusWebsitesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Websites')),
-      body: ListView(
+      body: Theme(
+        data: plusFocusTheme(context),
+        child: ListView(
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -179,6 +188,7 @@ class _PlusWebsitesScreenState extends State<PlusWebsitesScreen> {
               onLongPress: () => _manage(i),
             ),
         ],
+      ),
       ),
     );
   }

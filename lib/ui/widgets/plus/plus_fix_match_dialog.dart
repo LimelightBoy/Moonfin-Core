@@ -1,3 +1,4 @@
+import 'plus_tv_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
@@ -229,19 +230,19 @@ class _PlusFixMatchDialogState extends State<PlusFixMatchDialog> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: PlusTvField(
                 controller: _title,
-                decoration: const InputDecoration(labelText: 'Title'),
+                label: 'Title',
                 onSubmitted: (_) => _search(),
               ),
             ),
             const SizedBox(width: 12),
             SizedBox(
-              width: 100,
-              child: TextField(
+              width: 120,
+              child: PlusTvField(
                 controller: _year,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Year'),
+                label: 'Year',
+                number: true,
                 onSubmitted: (_) => _search(),
               ),
             ),

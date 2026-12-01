@@ -1,3 +1,4 @@
+import '../../widgets/plus/plus_tv_field.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -155,48 +156,44 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Your NAS'),
-        content: SingleChildScrollView(
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Recordings are saved to a shared folder on your Synology '
-                '(turn on SMB in File Services). Use a NAS account that can '
-                'write to that folder.',
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Recordings are saved to a shared folder on your Synology '
+                  '(turn on SMB in File Services). Use a NAS account that can '
+                  'write to that folder. Press OK on a box to type, or use the '
+                  'code to type on your phone.',
+                ),
               ),
-              TextField(
+              PlusTvField(
                 controller: host,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'NAS address',
-                  hintText: '192.168.1.20',
-                ),
+                label: 'NAS address, like 192.168.1.45',
+                url: true,
               ),
-              TextField(
+              PlusTvField(
                 controller: share,
-                decoration: const InputDecoration(
-                  labelText: 'Shared folder',
-                  hintText: 'video',
-                ),
+                label: 'Shared folder name, like video',
               ),
-              TextField(
+              PlusTvField(
                 controller: folder,
-                decoration: const InputDecoration(
-                  labelText: 'Folder inside it for Lenny',
-                  hintText: 'Lenny',
-                ),
+                label: 'Folder inside it for Lenny',
               ),
-              TextField(
-                controller: user,
-                decoration: const InputDecoration(labelText: 'NAS username'),
-              ),
-              TextField(
+              PlusTvField(controller: user, label: 'NAS username'),
+              PlusTvField(
                 controller: pass,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'NAS password'),
+                label: 'NAS password',
+                password: true,
               ),
             ],
           ),
+        ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -430,7 +427,9 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
     final tabs = const ['Recordings', 'Planner', 'Settings'];
     return Scaffold(
       appBar: AppBar(title: const Text('Lenny recordings')),
-      body: Column(
+      body: Theme(
+        data: plusFocusTheme(context),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -461,6 +460,7 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

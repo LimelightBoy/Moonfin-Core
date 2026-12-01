@@ -10,6 +10,7 @@ import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
 import 'plus_websites_screen.dart';
 import 'plus_recordings_screen.dart';
+import '../../widgets/plus/plus_tv_field.dart';
 import '../../widgets/plus/plus_phone_add_dialog.dart';
 import 'emulator_cores_screen.dart';
 import 'plus_hdmi_test_screen.dart';
@@ -249,35 +250,30 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add a playlist'),
-        content: SingleChildScrollView(
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              PlusTvField(
                 controller: name,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Name'),
-                textInputAction: TextInputAction.next,
+                label: 'Name',
               ),
-              TextField(
+              PlusTvField(
                 controller: url,
-                decoration: const InputDecoration(
-                  labelText: 'M3U playlist link',
-                  hintText: 'https://…/playlist.m3u',
-                ),
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
+                url: true,
+                label: 'M3U playlist link',
               ),
-              TextField(
+              PlusTvField(
                 controller: epg,
-                decoration: const InputDecoration(
-                  labelText: 'TV guide link (XMLTV, optional)',
-                  hintText: 'https://…/guide.xml.gz',
-                ),
-                keyboardType: TextInputType.url,
+                url: true,
+                label: 'TV guide link (XMLTV, optional)',
               ),
             ],
           ),
+        ),
         ),
         actions: [
           TextButton(

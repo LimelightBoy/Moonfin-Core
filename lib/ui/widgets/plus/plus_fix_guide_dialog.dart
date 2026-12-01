@@ -1,3 +1,4 @@
+import 'plus_tv_field.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -131,9 +132,9 @@ class _PlusFixGuideDialogState extends State<PlusFixGuideDialog> {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: PlusTvField(
                     controller: _search,
-                    decoration: const InputDecoration(labelText: 'Search the guides'),
+                    label: 'Search the guides',
                     onSubmitted: (_) => _look(),
                   ),
                 ),
