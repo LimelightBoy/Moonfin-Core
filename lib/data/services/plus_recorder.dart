@@ -180,7 +180,8 @@ class PlusRecorder {
     }
   }
 
-  Future<bool> pauseLiveOn() async => (await _prefs).getBool(_pauseKey) ?? true;
+  // Off unless turned on: it records every channel watched to the TV.
+  Future<bool> pauseLiveOn() async => (await _prefs).getBool(_pauseKey) ?? false;
 
   Future<void> setPauseLive(bool on) async {
     await (await _prefs).setBool(_pauseKey, on);

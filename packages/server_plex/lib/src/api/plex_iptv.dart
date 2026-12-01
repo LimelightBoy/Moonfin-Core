@@ -549,17 +549,9 @@ class PlexIptv {
     ];
     final metaUrl = playlist.meta;
     if (metaUrl == null) {
-      // iptv-org's lists: fill in missing logos from its API.
-      if (!playlist.url.contains('iptv-org')) return named;
-      final logos = await _iptvOrgLogos();
-      if (logos.isEmpty) return named;
-      return [
-        for (final channel in named)
-          if (channel.logo == null && channel.guideId != null)
-            channel.copyWith(logo: logos[_bareId(channel.guideId!)])
-          else
-            channel,
-      ];
+      // Lenny: iptv-org's full logo list is too big to read on a TV every
+      // time the channels load, so it isn't fetched.
+      return named;
     }
     Map<String, Map<String, dynamic>> meta;
     try {
@@ -899,29 +891,17 @@ class PlexIptv {
     final missing = [
       for (final channel in all)
         if (!covered.contains(channel.key) &&
+            guideOverrides.containsKey(channel.key) &&
             (keys == null || keys.contains(channel.key)))
           channel,
     ];
     if (missing.isEmpty) return results;
     final byUrl = <String, Map<String, List<PlexIptvChannel>>>{};
     for (final channel in missing.take(400)) {
-      final override = guideOverrides[channel.key];
-      ({String url, String id})? match = override;
-      if (match == null && channel.guideId != null) {
-        final orgUrl = (await _iptvOrgGuides())[_bareId(channel.guideId!)];
-        if (orgUrl != null) match = (url: orgUrl, id: channel.guideId!);
-      }
-      if (match == null) {
-        try {
-          final found = await guideCandidates(channel);
-          if (found.isNotEmpty) {
-            final best = found.first;
-            final strong = plexIptvNameKey(best.name) == plexIptvNameKey(channel.name) ||
-                (channel.guideId != null && _bareId(best.id) == _bareId(channel.guideId!));
-            if (strong) match = (url: best.url, id: best.id);
-          }
-        } catch (_) {}
-      }
+      // Lenny: only guides picked by hand in Fix guide. Matching every
+      // channel against every big guide automatically was too heavy for a
+      // TV, so it only happens when Fix guide is opened on a channel.
+      final match = guideOverrides[channel.key];
       if (match == null) continue;
       ((byUrl[match.url] ??= {})[match.id] ??= []).add(channel);
     }
