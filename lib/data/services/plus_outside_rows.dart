@@ -49,7 +49,7 @@ class PlusOutsideRows {
   static const _key = 'plus_outside_rows_v1';
   static const _upcomingAtKey = 'plus_outside_upcoming_at';
   static const _dailyAtKey = 'plus_outside_daily_at';
-  static const _cbsAtKey = 'plus_outside_cbs_at';
+  static const _cbsAtKey = 'plus_outside_cbs_at_v2';
 
   static bool _refreshing = false;
 

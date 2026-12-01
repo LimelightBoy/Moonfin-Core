@@ -1,16 +1,13 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/aggregated_item.dart';
-import 'plus_tmdb.dart';
 
 /// Lenny: the two CBS daytime soaps, each as a row of its last five weekday
 /// episodes (the ones CBS shows free). Picking one opens the show's page on
 /// cbs.com inside Lenny, which needs a US VPN from the UK.
 class PlusCbs {
   PlusCbs._();
-
-  /// The year each show started, so TMDB finds the right one.
-  static const _years = {'lennyCbs:btg': 2025, 'lennyCbs:bb': 1987};
 
   static const shows = <(String id, String name, String page)>[
     (
@@ -130,8 +127,31 @@ class PlusCbs {
         (r) => r.items.every((i) => '${i.rawData['PosterPath'] ?? ''}'.isEmpty),
       );
 
-  /// The rows with TMDB's artwork and episode titles added where it has
-  /// them. Always gives both rows, even if TMDB has nothing.
+  /// TVmaze's numbers for the two shows. TVmaze lists every weekday
+  /// episode with a picture and a description; TMDB often doesn't.
+  static const _tvmaze = {'lennyCbs:btg': 75194, 'lennyCbs:bb': 806};
+
+  static final _dio = Dio(
+    BaseOptions(
+      baseUrl: 'https://api.tvmaze.com',
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 12),
+      validateStatus: (s) => s != null && s < 500,
+    ),
+  );
+
+  static String _plain(Object? html) => '${html ?? ''}'
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .trim();
+
+  static String _image(Object? image) =>
+      image is Map ? '${image['original'] ?? image['medium'] ?? ''}' : '';
+
+  /// The rows with TVmaze's artwork, episode titles and descriptions added.
+  /// Always gives both rows, even if TVmaze can't be reached.
   static Future<List<({String id, String title, List<AggregatedItem> items})>>
   rows() async {
     final out = <({String id, String title, List<AggregatedItem> items})>[];
@@ -140,28 +160,37 @@ class PlusCbs {
       var backdrop = '';
       var about = '';
       final episodes = <String, Map>{};
+      final show = _tvmaze[id]!;
       try {
-        final tmdb = PlusTmdb.instance;
-        final tmdbId = await tmdb.searchTv(name, year: _years[id]);
-        if (tmdbId != null) {
-          final show = await tmdb.tv(tmdbId);
-          poster = (show?['poster_path'] as String?) ?? '';
-          backdrop = (show?['backdrop_path'] as String?) ?? '';
-          about = (show?['overview'] as String?) ?? '';
-          final last = show?['last_episode_to_air'];
-          final season =
-              last is Map ? (last['season_number'] as num?)?.toInt() : null;
-          if (season != null) {
-            final data = await tmdb.tvSeason(tmdbId, season);
-            for (final e in data?['episodes'] as List? ?? const []) {
-              if (e is Map && e['air_date'] != null) {
-                episodes['${e['air_date']}'] = e;
-              }
-            }
-          }
+        final r = await _dio.get<dynamic>('/shows/$show');
+        final data = r.data;
+        if (r.statusCode == 200 && data is Map) {
+          poster = _image(data['image']);
+          about = _plain(data['summary']);
         }
       } catch (e) {
         debugPrint('[PlusCbs] $name: $e');
+      }
+      for (final d in days()) {
+        try {
+          final r = await _dio.get<dynamic>(
+            '/shows/$show/episodesbydate',
+            queryParameters: {'date': _ymd(d)},
+          );
+          final list = r.data;
+          if (r.statusCode == 200 && list is List && list.isNotEmpty) {
+            final e = list.first;
+            if (e is Map) episodes[_ymd(d)] = e;
+          }
+        } catch (_) {}
+      }
+      // The newest episode's picture stands in for show artwork.
+      for (final e in episodes.values) {
+        final img = _image(e['image']);
+        if (img.isNotEmpty) {
+          backdrop = img;
+          break;
+        }
       }
       out.add((
         id: id,
@@ -170,7 +199,6 @@ class PlusCbs {
           for (final d in days())
             () {
               final e = episodes[_ymd(d)];
-              final t = '${e?['name'] ?? ''}';
               return _tile(
                 id,
                 name,
@@ -178,9 +206,9 @@ class PlusCbs {
                 d,
                 poster: poster,
                 backdrop: backdrop,
-                title: t.startsWith('Episode') ? '' : t,
-                overview: '${e?['overview'] ?? ''}',
-                still: (e?['still_path'] as String?) ?? '',
+                title: '${e?['name'] ?? ''}',
+                overview: _plain(e?['summary']),
+                still: _image(e?['image']),
                 about: about,
               );
             }(),

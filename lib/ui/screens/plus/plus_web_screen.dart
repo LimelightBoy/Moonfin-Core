@@ -274,7 +274,11 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                   // cbs://, intent://) are turned back into the web page.
                   shouldOverrideUrlLoading: (controller, action) async {
                     final uri = action.request.url;
-                    if (uri == null) return NavigationActionPolicy.ALLOW;
+                    // Only the page itself; players and adverts inside it
+                    // are left alone.
+                    if (uri == null || action.isForMainFrame == false) {
+                      return NavigationActionPolicy.ALLOW;
+                    }
                     final web = _webVersionOf(uri);
                     if (web == null) return NavigationActionPolicy.ALLOW;
                     if (web.isEmpty) return NavigationActionPolicy.CANCEL;
