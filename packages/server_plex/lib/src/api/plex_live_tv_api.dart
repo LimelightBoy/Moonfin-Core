@@ -42,6 +42,13 @@ const plexCloudEpg = 'https://epg.provider.plex.tv';
 String _channelId(String source, Object? channel) =>
     '$_channelPrefix$source-$channel';
 
+/// Lenny: the playlist channel key inside a Live TV channel id, or null for
+/// a channel that isn't from a playlist.
+String? plexIptvKeyFromChannelId(String id) {
+  final prefix = '$_channelPrefix$plexIptvSource-';
+  return id.startsWith(prefix) ? id.substring(prefix.length) : null;
+}
+
 String _iso(int seconds) => DateTime.fromMillisecondsSinceEpoch(
   seconds * 1000,
   isUtc: true,

@@ -1,3 +1,4 @@
+import '../../widgets/plus/plus_fix_guide_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -697,7 +698,50 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   void _focusFilterRail() {
     if (!_mayTakeFocus) return;
     _cancelPendingVerticalMove();
-    _filterFocusNodeFor(0).requestFocus();
+    _filterFocusNodeFor(_lennyFilterIndex).requestFocus();
+  }
+
+  /// Lenny: the filter last picked, for Back to return to.
+  int _lennyFilterIndex = 0;
+
+  /// Lenny: after a filter is picked, focus the first channel's programme on
+  /// now, waiting a moment for the rows to build. Says so when the filter
+  /// has no channels.
+  void _lennyJumpToTopChannel([int attempt = 0]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final channels = _vm.filteredChannels;
+      if (channels.isEmpty) {
+        if (attempt < 6) {
+          Future<void>.delayed(
+            const Duration(milliseconds: 150),
+            () => _lennyJumpToTopChannel(attempt + 1),
+          );
+          return;
+        }
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text('No channels in this filter. Pick another one.'),
+          ),
+        );
+        return;
+      }
+      _scrollToRow(0, animate: false);
+      final cells = _cellsForChannel(channels[0].id);
+      if (_rowStates[0] == null || cells.isEmpty || _cellsAreLoading(cells)) {
+        if (attempt < 12) {
+          Future<void>.delayed(
+            const Duration(milliseconds: 150),
+            () => _lennyJumpToTopChannel(attempt + 1),
+          );
+        } else {
+          _focusChannelRow(0);
+        }
+        return;
+      }
+      _selection = null;
+      _focusProgramFromChannel(0);
+    });
   }
 
   /// Moves within the controls row, refusing a move off either end.
@@ -1282,13 +1326,17 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           _cancelPendingVerticalMove();
           _lastFocusedRowIndex = 0;
           _focusedChannel.value = null;
+          _lennyFilterIndex = i;
           if (i >= filters.length) {
             _vm.setFilter(GuideFilter.all);
             _vm.setChannelFilter(channelFilters[i - filters.length]);
-            return;
+          } else {
+            _vm.setChannelFilter(null);
+            _vm.setFilter(filters[i]);
           }
-          _vm.setChannelFilter(null);
-          _vm.setFilter(filters[i]);
+          // Lenny: straight to the top channel's programme on now, ready for
+          // OK to watch. Back returns to this filter.
+          _lennyJumpToTopChannel();
         },
         apple: _apple,
         focusNodeFor: _filterFocusNodeFor,
@@ -2902,6 +2950,30 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                       );
                     },
               child: const Text('Hide channel'),
+            ),
+            // Lenny: pick this channel's guide listing by hand.
+            adaptiveDialogAction(
+              onPressed: channel == null
+                  ? null
+                  : () async {
+                      if (dialogActionInProgress) return;
+                      dialogActionInProgress = true;
+                      Navigator.of(dialogContext).pop();
+                      final changed = await PlusFixGuideDialog.showForChannelId(
+                        pageContext,
+                        program.channelId,
+                      );
+                      if (changed && pageContext.mounted) {
+                        ScaffoldMessenger.of(pageContext).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Guide saved. It shows next time the guide loads.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+              child: const Text('Fix guide'),
             ),
             adaptiveDialogAction(
               autofocus: !isRecordingNow,

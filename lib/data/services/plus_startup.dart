@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_presets.dart';
+import '../../ui/widgets/plus/plus_fix_guide_dialog.dart';
 
 /// Lenny: start-up bits that must be ready before the first screen. Keeps the
 /// folder for saved channel lists and guides, empties it after an update so
@@ -59,6 +60,7 @@ class PlusStartup {
       PlusPresetStatus.load(jsonDecode(status) as Map<String, dynamic>);
     } catch (_) {}
     if (kIsWeb) return;
+    await PlusFixGuideDialog.loadOverrides();
     try {
       final support = await getApplicationSupportDirectory();
       final dir = Directory('${support.path}/lenny_cache');

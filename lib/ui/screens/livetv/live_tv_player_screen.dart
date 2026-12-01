@@ -1,3 +1,4 @@
+import '../../widgets/plus/plus_loading_splash.dart';
 import 'dart:async';
 
 import '../../widgets/plus/plus_split_screen.dart';
@@ -2342,6 +2343,21 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           // put two on screen at once.
           if (_liveRecoveryStatus != null) return const SizedBox.shrink();
           if (snap.data != true) return const SizedBox.shrink();
+          // Lenny: the channel's loading screen while it starts.
+          if (_syncedChannels.isNotEmpty) {
+            final ch = _currentChannel;
+            return _withDisplayMatchFps(
+              (fps) => PlusLoadingSplash(
+                title: ch.name,
+                kicker: 'Live TV',
+                label: fps == null
+                    ? 'Tuning in…'
+                    : AppLocalizations.of(
+                        context,
+                      ).playerMatchingDisplayRate(frameRateLabel(fps)),
+              ),
+            );
+          }
           return _withDisplayMatchFps(
             (fps) => Center(
               child: Column(

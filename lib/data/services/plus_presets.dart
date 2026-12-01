@@ -139,13 +139,12 @@ const plusTypePresets = [
   ),
 ];
 
-/// Pluto TV, offered again only once the update check finds its streams play
-/// without a sign-in.
+/// Pluto TV, rebuilt: Lenny asks Pluto for its own session from the TV, so
+/// the channels are the ones Pluto shows in the UK, and the listings come
+/// from Matt Huisman's Pluto guide, which uses Pluto's own channel ids.
 const plusPlutoPresets = [
-  PlusPreset('Pluto TV (UK)', 'UK channels, with TV guide', 'uk_pluto',
-      guideService: 'PlutoTV', region: 'gb'),
-  PlusPreset('Pluto TV (US)', 'US channels, with TV guide', 'us_pluto',
-      guideService: 'PlutoTV', region: 'us'),
+  PlusPreset('Pluto TV', 'Free channels from Pluto, with TV guide', 'pluto',
+      guideService: 'PlutoTV', region: 'gb', customUrl: 'lenny-pluto:gb'),
 ];
 
 /// What the check on the last update found, from the file the build writes:
@@ -171,7 +170,7 @@ List<PlusPreset> get plusPresets => [
   ...plusUkPresets,
   ...plusUsPresets,
   ...plusTypePresets,
-  if (PlusPresetStatus.plutoWorks) ...plusPlutoPresets,
+  ...plusPlutoPresets,
 ];
 
 /// Lists that stopped working and are dropped from saved playlists: Pluto TV
@@ -179,8 +178,9 @@ List<PlusPreset> get plusPresets => [
 /// gone.
 bool isRetiredPlusPreset(PlexIptvPlaylist playlist) =>
     PlusPresetStatus.dead.contains(playlist.url) ||
-    (!PlusPresetStatus.plutoWorks &&
-        plusPlutoPresets.any((preset) => preset.url == playlist.url));
+    // The old Pluto lists, replaced by Lenny's own.
+    playlist.url.endsWith('/uk_pluto.m3u') ||
+    playlist.url.endsWith('/us_pluto.m3u');
 
 /// A saved playlist that is one of the presets, given the preset's current
 /// guide and channel list, so lists switched on before guides existed get

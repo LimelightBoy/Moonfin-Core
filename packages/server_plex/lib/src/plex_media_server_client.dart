@@ -181,6 +181,9 @@ class PlexMediaServerClient extends MediaServerClient {
   @override
   late final LiveTvApi liveTvApi = PlexLiveTvApi(_dio, iptv: _iptv);
 
+  /// Lenny: the playlist channels, for Fix guide and recordings.
+  PlexIptv? get iptv => _iptv;
+
   @override
   late final InstantMixApi instantMixApi = PlexInstantMixApi(_dio);
 

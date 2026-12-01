@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
+
+import 'pluto_tv.dart';
 import 'package:xml/xml_events.dart';
 
 /// The source standing in for a DVR key on channels from the user's own M3U
@@ -523,7 +525,7 @@ class PlexIptv {
     return channels;
   }
 
-  static final _plutoId = RegExp(r'plu-([0-9a-f]{24})');
+  static final _plutoId = RegExp(r'(?:plu-|/channel/)([0-9a-f]{24})');
 
   /// [channels] with the genre, guide id and logo [playlist]'s channel list
   /// gives them, matched by the id in a Pluto TV address or else by name.
@@ -546,7 +548,19 @@ class PlexIptv {
           ),
     ];
     final metaUrl = playlist.meta;
-    if (metaUrl == null) return named;
+    if (metaUrl == null) {
+      // iptv-org's lists: fill in missing logos from its API.
+      if (!playlist.url.contains('iptv-org')) return named;
+      final logos = await _iptvOrgLogos();
+      if (logos.isEmpty) return named;
+      return [
+        for (final channel in named)
+          if (channel.logo == null && channel.guideId != null)
+            channel.copyWith(logo: logos[_bareId(channel.guideId!)])
+          else
+            channel,
+      ];
+    }
     Map<String, Map<String, dynamic>> meta;
     try {
       meta = await _meta(metaUrl, playlist.region);
@@ -626,8 +640,18 @@ class PlexIptv {
     if (cached != null && DateTime.now().difference(cached.at) < _life) {
       return cached.channels;
     }
-    final channels = _text(url).then((text) => parseM3u(text, playlistUrl: url));
-    _playlists[url] = (at: DateTime.now(), channels: channels);
+    // Lenny: Pluto TV's list is built from Pluto itself. Its stream links
+    // carry a session that lasts a few hours, so it's kept for two.
+    final isPluto = url.startsWith('lenny-pluto:');
+    final channels = isPluto
+        ? PlutoTv().m3u().then((text) => parseM3u(text, playlistUrl: url))
+        : _text(url).then((text) => parseM3u(text, playlistUrl: url));
+    _playlists[url] = (
+      at: isPluto
+          ? DateTime.now().subtract(_life - const Duration(hours: 2))
+          : DateTime.now(),
+      channels: channels,
+    );
     // A failed fetch is tried again next time rather than kept.
     channels.catchError((Object _) {
       _playlists.remove(url);
@@ -683,6 +707,140 @@ class PlexIptv {
     return programmes;
   }
 
+  /// Lenny: guides every channel can be matched against when its own list
+  /// has none, or none for it: EPGTalk's UK and US guides, plus any the
+  /// viewer's playlists bring. Added to by the app.
+  static List<String> pooledGuides = const [
+    'https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/UK_guide.xml.gz',
+  ];
+
+  /// Lenny: channels the viewer matched to a guide by hand in Fix guide, by
+  /// channel key: the guide's address and its channel id there.
+  static Map<String, ({String url, String id})> guideOverrides = {};
+
+  final _guideNames = <String, Future<Map<String, String>>>{};
+
+  /// A guide's channels, id to display name, read from its <channel> list.
+  Future<Map<String, String>> guideChannels(String url) {
+    return _guideNames[url] ??= _text(url).then((xml) {
+      final out = <String, String>{};
+      final re = RegExp(
+        r'<channel\s+id="([^"]+)"[^>]*>(.*?)</channel>',
+        dotAll: true,
+      );
+      final nameRe = RegExp(r'<display-name[^>]*>([^<]*)</display-name>');
+      for (final m in re.allMatches(xml)) {
+        final name = nameRe.firstMatch(m.group(2) ?? '')?.group(1);
+        out[m.group(1)!] = _unescape(name ?? m.group(1)!);
+      }
+      return out;
+    }).catchError((Object _) {
+      _guideNames.remove(url);
+      return <String, String>{};
+    });
+  }
+
+  final _indexes = <String, Future<List<(String, String, String, String)>>>{};
+
+  /// A guide's channels with their name keys and bare ids worked out once.
+  Future<List<(String, String, String, String)>> _guideIndex(String url) =>
+      _indexes[url] ??= guideChannels(url).then(
+        (names) => [
+          for (final MapEntry(key: id, value: name) in names.entries)
+            (id, name, plexIptvNameKey(name), _bareId(id)),
+        ],
+      );
+
+  static String _unescape(String s) => s
+      .replaceAll('&amp;', '&')
+      .replaceAll('&apos;', "'")
+      .replaceAll('&quot;', '"')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>');
+
+  static const _iptvOrgApi = 'https://iptv-org.github.io/api';
+  Future<Map<String, String>>? _orgLogos;
+  Future<Map<String, String>>? _orgGuides;
+
+  /// iptv-org's logo for each channel id, preferring the one in use.
+  Future<Map<String, String>> _iptvOrgLogos() => _orgLogos ??= _text(
+    '$_iptvOrgApi/logos.json',
+  ).then((text) {
+    final out = <String, String>{};
+    for (final e in jsonDecode(text) as List) {
+      if (e is! Map || e['channel'] is! String || e['url'] is! String) continue;
+      final id = (e['channel'] as String).toLowerCase();
+      if (!out.containsKey(id) || e['in_use'] == true) out[id] = e['url'] as String;
+    }
+    return out;
+  }).catchError((Object _) {
+    _orgLogos = null;
+    return <String, String>{};
+  });
+
+  /// A ready-made XMLTV guide address for each iptv-org channel id, where
+  /// its guide list names one.
+  Future<Map<String, String>> _iptvOrgGuides() => _orgGuides ??= _text(
+    '$_iptvOrgApi/guides.json',
+  ).then((text) {
+    final out = <String, String>{};
+    for (final e in jsonDecode(text) as List) {
+      if (e is! Map || e['channel'] is! String) continue;
+      for (final source in e['sources'] as List? ?? const []) {
+        if (source is Map &&
+            source['url'] is String &&
+            '${source['format'] ?? 'xml'}'.toLowerCase().contains('xml')) {
+          out[(e['channel'] as String).toLowerCase()] = source['url'] as String;
+          break;
+        }
+      }
+    }
+    return out;
+  }).catchError((Object _) {
+    _orgGuides = null;
+    return <String, String>{};
+  });
+
+  /// A guide id without its feed suffix, like `bbcone.uk` for
+  /// `BBCOne.uk@East`.
+  static String _bareId(String id) => id.split('@').first.toLowerCase();
+
+  /// Every pooled guide's channel that looks like [channel], best first, for
+  /// automatic matching and the Fix guide list.
+  Future<List<({String url, String id, String name})>> guideCandidates(
+    PlexIptvChannel channel, {
+    String? search,
+  }) async {
+    final urls = {
+      ...pooledGuides,
+      for (final p in store.playlists())
+        if (p.epg != null) p.epg!,
+    };
+    final want = plexIptvNameKey(search ?? channel.name);
+    final wantId = channel.guideId == null ? null : _bareId(channel.guideId!);
+    final country = channel.country?.toLowerCase();
+    final scored = <(int, ({String url, String id, String name}))>[];
+    for (final url in urls) {
+      final index = await _guideIndex(url);
+      for (final (id, name, key, bare) in index) {
+        var score = 0;
+        if (wantId != null && bare == wantId) score += 100;
+        if (key == want) {
+          score += 60;
+        } else if (want.length >= 3 && (key.contains(want) || want.contains(key)) && key.length >= 3) {
+          score += 25;
+        }
+        if (score == 0) continue;
+        if (country != null && id.toLowerCase().contains('.$country')) {
+          score += 10;
+        }
+        scored.add((score, (url: url, id: id, name: name)));
+      }
+    }
+    scored.sort((a, b) => b.$1.compareTo(a.$1));
+    return [for (final s in scored.take(30)) s.$2];
+  }
+
   /// The programmes on the channels with [keys] between [from] and [to], by
   /// channel key.
   Future<List<(PlexIptvChannel, PlexIptvProgramme)>> programmes(
@@ -731,6 +889,83 @@ class PlexIptv {
         }
       }
     }
+    // Lenny: channels still without a guide are matched against the pooled
+    // guides, by Fix guide choice, then guide id, then name.
+    final covered = {for (final r in results) r.$1.key};
+    final missing = [
+      for (final channel in all)
+        if (!covered.contains(channel.key) &&
+            (keys == null || keys.contains(channel.key)))
+          channel,
+    ];
+    if (missing.isEmpty) return results;
+    final byUrl = <String, Map<String, List<PlexIptvChannel>>>{};
+    for (final channel in missing.take(400)) {
+      final override = guideOverrides[channel.key];
+      ({String url, String id})? match = override;
+      if (match == null && channel.guideId != null) {
+        final orgUrl = (await _iptvOrgGuides())[_bareId(channel.guideId!)];
+        if (orgUrl != null) match = (url: orgUrl, id: channel.guideId!);
+      }
+      if (match == null) {
+        try {
+          final found = await guideCandidates(channel);
+          if (found.isNotEmpty) {
+            final best = found.first;
+            final strong = plexIptvNameKey(best.name) == plexIptvNameKey(channel.name) ||
+                (channel.guideId != null && _bareId(best.id) == _bareId(channel.guideId!));
+            if (strong) match = (url: best.url, id: best.id);
+          }
+        } catch (_) {}
+      }
+      if (match == null) continue;
+      ((byUrl[match.url] ??= {})[match.id] ??= []).add(channel);
+    }
+    for (final MapEntry(key: url, value: ids) in byUrl.entries) {
+      List<PlexIptvProgramme> guide;
+      try {
+        guide = await _pooledGuide(url, ids.keys.toSet());
+      } catch (_) {
+        continue;
+      }
+      for (final programme in guide) {
+        if (!programme.stop.isAfter(from) || !programme.start.isBefore(to)) {
+          continue;
+        }
+        for (final channel in ids[programme.channel] ?? const []) {
+          results.add((channel, programme));
+        }
+      }
+    }
     return results;
+  }
+
+  final _pooled = <String, ({DateTime at, Set<String> ids, Future<List<PlexIptvProgramme>> programmes})>{};
+
+  /// A pooled guide's programmes for [ids], kept like the others. Asking for
+  /// ids it wasn't read for reads it again.
+  Future<List<PlexIptvProgramme>> _pooledGuide(String url, Set<String> ids) {
+    final cached = _pooled[url];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < _life &&
+        cached.ids.containsAll(ids)) {
+      return cached.programmes;
+    }
+    final all = {...ids, ...?cached?.ids};
+    final now = DateTime.now().toUtc();
+    final programmes = _text(url).then(
+      (xml) => parseXmltv(
+        xml,
+        channels: all,
+        from: now.subtract(_guideBehind),
+        to: now.add(_guideAhead),
+      ),
+    );
+    _pooled[url] = (at: DateTime.now(), ids: all, programmes: programmes);
+    programmes.catchError((Object _) {
+      _pooled.remove(url);
+      return const <PlexIptvProgramme>[];
+    });
+    return programmes;
   }
 }

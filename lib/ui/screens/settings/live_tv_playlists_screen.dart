@@ -562,10 +562,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
             ..._presetTiles(PlusPresetStatus.live(plusUsPresets)),
             _header('Free channels by type'),
             ..._presetTiles(PlusPresetStatus.live(plusTypePresets)),
-            if (PlusPresetStatus.plutoWorks) ...[
-              _header('Pluto TV (working again)'),
-              ..._presetTiles(plusPlutoPresets),
-            ],
+            _header('Pluto TV'),
+            ..._presetTiles(plusPlutoPresets),
             if (PlusPresetStatus.checkedAt case final at?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
