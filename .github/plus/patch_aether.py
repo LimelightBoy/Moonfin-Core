@@ -41,5 +41,7 @@ for path in hits:
             "        }\n"
         )
         new = new[: nals_old.start()] + body + nals_old.group(2) + new[nals_old.start(3):]
+    # SwiftPM leaves its checkouts read-only.
+    path.chmod(0o644)
     path.write_text(new)
     print("Patched", path, "flatMap replaced:", count, "nals rebuilt:", bool(nals_old))

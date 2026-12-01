@@ -82,6 +82,8 @@ def main():
     results, dead = {}, []
     lines = ["### Channel list check", ""]
     for p in found:
+        if p["url"].startswith("lenny-pluto:"):
+            continue
         r = check(p)
         results[p["url"]] = r
         if not r["ok"] and not p["file"].endswith("_pluto"):
@@ -89,17 +91,26 @@ def main():
         if not p["file"].endswith("_pluto"):
             lines.append(f"- {p['name']}: {r['note'] if r['ok'] else 'GONE, hidden in this version (' + r['note'] + ')'}")
     pluto_works = False
-    for p in [p for p in found if p["file"].endswith("_pluto")]:
-        r = results[p["url"]]
-        if r["ok"]:
-            try:
-                _, body = fetch(p["url"])
-                sample = streams(body.decode("utf-8", "replace"))[:5]
-                # Pluto plays again only if a stream answers without a sign-in.
-                pluto_works = pluto_works or any(stream_ok(u) for u in sample)
-            except Exception:
-                pass
-    lines.append(f"- Pluto TV: {'works again, offered in Settings > Lenny' if pluto_works else 'still needs a sign-in, stays off'}")
+    pluto_note = "didn't answer"
+    try:
+        import json as _json, uuid
+        q = ("appName=web&appVersion=9.6.0&deviceVersion=122.0.0&deviceModel=web&deviceMake=chrome"
+             f"&deviceType=web&clientID={uuid.uuid4()}&clientModelNumber=1.0.0&serverSideAds=false"
+             "&drmCapabilities=&channelID=&blockingMode=")
+        _, body = fetch("https://boot.pluto.tv/v4/start?" + q)
+        boot = _json.loads(body.decode("utf-8", "replace"))
+        token = boot.get("sessionToken")
+        if token:
+            req = urllib.request.Request(
+                "https://service-channels.clusters.pluto.tv/v2/guide/channels?channelIds=&offset=0&limit=1000&sort=number:asc",
+                headers={"Authorization": f"Bearer {token}", "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                channels = _json.loads(r.read().decode("utf-8", "replace")).get("data", [])
+            pluto_works = len(channels) > 0
+            pluto_note = f"answered with {len(channels)} channels from GitHub's US servers"
+    except Exception as e:
+        pluto_note = f"didn't answer ({e.__class__.__name__})"
+    lines.append(f"- Pluto TV (Lenny's own connection): {pluto_note}")
     today = dt.date.today().isoformat()
     json.dump({"dead": dead, "plutoWorks": pluto_works, "checkedAt": today,
                "lists": {u: r["note"] for u, r in results.items()}},
