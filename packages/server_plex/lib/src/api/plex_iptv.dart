@@ -714,6 +714,10 @@ class PlexIptv {
     'https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/UK_guide.xml.gz',
   ];
 
+  /// Lenny: turns a channel's stream address into the one to play, for the
+  /// pause buffer. Set by the app; null plays the stream as it is.
+  static Future<String> Function(String url)? liveUrlRewriter;
+
   /// Lenny: channels the viewer matched to a guide by hand in Fix guide, by
   /// channel key: the guide's address and its channel id there.
   static Map<String, ({String url, String id})> guideOverrides = {};

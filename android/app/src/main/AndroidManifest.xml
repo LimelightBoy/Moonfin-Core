@@ -68,6 +68,10 @@
              length, so it runs on an in-process engine under Moonfin's own
              foreground notification instead. -->
         <service
+            android:name="org.moonfin.androidtv.lenny.LennyRecordService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />

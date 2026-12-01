@@ -1,3 +1,5 @@
+import 'data/services/plus_recorder.dart';
+import 'ui/widgets/plus/plus_reminder_popup.dart';
 import 'data/services/plus_phone_keyboard.dart';
 import 'data/services/plus_settings_sync.dart';
 import 'data/services/plus_startup.dart';
@@ -886,6 +888,9 @@ void main() async {
   registerEpubJsLicenses();
   // Lenny: the saved-lists folder, ready before Live TV is first asked for.
   await PlusStartup.init();
+  // Lenny: recordings, the pause buffer and reminders.
+  unawaited(PlusRecorder.instance.init());
+  plusListenForReminders();
 
   if (!PlatformDetection.isWeb && PlatformDetection.isWindows) {
     try {

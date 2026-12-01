@@ -162,8 +162,17 @@ class PlexPlaybackApi implements PlaybackApi {
       if (stream == null) {
         throw StateError("The playlist channel $itemId isn't there any more");
       }
+      // Lenny: played through the TV's own pause buffer when it's on, so
+      // live TV can be paused and rewound. Falls back to the stream itself.
+      var url = stream.url;
+      final rewrite = PlexIptv.liveUrlRewriter;
+      if (rewrite != null) {
+        try {
+          url = await rewrite(stream.url);
+        } catch (_) {}
+      }
       return {
-        'MediaSources': [source(stream.url)],
+        'MediaSources': [source(url)],
       };
     }
     if (channel.source == plexCloudSource) {

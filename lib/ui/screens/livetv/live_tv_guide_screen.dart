@@ -1,3 +1,5 @@
+import 'package:server_plex/server_plex.dart' show plexIptvKeyFromChannelId;
+import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_fix_guide_dialog.dart';
 import 'dart:async';
 
@@ -75,6 +77,12 @@ const int _kWindowBarSort = 3;
 const int _kWindowBarDate = 4;
 const int _kWindowBarRecordings = 5;
 const int _kWindowBarLast = _kWindowBarRecordings;
+
+/// Lenny: NAS recordings planned or running, for the red dots in the guide.
+final ValueNotifier<Set<String>> plusGuideRecIds = ValueNotifier(<String>{});
+
+String plusGuideRecId(String channelId, DateTime start) =>
+    'rec-${plexIptvKeyFromChannelId(channelId)}-${start.millisecondsSinceEpoch}';
 
 /// Handed to an embedded [LiveTvGuideScreen] so its host's [PopScope] can
 /// offer it a back press before closing the guide outright.
@@ -240,6 +248,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   @override
   void initState() {
     super.initState();
+    _lennyRecordingsChanged();
     _vm = LiveTvGuideViewModel(
       GetIt.instance<MediaServerClient>(),
       initialSortBy: _prefs.get(UserPreferences.liveTvChannelSortBy),
@@ -699,6 +708,25 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     if (!_mayTakeFocus) return;
     _cancelPendingVerticalMove();
     _filterFocusNodeFor(_lennyFilterIndex).requestFocus();
+  }
+
+  Set<String> get _lennyRecordingIds => plusGuideRecIds.value;
+
+  static String _lennyRecId(String channelId, DateTime start) =>
+      plusGuideRecId(channelId, start);
+
+  void _lennyRecordingsChanged() {
+    unawaited(() async {
+      final ids = {
+        for (final p in [
+          ...await PlusRecorder.instance.planned(),
+          ...await PlusRecorder.instance.running(),
+        ])
+          '${p['id']}',
+      };
+      plusGuideRecIds.value = ids;
+      if (mounted) setState(() {});
+    }());
   }
 
   /// Lenny: the filter last picked, for Back to return to.
@@ -2622,6 +2650,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
 
   void _showProgramDetails(GuideProgram program) {
     _cancelPendingVerticalMove();
+    final lennyIptv = plexIptvKeyFromChannelId(program.channelId) != null;
     final pageContext = context;
     final channel = _vm.channelForId(program.channelId);
     final isFavoriteChannel = channel?.isFavorite ?? false;
@@ -2737,8 +2766,146 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             ),
           ),
           actions: [
+            // Lenny: playlist channels record to the NAS, with reminders and
+            // catch-up, in place of the server's own recording.
+            if (lennyIptv && !isEnded)
+              adaptiveDialogAction(
+                onPressed: () async {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  final already = await PlusRecorder.instance.isRecording(
+                    program.channelId,
+                    program.startDate,
+                  );
+                  String? problem;
+                  if (already) {
+                    final key = plexIptvKeyFromChannelId(program.channelId);
+                    await PlusRecorder.instance.cancel(
+                      'rec-$key-${program.startDate.millisecondsSinceEpoch}',
+                    );
+                  } else {
+                    problem = await PlusRecorder.instance.record(
+                      channelId: program.channelId,
+                      title: program.name,
+                      start: program.startDate,
+                      end: program.endDate,
+                    );
+                  }
+                  if (!pageContext.mounted) return;
+                  _lennyRecordingsChanged();
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        problem ??
+                            (already
+                                ? 'Recording cancelled.'
+                                : '${program.name} will be recorded to your NAS.'),
+                      ),
+                    ),
+                  );
+                },
+                child: Text(
+                  _lennyRecordingIds.contains(
+                        _lennyRecId(program.channelId, program.startDate),
+                      )
+                      ? 'Cancel recording'
+                      : 'Record',
+                ),
+              ),
+            if (lennyIptv && !isEnded)
+              adaptiveDialogAction(
+                onPressed: () async {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  final problem = await PlusRecorder.instance.recordSeries(
+                    channelId: program.channelId,
+                    title: program.name,
+                  );
+                  if (!pageContext.mounted) return;
+                  _lennyRecordingsChanged();
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        problem ??
+                            'Every showing of ${program.name} on this channel will be recorded.',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Record series'),
+              ),
+            if (lennyIptv && program.startDate.isAfter(DateTime.now()))
+              adaptiveDialogAction(
+                onPressed: () async {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  final lead = await showDialog<int>(
+                    context: pageContext,
+                    builder: (context) => SimpleDialog(
+                      title: const Text('Remind me'),
+                      children: [
+                        for (final m in const [1, 5, 10, 15])
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, m),
+                            child: Text('$m minute${m == 1 ? '' : 's'} before'),
+                          ),
+                      ],
+                    ),
+                  );
+                  if (lead == null) return;
+                  await PlusRecorder.instance.addReminder(
+                    PlusReminder(
+                      id: '${program.channelId}|${program.startDate.millisecondsSinceEpoch}',
+                      title: program.name,
+                      channelName: channel?.name ?? '',
+                      channelId: program.channelId,
+                      start: program.startDate,
+                      leadMinutes: lead,
+                    ),
+                  );
+                  if (!pageContext.mounted) return;
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before ${program.name}.",
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Remind me'),
+              ),
+            if (lennyIptv)
+              adaptiveDialogAction(
+                onPressed: () async {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  final key = plexIptvKeyFromChannelId(program.channelId);
+                  final on = (await PlusRecorder.instance.catchupChannels())
+                      .contains(key);
+                  final problem = await PlusRecorder.instance.setCatchup(
+                    program.channelId,
+                    !on,
+                  );
+                  if (!pageContext.mounted) return;
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        problem ??
+                            (on
+                                ? 'Catch-up is off for this channel.'
+                                : 'Catch-up is on: the last 24 hours of this channel are kept on your NAS.'),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Catch-up on or off'),
+              ),
             // That airing is over. Single-episode recording no longer applies.
-            if (!isEnded)
+            if (!isEnded && !lennyIptv)
               adaptiveDialogAction(
                 autofocus: isRecordingNow,
                 focusNode: isRecordingNow ? defaultActionFocusNode : null,
@@ -2838,7 +3005,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: Text(l10n.seriesRecordingSettings),
               ),
-            if (program.isSeries)
+            if (program.isSeries && !lennyIptv)
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -3475,7 +3642,10 @@ class _GuideProgramRowState extends State<_GuideProgramRow> {
         widget.onProgramFocused(cell, left, width);
       },
       builder: (focused) => ListenableBuilder(
-        listenable: widget.horizontalController,
+        listenable: Listenable.merge([
+          widget.horizontalController,
+          plusGuideRecIds,
+        ]),
         builder: (_, _) => EpgProgramCell(
           title: program?.name ?? '',
           episodeLine: program?.episodeLine,
@@ -3489,7 +3659,12 @@ class _GuideProgramRowState extends State<_GuideProgramRow> {
           isLive: isLive,
           isPast: program != null && program.endDate.isBefore(now),
           progress: isLive ? program.progressAt(now) : 0,
-          hasTimer: program?.hasTimer ?? false,
+          hasTimer:
+              (program?.hasTimer ?? false) ||
+              (program != null &&
+                  plusGuideRecIds.value.contains(
+                    plusGuideRecId(program.channelId, program.startDate),
+                  )),
           hasSeriesTimer: program?.hasSeriesTimer ?? false,
           focused: focused,
           apple: widget.apple,

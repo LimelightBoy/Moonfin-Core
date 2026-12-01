@@ -9,6 +9,7 @@ import '../../../preference/user_preferences.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
 import 'plus_websites_screen.dart';
+import 'plus_recordings_screen.dart';
 import '../../widgets/plus/plus_phone_add_dialog.dart';
 import 'emulator_cores_screen.dart';
 import 'plus_hdmi_test_screen.dart';
@@ -600,6 +601,20 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Add a playlist from your phone'),
               subtitle: const Text('Scan the code and paste the links on your phone'),
               onTap: _addFromPhone,
+            ),
+            _header('Recordings'),
+            ListTile(
+              leading: const Icon(Icons.fiber_manual_record_outlined),
+              title: const Text('Recordings, planner and NAS'),
+              subtitle: const Text(
+                'Recordings on your NAS, reminders and recordings to come, '
+                'catch-up, and pause and rewind for live TV',
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PlusRecordingsScreen(),
+                ),
+              ),
             ),
             _header('Websites'),
             ListTile(

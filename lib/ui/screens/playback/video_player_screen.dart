@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:server_plex/server_plex.dart' show TheIntroDb;
 import '../../widgets/plus/plus_loading_splash.dart';
+import '../../widgets/plus/plus_live_window.dart';
 import '../../widgets/plus/plus_split_screen.dart';
 import 'dart:math' as math;
 
@@ -877,6 +878,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(PlusLiveWindow.instance.close());
     _cinemaSkip = CinemaSkipController(onSkip: _manager.nextInQueue);
     _configureCinemaSkip();
     _syncCinemaSkip();

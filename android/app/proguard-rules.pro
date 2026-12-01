@@ -44,3 +44,10 @@
     native <methods>;
 }
 -keepattributes EnclosingMethod,InnerClasses
+
+# Lenny: jcifs-ng (SMB) for recordings to the NAS.
+-keep class jcifs.** { *; }
+-dontwarn jcifs.**
+-dontwarn org.slf4j.**
+-dontwarn org.bouncycastle.**
+-dontwarn javax.servlet.**

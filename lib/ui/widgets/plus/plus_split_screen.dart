@@ -1,3 +1,4 @@
+import 'plus_live_window.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -119,7 +120,13 @@ class PlusSplitScreenHost extends StatelessWidget {
       child: child,
       builder: (context, app) {
         final inputId = split.inputId;
-        if (inputId == null) return app!;
+        if (inputId == null) {
+          // Lenny: the small live TV window sits over the app.
+          return Stack(
+            fit: StackFit.expand,
+            children: [app!, const PlusLiveWindowView()],
+          );
+        }
         final size = MediaQuery.sizeOf(context);
         final inputWidth = (size.width * split.share).roundToDouble();
         final appWidth = size.width - inputWidth - 4;

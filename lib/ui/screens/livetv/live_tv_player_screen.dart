@@ -1,3 +1,6 @@
+import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId;
+import '../../../data/services/plus_recorder.dart';
+import '../../widgets/plus/plus_live_window.dart';
 import '../../widgets/plus/plus_loading_splash.dart';
 import 'dart:async';
 
@@ -249,6 +252,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(PlusLiveWindow.instance.close());
     _syncedChannels = [
       for (final channel in widget.channels) channel.withSyncedUserData(),
     ];
@@ -1865,8 +1869,24 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   Future<void> _exitPlayback() async {
     if (_isStopping) return;
     _isStopping = true;
+    // Lenny: the channel can carry on in a small window while browsing.
+    String? windowUrl;
+    String? windowName;
+    if (_syncedChannels.isNotEmpty && await PlusRecorder.instance.liveWindowOn()) {
+      final ch = _currentChannel;
+      final key = plexIptvKeyFromChannelId(ch.id);
+      final client = GetIt.instance<MediaServerClient>();
+      if (key != null && client is PlexMediaServerClient) {
+        windowUrl = (await client.iptv?.channel(key))?.url;
+        windowName = ch.name;
+      }
+    }
     await _manager.stop(userInitiated: false);
+    await PlusRecorder.instance.stopWatching();
     await _releasePlayerDisplayMode();
+    if (windowUrl != null) {
+      unawaited(PlusLiveWindow.instance.show(windowUrl, windowName ?? 'Live TV'));
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -1917,6 +1937,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     try {
       _isStopping = true;
       await _manager.stop(userInitiated: false);
+      await PlusRecorder.instance.stopWatching();
       await _releasePlayerDisplayMode();
       // Pop rather than replace, so whoever opened the player sees it close
       // (the guide reloads and restores focus) and Back returns there.

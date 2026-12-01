@@ -258,6 +258,24 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
         }
     }
 
+    private var lennyTts: android.speech.tts.TextToSpeech? = null
+
+    private fun lennySpeak(text: String) {
+        val existing = lennyTts
+        if (existing != null) {
+            existing.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "lenny")
+            return
+        }
+        var tts: android.speech.tts.TextToSpeech? = null
+        tts = android.speech.tts.TextToSpeech(applicationContext) { status ->
+            if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                tts?.language = java.util.Locale.UK
+                tts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "lenny")
+            }
+        }
+        lennyTts = tts
+    }
+
     companion object {
         private var engineHandedToActivity: FlutterEngine? = null
         private const val CHANNEL = "org.moonfin.androidtv/pip"
@@ -457,6 +475,60 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
             DeviceStorageHelper.CHANNEL,
         ).setMethodCallHandler(DeviceStorageHelper())
 
+        // Lenny: recordings, the pause buffer and spoken reminders.
+        org.moonfin.androidtv.lenny.LennyRecorder.init(this)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "lenny/recorder",
+        ).setMethodCallHandler { call, result ->
+            val rec = org.moonfin.androidtv.lenny.LennyRecorder
+            fun nas() = org.moonfin.androidtv.lenny.LennyNas.fromMap(call.argument<Map<*, *>>("nas"))
+            thread(name = "lenny-recorder-call") {
+                try {
+                    val answer: Any? = when (call.method) {
+                        "test" -> nas()?.let { org.moonfin.androidtv.lenny.LennySmb.test(it) } ?: "No NAS details"
+                        "schedule" -> {
+                            val n = nas() ?: throw IllegalArgumentException("No NAS details")
+                            rec.schedule(
+                                org.moonfin.androidtv.lenny.LennyRecorder.Job(
+                                    id = call.argument<String>("id") ?: "",
+                                    kind = call.argument<String>("kind") ?: "record",
+                                    title = call.argument<String>("title") ?: "Recording",
+                                    channel = call.argument<String>("channel") ?: "",
+                                    url = call.argument<String>("url") ?: "",
+                                    startAt = (call.argument<Number>("startAt") ?: 0).toLong(),
+                                    endAt = (call.argument<Number>("endAt") ?: 0).toLong(),
+                                    nas = n,
+                                    folder = call.argument<String>("folder") ?: "Recordings",
+                                ),
+                            )
+                            true
+                        }
+                        "cancel" -> { rec.cancel(call.argument<String>("id") ?: ""); true }
+                        "planned" -> rec.planned()
+                        "running" -> rec.running()
+                        "list" -> nas()?.let {
+                            org.moonfin.androidtv.lenny.LennySmb.list(it, call.argument<String>("folder") ?: "")
+                        } ?: emptyList<Any>()
+                        "delete" -> nas()?.let {
+                            org.moonfin.androidtv.lenny.LennySmb.delete(it, call.argument<String>("path") ?: "")
+                        } ?: false
+                        "playUrl" -> nas()?.let { rec.nasUrl(it, call.argument<String>("path") ?: "") }
+                        "watch" -> rec.watch(
+                            call.argument<String>("url") ?: "",
+                            call.argument<Int>("minutes") ?: 90,
+                        )
+                        "unwatch" -> { rec.unwatch(call.argument<String>("url") ?: ""); true }
+                        "buffered" -> rec.buffered(call.argument<String>("url") ?: "")
+                        else -> null
+                    }
+                    handler.post { result.success(answer) }
+                } catch (e: Throwable) {
+                    handler.post { result.error("lenny", e.message ?: e.javaClass.simpleName, null) }
+                }
+            }
+        }
+
         val exitHistory = ProcessExitHistory.get(this)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -475,6 +547,12 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 }
                 // Lenny: video draws inside the app while split screen shows an
                 // HDMI input, so the two don't fight over the TV's video layer.
+                // Lenny: spoken reminders.
+                "lennySpeak" -> {
+                    val text = call.argument<String>("text") ?: ""
+                    lennySpeak(text)
+                    result.success(null)
+                }
                 // Lenny: ms since Android started the app, for the start-up timer.
                 "lennyUptimeMs" -> {
                     if (android.os.Build.VERSION.SDK_INT >= 24) {
