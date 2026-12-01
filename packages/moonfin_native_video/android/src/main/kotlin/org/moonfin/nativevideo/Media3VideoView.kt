@@ -4063,6 +4063,21 @@ class Media3VideoView(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             return
         }
+        // Lenny: trailers and short clips aren't worth the blank second a
+        // switch costs, so they play at whatever rate the TV is already on.
+        val lennyDuration = try { player.duration } catch (_: Throwable) { C.TIME_UNSET }
+        val lennyLive = try { player.isCurrentMediaItemLive } catch (_: Throwable) { false }
+        if (!rateChanged && !lennyLive && activePreferredDisplayModeId == null &&
+            lennyDuration != C.TIME_UNSET && lennyDuration in 1 until 300_000L
+        ) {
+            emitFrameRateState(
+                detectedFrameRate = normalizedFrameRate,
+                appliedFrameRate = null,
+                appliedModeId = null,
+                enabled = true,
+            )
+            return
+        }
         applySurfaceFrameRateHint(normalizedFrameRate)
 
         val activity = findHostActivity() ?: return

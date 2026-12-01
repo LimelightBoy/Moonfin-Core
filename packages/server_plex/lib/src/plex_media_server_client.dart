@@ -125,7 +125,7 @@ class PlexMediaServerClient extends MediaServerClient {
   late final AuthApi authApi = PlexAuthApi();
 
   /// Lenny's own Plex calls: library scans, plot search and recommendations.
-  late final PlexPlusApi plus = PlexPlusApi(_dio);
+  late final PlexPlusApi plus = PlexPlusApi(_dio, () => _accessToken);
 
   /// Set each time the user is checked, since a Home member can't delete.
   bool _mayDeleteMedia = false;

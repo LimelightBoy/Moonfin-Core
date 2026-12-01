@@ -16,16 +16,40 @@ import 'plus_presets.dart';
 class PlusStartup {
   PlusStartup._();
 
-  static final Stopwatch _clock = Stopwatch()..start();
+  // Started by begin(), the first line of main(). The native side adds the
+  // time Android took to start the app before Dart ran.
+  static final Stopwatch _clock = Stopwatch();
+  static const _platform = MethodChannel('org.moonfin.androidtv/platform');
+
+  /// Starts the start-up clock. Call first thing in main().
+  static void begin() {
+    if (!_clock.isRunning) _clock.start();
+  }
+
+  /// Ms since Lenny was opened: from Android's own process start where it
+  /// can tell, else from when Dart started.
+  static Future<int> _sinceOpened() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final ms = await _platform.invokeMethod<int>('lennyUptimeMs');
+        if (ms != null && ms > 0) return ms;
+      } catch (_) {}
+    }
+    return _clock.elapsedMilliseconds;
+  }
 
   /// Where saved channel lists and guides live. Null on the web.
   static String? cacheDir;
 
-  /// How long the last start took, to the first home screen, in ms.
+  /// How long the last start took, to the first home rows, in ms.
   static final ValueNotifier<int?> lastStartMs = ValueNotifier<int?>(null);
 
+  /// How long the last start took until every home row had loaded, in ms.
+  static final ValueNotifier<int?> lastAllLoadedMs = ValueNotifier<int?>(null);
+
   static const _versionKey = 'plus_cache_version';
-  static const _startKey = 'plus_last_start_ms';
+  static const _startKey = 'plus_last_start_ms_v2';
+  static const _allKey = 'plus_last_all_loaded_ms';
 
   static Future<void> init() async {
     try {
@@ -40,6 +64,7 @@ class PlusStartup {
       final dir = Directory('${support.path}/lenny_cache');
       final prefs = await SharedPreferences.getInstance();
       lastStartMs.value = prefs.getInt(_startKey);
+      lastAllLoadedMs.value = prefs.getInt(_allKey);
       final info = await PackageInfo.fromPlatform();
       final version = '${info.version}+${info.buildNumber}';
       if (prefs.getString(_versionKey) != version) {
@@ -55,16 +80,30 @@ class PlusStartup {
   }
 
   static bool _marked = false;
+  static bool _allMarked = false;
 
-  /// Called once the home screen has shown its rows.
+  /// Called once the home screen first has rows to show.
   static Future<void> markHomeShown() async {
     if (_marked) return;
     _marked = true;
-    final ms = _clock.elapsedMilliseconds;
+    final ms = await _sinceOpened();
     lastStartMs.value = ms;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_startKey, ms);
+    } catch (_) {}
+  }
+
+  /// Called once every home row has finished loading.
+  static Future<void> markAllLoaded() async {
+    if (_allMarked) return;
+    _allMarked = true;
+    if (!_marked) await markHomeShown();
+    final ms = await _sinceOpened();
+    lastAllLoadedMs.value = ms;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_allKey, ms);
     } catch (_) {}
   }
 }

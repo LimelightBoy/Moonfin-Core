@@ -420,6 +420,28 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.dashboard_customize_outlined),
+              title: const Text('Use the Lenny Hub look'),
+              subtitle: const Text(
+                'Warm and dark with rounded cards, the menu along the top and '
+                'your services and sites as tiles on Home.',
+              ),
+              onTap: () async {
+                await PlusLook.applyHubLayout(_prefs);
+                if (!mounted) return;
+                try {
+                  await AppThemeScope.of(context).applyThemeSelection(
+                    _prefs,
+                    VisualThemeId.lennyHub,
+                  );
+                } catch (_) {}
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Lenny Hub is on.')),
+                );
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.movie_filter_outlined),
               title: const Text('Use the Lenny Cinema look'),
               subtitle: const Text(
@@ -443,13 +465,17 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
             ),
             ValueListenableBuilder<int?>(
               valueListenable: PlusStartup.lastStartMs,
-              builder: (context, ms, _) => ListTile(
-                leading: const Icon(Icons.timer_outlined),
-                title: const Text('Last start-up'),
-                subtitle: Text(
-                  ms == null
-                      ? 'Not timed yet. Restart Lenny to see it.'
-                      : 'Home was ready ${(ms / 1000).toStringAsFixed(1)} seconds after Lenny opened',
+              builder: (context, ms, _) => ValueListenableBuilder<int?>(
+                valueListenable: PlusStartup.lastAllLoadedMs,
+                builder: (context, all, _) => ListTile(
+                  leading: const Icon(Icons.timer_outlined),
+                  title: const Text('Last start-up'),
+                  subtitle: Text(
+                    ms == null
+                        ? 'Not timed yet. Restart Lenny to see it.'
+                        : 'Home appeared after ${(ms / 1000).toStringAsFixed(1)} seconds'
+                              '${all == null ? '' : ', everything loaded after ${(all / 1000).toStringAsFixed(1)} seconds'}',
+                  ),
                 ),
               ),
             ),

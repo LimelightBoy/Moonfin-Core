@@ -41,7 +41,7 @@ class MediaSegmentService {
   String? _itemId;
 
   /// Whether the playing item is an episode an intro can be marked for.
-  bool get canMarkIntro => _seriesId != null && _season != null;
+  bool get canMarkIntro => _seriesId != null && _itemId != null;
 
   Future<void> loadSegments(
     String itemId, {
@@ -70,14 +70,17 @@ class MediaSegmentService {
       final raw = _prefs.get(UserPreferences.plusMarkedIntros);
       if (raw.isEmpty) return {};
       final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : {};
+      if (decoded is! Map<String, dynamic>) return {};
+      // Lenny: marks are per episode now, as intros move about between
+      // episodes. Old per-season marks are dropped.
+      decoded.removeWhere((k, _) => !k.startsWith('ep|'));
+      return decoded;
     } catch (_) {
       return {};
     }
   }
 
-  String? get _markKey =>
-      canMarkIntro ? '$_seriesId|$_season' : null;
+  String? get _markKey => canMarkIntro ? 'ep|$_itemId' : null;
 
   /// A hand-marked intro fills in when neither Plex nor TheIntroDB had one.
   void _addMarkedIntro() {
@@ -102,8 +105,8 @@ class MediaSegmentService {
     ];
   }
 
-  /// Saves an intro marked in the player for every episode of this season,
-  /// and uses it straight away. Returns false when nothing could be saved.
+  /// Saves an intro marked in the player for this episode only, and uses it
+  /// straight away. Returns false when nothing could be saved.
   Future<bool> saveMarkedIntro(Duration start, Duration end) async {
     final key = _markKey;
     if (key == null || end <= start) return false;

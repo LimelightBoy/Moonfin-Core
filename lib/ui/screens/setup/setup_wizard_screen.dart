@@ -631,6 +631,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             VisualThemeId.glass => l10n.themeGlass,
             VisualThemeId.eightbitHero => l10n.theme8BitHero,
             VisualThemeId.lennyCinema => 'Lenny Cinema',
+            VisualThemeId.lennyHub => 'Lenny Hub',
           },
           hint: '${l10n.setupTourMoreHeader}: $more',
           selected: active == theme,

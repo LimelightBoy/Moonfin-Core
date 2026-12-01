@@ -1,3 +1,4 @@
+import '../../widgets/plus/plus_fix_match_dialog.dart';
 import 'dart:async';
 import '../../../data/services/plus_tmdb.dart';
 import '../../widgets/plus/plus_studio_logos.dart';
@@ -7402,6 +7403,18 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
     final seerrTrailer = seerr?.state.bestTrailer;
     final seriesName = item.seriesName?.trim() ?? '';
 
+    final AggregatedItem? lennyRestartTarget = () {
+      final AggregatedItem? candidate = isSeries
+          ? viewModel.nextUp
+          : isSeason
+          ? seasonNextUpEp
+          : null;
+      if (candidate == null) return null;
+      return (candidate.playbackPosition?.inMilliseconds ?? 0) > 0
+          ? candidate
+          : null;
+    }();
+
     final byButton = <DetailButton, Widget>{
       if (_supportsShuffle(item) && shows(DetailButton.shuffle))
         DetailButton.shuffle: _DetailActionButton(
@@ -7411,14 +7424,22 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
           icon: Icons.shuffle_rounded,
           onPressed: () => _shuffle(context, item),
         ),
-      if (item.type == 'Series' ||
+      // Lenny: Restart only once something has been started. On a show or
+      // season page it restarts the episode that's part-watched.
+      if (lennyRestartTarget != null ||
           (isBoxSet
               ? !(boxSetAllWatched || boxSetAllUnwatched)
-              : (hasProgress && !isPhoto)))
+              : (hasProgress && !isPhoto && !isSeries && !isSeason)))
         DetailButton.restart: _DetailActionButton(
-          label: isBook ? l10n.startOver : l10n.restart,
+          label: lennyRestartTarget != null
+              ? 'Restart S${lennyRestartTarget.parentIndexNumber ?? '?'} E${lennyRestartTarget.indexNumber ?? '?'}'
+              : item.type == 'Episode'
+              ? 'Restart episode'
+              : isBook
+              ? l10n.startOver
+              : l10n.restart,
           icon: Icons.restart_alt,
-          onPressed: () => _play(context, item),
+          onPressed: () => _play(context, lennyRestartTarget ?? item),
           onLongPress: isVideo
               ? () => _showAdvancedPlaybackMenu(
                   context,
@@ -7766,6 +7787,33 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
           )
         : null;
 
+    // Lenny: fix a wrong Plex match or poster, saved on the server.
+    final lennyFixTarget = switch (item.type) {
+      'Movie' || 'Series' => item.id,
+      'Season' || 'Episode' => item.seriesId,
+      _ => null,
+    };
+    final lennyFixButton =
+        lennyFixTarget != null && PlusFixMatchDialog.plex != null
+        ? _DetailActionButton(
+            label: 'Fix match',
+            icon: Icons.auto_fix_high_outlined,
+            onPressed: () async {
+              final changed = await PlusFixMatchDialog.show(
+                context,
+                ratingKey: lennyFixTarget,
+                title: item.type == 'Movie' || item.type == 'Series'
+                    ? item.name
+                    : (item.seriesName ?? item.name),
+                year: item.type == 'Movie' || item.type == 'Series'
+                    ? item.productionYear
+                    : null,
+              );
+              if (changed) viewModel.load();
+            },
+          )
+        : null;
+
     var allButtons = <Widget>[
       ?primaryAction,
       ?extrasButton,
@@ -7774,6 +7822,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         ?byButton[button],
         ?cancelByButton[button],
       ],
+      ?lennyFixButton,
     ];
     // What each button is, in the same order, so its focus node and element
     // follow it when the buttons before it come and go.
@@ -7785,6 +7834,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         if (byButton[button] != null) button,
         if (cancelByButton[button] != null) ('cancel', button),
       ],
+      if (lennyFixButton != null) 'lennyFix',
     ];
 
     if (isNeon) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:server_plex/server_plex.dart' show TheIntroDb;
 import '../../widgets/plus/plus_split_screen.dart';
 import 'dart:math' as math;
 
@@ -1165,6 +1166,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   @override
   void dispose() {
+    _lennyNoticeTimer?.cancel();
     if (kIsWeb) unawaited(BrowserContextMenu.enableContextMenu());
     _cancelPopAfterBackKeyUp?.call();
     _trickplayLoadGeneration++;
@@ -1840,10 +1842,109 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         seriesId: item.type == 'Episode' ? item.seriesId : null,
         season: item.type == 'Episode' ? item.parentIndexNumber : null,
       );
+      _lennyIntroNotice(item);
     }
     unawaited(_ensureChaptersForCurrentItem());
     await trickplayLoad;
     await _pushMedia3UiMetadata();
+  }
+
+  // Lenny: a small note in the corner the first time a show is played,
+  // saying whether an intro to skip was found. Shown again on later plays
+  // only while TheIntroDB couldn't be reached.
+  String? _lennyNoticeText;
+  Timer? _lennyNoticeTimer;
+
+  void _lennyIntroNotice(AggregatedItem item) {
+    if (item.type != 'Episode' && item.type != 'Movie') return;
+    final showId = item.type == 'Episode' ? (item.seriesId ?? item.id) : item.id;
+    final shown = _prefs
+        .get(UserPreferences.plusIntroNoticeShown)
+        .split(',')
+        .where((s) => s.isNotEmpty)
+        .toSet();
+    if (shown.contains(showId)) return;
+    final hasIntro = _segmentService.segments.any(
+      (s) => s.type == MediaSegmentType.intro,
+    );
+    final outcome = TheIntroDb.lastOutcomeItemId == item.id
+        ? TheIntroDb.lastOutcome
+        : null;
+    final String text;
+    var conclusive = true;
+    if (hasIntro) {
+      text = 'Intro found. Skip intro will show when it starts.';
+    } else if (outcome == 'trouble') {
+      text = "Couldn't check for an intro right now. Lenny will try again next time.";
+      conclusive = false;
+    } else if (outcome == 'noIds') {
+      text = 'No intro info: Plex has this matched oddly. Try Fix match on its page.';
+    } else {
+      text = 'No intro saved for this show yet. You can mark it from the menu.';
+    }
+    if (conclusive) {
+      shown.add(showId);
+      unawaited(
+        _prefs.set(UserPreferences.plusIntroNoticeShown, shown.join(',')),
+      );
+    }
+    _lennyNoticeTimer?.cancel();
+    // Wait for the picture, then show it for a few seconds.
+    _lennyNoticeTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      setState(() => _lennyNoticeText = text);
+      _lennyNoticeTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => _lennyNoticeText = null);
+      });
+    });
+  }
+
+  Widget _buildLennyIntroNotice() {
+    final text = _lennyNoticeText;
+    return Positioned(
+      right: 40,
+      bottom: 40,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: text == null ? 0 : 1,
+          duration: const Duration(milliseconds: 300),
+          child: text == null
+              ? const SizedBox.shrink()
+              : Container(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.skip_next_rounded,
+                        color: Color(0xFFF4A259),
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          text,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    );
   }
 
   /// Caches the current item's chapters and hands their starts to the
@@ -4444,6 +4545,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                       if (_castOwnsTransport) _buildCastingCover(),
                       _buildTrickplayVideoCover(),
                       _buildBringupOverlay(context),
+                      _buildLennyIntroNotice(),
                       if (_isRestoringPosition)
                         const Positioned.fill(
                           child: ColoredBox(color: Colors.black),
@@ -7942,7 +8044,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           content: Text(
             saved
                 ? 'Intro saved (${_clock(start)} to ${_clock(pos)}). '
-                      'Lenny will skip it on every episode of this season.'
+                      'Lenny will skip it whenever you watch this episode.'
                 : 'The end needs to be after the start. '
                       'Press Mark intro to start again.',
           ),

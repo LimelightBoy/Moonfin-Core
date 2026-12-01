@@ -475,6 +475,17 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 }
                 // Lenny: video draws inside the app while split screen shows an
                 // HDMI input, so the two don't fight over the TV's video layer.
+                // Lenny: ms since Android started the app, for the start-up timer.
+                "lennyUptimeMs" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= 24) {
+                        result.success(
+                            android.os.SystemClock.elapsedRealtime() -
+                                android.os.Process.getStartElapsedRealtime(),
+                        )
+                    } else {
+                        result.success(null)
+                    }
+                }
                 "lennySplitTextureMode" -> {
                     org.moonfin.nativevideo.Media3VideoView.lennyTextureMode =
                         call.argument<Boolean>("on") == true

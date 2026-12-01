@@ -869,6 +869,7 @@ Future<void> autoDownloadBackgroundMain() =>
     auto_download_bg.autoDownloadBackgroundMain();
 
 void main() async {
+  PlusStartup.begin();
   if (PlatformDetection.isFlatpak) installFlatpakPortals();
   if (PlatformDetection.isSnap) installSnapPortals();
   configureHttpOverrides();

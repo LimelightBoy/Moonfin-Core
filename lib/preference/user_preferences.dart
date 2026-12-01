@@ -4263,6 +4263,14 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: '',
   );
 
+  /// Lenny: shows (or films) whose intro notice has been shown, by id, as a
+  /// comma-separated list. One where TheIntroDB was down isn't added, so the
+  /// next play checks again.
+  static const plusIntroNoticeShown = Preference(
+    key: 'plus_intro_notice_shown',
+    defaultValue: '',
+  );
+
   /// Lenny: how many seconds before the end the next-episode screen shows.
   /// 0 keeps the old behaviour (the very end, or the credits).
   static const plusNextUpSeconds = Preference(

@@ -394,6 +394,7 @@ enum VisualThemeId {
   glass,
   eightbitHero,
   lennyCinema,
+  lennyHub,
 }
 
 /// Selectable structural style for the media detail screen.

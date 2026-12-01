@@ -33,8 +33,11 @@ class PlusLook {
 
   /// Settings for the Lenny Cinema look, apart from the theme itself, which
   /// the theme controller applies.
-  static Future<void> applyCinemaLayout(UserPreferences prefs) async {
-    await prefs.set(UserPreferences.visualTheme, VisualThemeId.lennyCinema);
+  static Future<void> applyCinemaLayout(
+    UserPreferences prefs, {
+    VisualThemeId theme = VisualThemeId.lennyCinema,
+  }) async {
+    await prefs.set(UserPreferences.visualTheme, theme);
     await prefs.set(UserPreferences.customThemeId, '');
     await prefs.set(UserPreferences.focusColor, AppTheme.lennyOrange);
     await prefs.set(UserPreferences.navbarPosition, NavbarPosition.top);
@@ -45,15 +48,37 @@ class PlusLook {
     await prefs.set(UserPreferences.detailScreenStyle, DetailScreenStyle.modern);
   }
 
+  /// Lenny Hub: the same layout with the warm theme, the rounded cards and
+  /// the services bar on Home.
+  static Future<void> applyHubLayout(UserPreferences prefs) =>
+      applyCinemaLayout(prefs, theme: VisualThemeId.lennyHub);
+
+  /// Frame-rate matching: films switch the TV to 24Hz and UK channels to
+  /// 50Hz while they play.
+  static Future<void> applyFrameRateMatching(UserPreferences prefs) async {
+    await prefs.set(
+      UserPreferences.refreshRateSwitchingBehavior,
+      RefreshRateSwitchingBehavior.scaleOnTv,
+    );
+  }
+
   /// The first time this version runs on a TV: Snappy mode and Lenny Cinema
   /// on, before the theme is read, so it shows from the first screen.
   static Future<void> applyOnceBeforeStart(UserPreferences prefs) async {
     if (!PlatformDetection.isTV) return;
     final shared = await SharedPreferences.getInstance();
     const flag = 'plus_look_applied_v1';
-    if (shared.getBool(flag) == true) return;
-    await applySnappy(prefs, true);
-    await applyCinemaLayout(prefs);
-    await shared.setBool(flag, true);
+    if (shared.getBool(flag) != true) {
+      await applySnappy(prefs, true);
+      await applyCinemaLayout(prefs);
+      await shared.setBool(flag, true);
+    }
+    // This update: Lenny Hub becomes the look and frame-rate matching goes
+    // on, once. Either can be changed back in Settings afterwards.
+    const flag2 = 'plus_look_applied_v2';
+    if (shared.getBool(flag2) == true) return;
+    await applyHubLayout(prefs);
+    await applyFrameRateMatching(prefs);
+    await shared.setBool(flag2, true);
   }
 }

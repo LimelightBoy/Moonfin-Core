@@ -27,6 +27,12 @@ class TheIntroDb {
   /// when skipping doesn't seem to work.
   static String? lastLookup;
 
+  /// Lenny: how the last lookup ended, for the player's first-play notice:
+  /// `found`, `none` (asked, nothing saved), `noIds` (couldn't ask) or
+  /// `trouble` (TheIntroDB down). [lastOutcomeItemId] is the item it was for.
+  static String? lastOutcome;
+  static String? lastOutcomeItemId;
+
   /// TheIntroDB's segment names as the app's segment types.
   static const _segmentTypes = {
     'intro': 'Intro',
@@ -60,6 +66,8 @@ class TheIntroDb {
         MapEntry('imdb_id', imdb),
     ];
     if (candidates.isEmpty) {
+      lastOutcome = 'noIds';
+      lastOutcomeItemId = itemId;
       lastLookup =
           "Episode $season×$episode: Plex gave no TVDB, TMDB or IMDb id "
           'for this show, so TheIntroDB could not be asked. Fix the match in '
@@ -71,7 +79,11 @@ class TheIntroDb {
         '$itemId|${candidates.map((e) => '${e.key}=${e.value}').join('&')}'
         '|$season|$episode';
     final cached = _cache[cacheKey];
-    if (cached != null) return cached;
+    if (cached != null) {
+      lastOutcome = cached.isEmpty ? 'none' : 'found';
+      lastOutcomeItemId = itemId;
+      return cached;
+    }
 
     final tried = <String>[];
     List<Map<String, dynamic>> result = const [];
@@ -121,6 +133,12 @@ class TheIntroDb {
         ? '$what: TheIntroDB is having problems right now. Lenny will try '
               'again next time you play it. (${tried.join('; ')})'
         : '$what: ${tried.join('; ')}.';
+    lastOutcome = result.isNotEmpty
+        ? 'found'
+        : serverTrouble
+        ? 'trouble'
+        : 'none';
+    lastOutcomeItemId = itemId;
     // Trouble on their side isn't kept, so the next play asks again.
     if (result.isEmpty && serverTrouble) return const [];
     _cache[cacheKey] = result;

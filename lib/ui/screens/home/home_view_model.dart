@@ -694,6 +694,8 @@ class HomeViewModel extends ChangeNotifier {
         }
         _rows = newRows;
         notifyListeners();
+        // Lenny: the first rows are on screen.
+        if (_rows.isNotEmpty) unawaited(PlusStartup.markHomeShown());
       }
 
       // The merged row is the one a viewer checks first, so it doesn't wait
@@ -718,7 +720,7 @@ class HomeViewModel extends ChangeNotifier {
       done.complete();
       notifyListeners();
       // Lenny: how long start-up took, for Settings > Lenny.
-      unawaited(PlusStartup.markHomeShown());
+      unawaited(PlusStartup.markAllLoaded());
       if (_reloadRequestedWhileLoading) {
         final nextPreserveExisting = _pendingReloadPreserveExisting;
         final nextForceRefresh = _pendingReloadForceRefresh;
