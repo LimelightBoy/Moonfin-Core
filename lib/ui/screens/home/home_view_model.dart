@@ -2014,8 +2014,15 @@ class HomeViewModel extends ChangeNotifier {
   /// Lenny: "Top 10 in Lenny" ahead of the new arrivals, and the free film
   /// rows after them. Each is skipped quietly if it can't load in time.
   Future<({List<HomeRow> before, List<HomeRow> after})> _lennyRows() async {
-    final client = _client;
-    if (client is! PlexMediaServerClient) return (before: <HomeRow>[], after: <HomeRow>[]);
+    // Lenny: the server signed in now. Home is made once, sometimes before
+    // the Plex server is chosen, so the client it was given can be stale.
+    final current = GetIt.instance.isRegistered<MediaServerClient>()
+        ? GetIt.instance<MediaServerClient>()
+        : _client;
+    final client = current is PlexMediaServerClient
+        ? current
+        : (_client is PlexMediaServerClient ? _client : null);
+    if (client == null) return (before: <HomeRow>[], after: <HomeRow>[]);
     Future<T?> soft<T>(Future<T> f) =>
         f.timeout(const Duration(seconds: 8)).then<T?>((v) => v).catchError((Object _) => null);
     final top = _prefs.get(UserPreferences.plusRowTop10)
