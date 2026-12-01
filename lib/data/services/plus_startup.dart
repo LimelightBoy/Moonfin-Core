@@ -67,6 +67,7 @@ class PlusStartup {
       final prefs = await SharedPreferences.getInstance();
       lastStartMs.value = prefs.getInt(_startKey);
       lastAllLoadedMs.value = prefs.getInt(_allKey);
+      slowest.value = prefs.getString(_slowKey);
       final info = await PackageInfo.fromPlatform();
       final version = '${info.version}+${info.buildNumber}';
       if (prefs.getString(_versionKey) != version) {
@@ -83,6 +84,27 @@ class PlusStartup {
 
   static bool _marked = false;
   static bool _allMarked = false;
+
+  /// The slowest Home section this start, by name, for the timer line.
+  static final ValueNotifier<String?> slowest = ValueNotifier<String?>(null);
+  static int _slowestMs = 0;
+  static const _slowKey = 'plus_last_slowest_row';
+
+  /// Notes how long one Home section took to load.
+  static void noteRow(String name, int ms) {
+    if (_allMarked || ms <= _slowestMs) return;
+    _slowestMs = ms;
+    slowest.value = '${_rowName(name)} (${(ms / 1000).toStringAsFixed(1)}s)';
+  }
+
+  static String _rowName(String id) => switch (id) {
+    'latestmedia' => 'Recently added and Lenny rows',
+    'resume' => 'Continue watching',
+    'nextup' => 'Next up',
+    'mediabar' => 'Banner',
+    'livetv' => 'Live TV',
+    _ => id,
+  };
 
   /// Called once the home screen first has rows to show.
   static Future<void> markHomeShown() async {
@@ -106,6 +128,8 @@ class PlusStartup {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_allKey, ms);
+      final slow = slowest.value;
+      if (slow != null) await prefs.setString(_slowKey, slow);
     } catch (_) {}
   }
 }

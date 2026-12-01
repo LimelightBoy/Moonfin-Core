@@ -10,6 +10,7 @@ import '../../widgets/settings/clean_settings_typography.dart';
 import 'settings_app_bar.dart';
 import 'plus_websites_screen.dart';
 import 'plus_recordings_screen.dart';
+import '../../../data/services/plus_outside_rows.dart';
 import '../../widgets/plus/plus_tv_field.dart';
 import '../../widgets/plus/plus_phone_add_dialog.dart';
 import 'emulator_cores_screen.dart';
@@ -494,7 +495,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                     ms == null
                         ? 'Not timed yet. Restart Lenny to see it.'
                         : 'Home appeared after ${(ms / 1000).toStringAsFixed(1)} seconds'
-                              '${all == null ? '' : ', everything loaded after ${(all / 1000).toStringAsFixed(1)} seconds'}',
+                              '${all == null ? '' : ', everything loaded after ${(all / 1000).toStringAsFixed(1)} seconds'}'
+                              '${PlusStartup.slowest.value == null ? '' : '. Slowest: ${PlusStartup.slowest.value}'}',
                   ),
                 ),
               ),
@@ -597,6 +599,23 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Add a playlist from your phone'),
               subtitle: const Text('Scan the code and paste the links on your phone'),
               onTap: _addFromPhone,
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_repeat),
+              title: const Text('Refresh Upcoming now'),
+              subtitle: const Text(
+                'Upcoming checks for new episode dates once a week. This checks '
+                'again the next time Home loads.',
+              ),
+              onTap: () async {
+                await PlusOutsideRows.refreshUpcomingSoon();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Upcoming will check again in a moment.'),
+                  ),
+                );
+              },
             ),
             _header('Recordings'),
             ListTile(

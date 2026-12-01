@@ -526,18 +526,7 @@ List<_SettingsSearchEntry> _buildSettingsSearchIndex({
         keywords: ['certificate', 'mtls', 'client certificate', 'p12', 'pfx'],
       ),
     ],
-    pin.screen(keywords: ['lock', 'passcode']),
-    pin.leaf(
-      'enable',
-      l10n.enablePinCode,
-      subtitle: l10n.requirePinToAccess,
-      keywords: ['lock', 'passcode'],
-    ),
-    pin.leaf('change', l10n.changePin, subtitle: l10n.setNewPinCode),
-    pin.leaf('remove', l10n.removePin, subtitle: l10n.removePinProtection),
-    kidsMode.screen(
-      keywords: ['kids', 'child', 'children', 'simple', 'lock', 'pin'],
-    ),
+    // Lenny: no PIN code or Kids Mode.
     parental.screen(keywords: [
       'parental controls',
       'age',

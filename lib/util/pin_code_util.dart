@@ -36,8 +36,8 @@ class PinCodeUtil {
   static const _maxLockout = Duration(minutes: 15);
 
   /// Whether the user has a PIN enabled, here or on the server.
-  bool get isPinEnabled =>
-      (_store.getBool(_pinEnabledKey) ?? false) || isServerBacked;
+  // Lenny: PIN codes are gone, so nothing ever asks for one.
+  bool get isPinEnabled => false;
 
   /// Whether the server holds a PIN for the user, as last heard. The hash kept
   /// here is then only a copy of what the user last typed, for when the server

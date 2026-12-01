@@ -65,6 +65,10 @@ class PlusLook {
   /// The first time this version runs on a TV: Snappy mode and Lenny Cinema
   /// on, before the theme is read, so it shows from the first screen.
   static Future<void> applyOnceBeforeStart(UserPreferences prefs) async {
+    // Lenny has no Kids Mode: it's always off, on every device.
+    if (prefs.get(UserPreferences.kidsModeEnabled)) {
+      await prefs.set(UserPreferences.kidsModeEnabled, false);
+    }
     if (!PlatformDetection.isTV) return;
     final shared = await SharedPreferences.getInstance();
     const flag = 'plus_look_applied_v1';
@@ -76,9 +80,10 @@ class PlusLook {
     // This update: Lenny Hub becomes the look and frame-rate matching goes
     // on, once. Either can be changed back in Settings afterwards.
     const flag2 = 'plus_look_applied_v2';
-    if (shared.getBool(flag2) == true) return;
-    await applyHubLayout(prefs);
-    await applyFrameRateMatching(prefs);
-    await shared.setBool(flag2, true);
+    if (shared.getBool(flag2) != true) {
+      await applyHubLayout(prefs);
+      await applyFrameRateMatching(prefs);
+      await shared.setBool(flag2, true);
+    }
   }
 }

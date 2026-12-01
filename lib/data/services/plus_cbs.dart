@@ -81,6 +81,7 @@ class PlusCbs {
             'PosterPath': poster ?? '',
             'BackdropPath': (e['still_path'] as String?) ?? backdrop ?? '',
             'LennyBadge': plusDayBadge(DateTime.parse('${e['air_date']}')),
+            'LennyDate': '${e['air_date']}',
             'PlusExternal': 'cbs',
             'PlusExternalId': page,
           },

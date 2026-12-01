@@ -56,24 +56,11 @@ class _AccountScreen extends StatelessWidget {
                 subtitle: l10n.requirePasswordWithToken,
                 icon: Icons.lock,
               ),
-              _TvSettingsListTile(
-                leading: const Icon(Icons.pin),
-                title: Text(l10n.pinCode),
-                subtitle: Text(l10n.requirePinToAccess),
-                onTap: () =>
-                    context.pushSettingsScreen(const PinCodeSettingsScreen()),
-              ),
             ],
           ),
           _SectionHeader(l10n.settingsFamilySection),
           adaptiveListSection(
             children: [
-              _TvSettingsListTile(
-                leading: const Icon(Icons.child_care),
-                title: Text(l10n.kidsMode),
-                subtitle: Text(l10n.kidsModeSubtitle),
-                onTap: () => unawaited(_enableKidsMode(context)),
-              ),
               _TvSettingsListTile(
                 leading: const Icon(Icons.family_restroom),
                 title: Text(l10n.parentalControls),

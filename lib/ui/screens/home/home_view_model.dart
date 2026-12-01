@@ -4,6 +4,7 @@ import '../../../data/services/plus_free_rows.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../../data/services/plus_calendar.dart';
 import '../../../data/services/plus_cbs.dart';
+import '../../../data/services/plus_outside_rows.dart';
 import '../../../data/services/plus_websites.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -711,7 +712,12 @@ class HomeViewModel extends ChangeNotifier {
       await mapBounded<HomeSectionConfig, void>(
         sectionsToLoad,
         3,
-        (cfg) => loadConfigItem(cfg),
+        (cfg) async {
+          // Lenny: the slowest row, for the start-up timer.
+          final watch = Stopwatch()..start();
+          await loadConfigItem(cfg);
+          PlusStartup.noteRow(cfg.type.serializedName, watch.elapsedMilliseconds);
+        },
       );
 
       _saveRowCache();
@@ -2028,29 +2034,26 @@ class HomeViewModel extends ChangeNotifier {
     final top = _prefs.get(UserPreferences.plusRowTop10)
         ? soft(client.plus.topWatched())
         : Future.value(null);
-    final classics = _prefs.get(UserPreferences.plusRowClassics)
-        ? soft(PlusFreeRows.classics())
-        : Future.value(null);
-    final youTube = _prefs.get(UserPreferences.plusRowYouTube)
-        ? Future.wait([
-            for (final MapEntry(key: handle, value: name)
-                in PlusFreeRows.youTubeChannels.entries)
-              soft(PlusFreeRows.youTube(handle)).then((items) => (name, handle, items)),
-          ])
-        : Future.value(const <(String, String, List<AggregatedItem>?)>[]);
-    final upcoming = soft(
-      PlusCalendar.instance.load(
-        client,
-        start: DateTime.now(),
-        end: DateTime.now().add(const Duration(days: 14)),
-      ),
-    );
-    final cbs = soft(PlusCbs.rows());
+    // Outside rows come from a copy saved on the TV: Upcoming is checked
+    // again once a week, CBS and the free films once a day, behind Home,
+    // after the Plex rows.
+    final outside = await PlusOutsideRows.load();
+    if (outside.stale) {
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 20), () async {
+          await PlusOutsideRows.refresh(
+            client,
+            classics: _prefs.get(UserPreferences.plusRowClassics),
+            youTube: _prefs.get(UserPreferences.plusRowYouTube),
+          );
+          // The first time, show them as soon as they're in.
+          if (outside.empty) await load(preserveExisting: true);
+        }),
+      );
+    }
     final sites = await PlusWebsites.load();
     final hub = _prefs.get(UserPreferences.visualTheme) == VisualThemeId.lennyHub;
     final topItems = await top;
-    final upcomingEntries = [...?await upcoming]
-      ..sort((a, b) => a.date.compareTo(b.date));
     final before = <HomeRow>[
       HomeRow(
         id: 'lennyServices',
@@ -2093,42 +2096,6 @@ class HomeViewModel extends ChangeNotifier {
         ],
         totalCount: plusMyServiceNames.length + 1 + sites.length,
       ),
-      if (upcomingEntries.isNotEmpty)
-        HomeRow(
-          id: 'lennyUpcoming',
-          title: 'Upcoming',
-          rowType: HomeRowType.latestMedia,
-          items: [
-            for (final e in upcomingEntries.take(15))
-              AggregatedItem(
-                id: 'upcoming:${e.key}',
-                serverId: 'seerr',
-                rawData: {
-                  'Name': e.title,
-                  'Type': 'PlusTile',
-                  'Subtitle': [
-                    if (e.seasonNumber != null && e.episodeNumber != null)
-                      'S${e.seasonNumber}E${e.episodeNumber}',
-                    if ((e.episodeTitle ?? '').isNotEmpty) e.episodeTitle!,
-                  ].join(' · '),
-                  'PosterPath': e.posterUrl ?? '',
-                  'BackdropPath': e.stillUrl ?? e.backdropUrl ?? '',
-                  'LennyBadge': plusDayBadge(e.date),
-                  'PlusExternal': 'upcoming',
-                  'PlusExternalId': e.key,
-                },
-              ),
-          ],
-          totalCount: upcomingEntries.length.clamp(0, 15),
-        ),
-      for (final row in [...?await cbs])
-        HomeRow(
-          id: row.id,
-          title: row.title,
-          rowType: HomeRowType.latestMedia,
-          items: row.items,
-          totalCount: row.items.length,
-        ),
       if (topItems != null && topItems.length >= 3)
         HomeRow(
           id: 'lennyTop10',
@@ -2144,26 +2111,24 @@ class HomeViewModel extends ChangeNotifier {
           ],
           totalCount: topItems.length,
         ),
-    ];
-    final classicItems = await classics;
-    final after = <HomeRow>[
-      if (classicItems != null && classicItems.isNotEmpty)
+      for (final row in outside.before)
         HomeRow(
-          id: 'lennyClassics',
-          title: 'Free classics from the Internet Archive',
+          id: row.id,
+          title: row.title,
           rowType: HomeRowType.latestMedia,
-          items: classicItems,
-          totalCount: classicItems.length,
+          items: row.items,
+          totalCount: row.items.length,
         ),
-      for (final (name, handle, items) in await youTube)
-        if (items != null && items.isNotEmpty)
-          HomeRow(
-            id: 'lennyYouTube:$handle',
-            title: 'Free films from $name on YouTube',
-            rowType: HomeRowType.latestMedia,
-            items: items,
-            totalCount: items.length,
-          ),
+    ];
+    final after = <HomeRow>[
+      for (final row in outside.after)
+        HomeRow(
+          id: row.id,
+          title: row.title,
+          rowType: HomeRowType.latestMedia,
+          items: row.items,
+          totalCount: row.items.length,
+        ),
     ];
     return (before: before, after: after);
   }
