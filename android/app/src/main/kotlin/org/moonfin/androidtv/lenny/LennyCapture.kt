@@ -122,7 +122,7 @@ class LennyCapture(
         for (i in lines.indices) {
             val line = lines[i].trim()
             if (line.startsWith("#EXT-X-STREAM-INF")) {
-                val bw = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0
+                val bw = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
                 val uri = lines.drop(i + 1).firstOrNull { it.isNotBlank() && !it.startsWith("#") }?.trim()
                 // Up to about 8 Mbps: enough for HD without filling the NAS.
                 if (uri != null && bw > best && (bw <= 8_000_000 || bestUri == null)) {
@@ -141,7 +141,7 @@ class LennyCapture(
         var keyUri: String? = null
         while (running) {
             val (text, base) = text(mediaUrl)
-            var seq = Regex("#EXT-X-MEDIA-SEQUENCE:(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 0
+            var seq = Regex("#EXT-X-MEDIA-SEQUENCE:(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             targetDuration = Regex("#EXT-X-TARGETDURATION:(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 6
             var duration = targetDuration.toDouble()
             var iv: ByteArray? = null

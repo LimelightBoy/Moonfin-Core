@@ -66,7 +66,7 @@ object LennySmb {
                 setProperty("jcifs.smb.client.soTimeout", "35000")
             }
             val base = BaseContext(PropertyConfiguration(props))
-            if (nas.user.isBlank()) base.withGuestCrendentials()
+            if (nas.user.isBlank()) base.withAnonymousCredentials()
             else base.withCredentials(NtlmPasswordAuthenticator(null, nas.user, nas.password))
         }
     }

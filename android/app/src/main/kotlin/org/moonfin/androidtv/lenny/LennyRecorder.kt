@@ -405,7 +405,8 @@ object LennyRecorder {
         val file: SmbFile = LennySmb.file(nas, rel)
         val size = file.length()
         sendRange(out, size, range, contentType(rel), false) { start, len ->
-            SmbRandomAccessFile(file, "r").use { raf ->
+            val raf = SmbRandomAccessFile(file, "r")
+            try {
                 raf.seek(start)
                 val buf = ByteArray(256 * 1024)
                 var left = len
@@ -415,6 +416,8 @@ object LennyRecorder {
                     out.write(buf, 0, n)
                     left -= n
                 }
+            } finally {
+                try { raf.close() } catch (_: Throwable) {}
             }
         }
     }
