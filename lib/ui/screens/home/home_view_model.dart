@@ -721,6 +721,7 @@ class HomeViewModel extends ChangeNotifier {
         },
       );
 
+      await _addLennyRows();
       _saveRowCache();
       _topShelf.update(_rows);
       _watchNext.update(_rows);
@@ -1654,17 +1655,9 @@ class HomeViewModel extends ChangeNotifier {
         final latest = _multiServerEnabled
             ? await _multiServerRepo.getAggregatedLatestMediaRows()
             : await _loadLatestMediaRows();
-        ({List<HomeRow> before, List<HomeRow> after}) extras;
-        try {
-          extras = await _lennyRows();
-          PlusStartup.homeRowsNote.value =
-              '${extras.before.length + extras.after.length} Lenny rows added '
-              '(${[...extras.before, ...extras.after].map((r) => r.title).join(', ')})';
-        } catch (e) {
-          PlusStartup.homeRowsNote.value = 'Lenny rows failed: $e';
-          extras = (before: <HomeRow>[], after: <HomeRow>[]);
-        }
-        return [...extras.before, ...latest, ...extras.after];
+        // Lenny's own rows are added once the whole Home has loaded, by
+        // _addLennyRows, so they don't depend on this section.
+        return latest;
       case HomeSectionType.playlists:
         final playlistsSortBy = sortBy(UserPreferences.playlistsRowSortBy);
         final playlistsSortOrder = sortOrder(
@@ -2031,6 +2024,39 @@ class HomeViewModel extends ChangeNotifier {
   /// rows after them. Each is skipped quietly if it can't load in time.
   static bool _plusOutsideScheduled = false;
 
+  /// Lenny: puts Lenny's rows on Home after everything else has loaded:
+  /// services, Top 10, Upcoming and the CBS soaps after Continue watching
+  /// and Next up, the free films at the end. Works whatever Home sections
+  /// are switched on.
+  Future<void> _addLennyRows() async {
+    final version = PlusStartup.version;
+    try {
+      final extras = await _lennyRows();
+      final ids = {
+        for (final r in [...extras.before, ...extras.after]) r.id,
+      };
+      final rows = [
+        for (final r in _rows)
+          if (!ids.contains(r.id) && !r.id.startsWith('lenny')) r,
+      ];
+      // After the last Continue watching / Next up row, else at the top.
+      var at = 0;
+      for (var i = 0; i < rows.length; i++) {
+        final t = rows[i].rowType;
+        if (t == HomeRowType.resume || t == HomeRowType.nextUp) at = i + 1;
+      }
+      rows.insertAll(at, extras.before);
+      rows.addAll(extras.after);
+      _rows = rows;
+      notifyListeners();
+      PlusStartup.homeRowsNote.value =
+          '$version · ${extras.before.length + extras.after.length} Lenny rows added '
+          '(${[...extras.before, ...extras.after].map((r) => r.title).join(', ')})';
+    } catch (e) {
+      PlusStartup.homeRowsNote.value = '$version · Lenny rows failed: $e';
+    }
+  }
+
   Future<({List<HomeRow> before, List<HomeRow> after})> _lennyRows() async {
     // Lenny: the server signed in now. Home is made once, sometimes before
     // the Plex server is chosen, so the client it was given can be stale.
@@ -2071,7 +2097,7 @@ class HomeViewModel extends ChangeNotifier {
       HomeRow(
         id: 'lennyServices',
         title: hub ? 'Your services' : 'Your apps & sites',
-        rowType: HomeRowType.latestMedia,
+        rowType: HomeRowType.pluginDynamic,
         items: [
           for (final name in plusMyServiceNames)
             if (plusStreamingServiceNamed(name) case final service?)
@@ -2113,7 +2139,7 @@ class HomeViewModel extends ChangeNotifier {
         HomeRow(
           id: 'lennyTop10',
           title: 'Top 10 in Lenny',
-          rowType: HomeRowType.latestMedia,
+          rowType: HomeRowType.pluginDynamic,
           items: [
             for (final (i, m) in topItems.indexed)
               AggregatedItem(
@@ -2128,7 +2154,7 @@ class HomeViewModel extends ChangeNotifier {
         HomeRow(
           id: row.id,
           title: row.title,
-          rowType: HomeRowType.latestMedia,
+          rowType: HomeRowType.pluginDynamic,
           items: row.items,
           totalCount: row.items.length,
         ),
@@ -2138,7 +2164,7 @@ class HomeViewModel extends ChangeNotifier {
         HomeRow(
           id: row.id,
           title: row.title,
-          rowType: HomeRowType.latestMedia,
+          rowType: HomeRowType.pluginDynamic,
           items: row.items,
           totalCount: row.items.length,
         ),

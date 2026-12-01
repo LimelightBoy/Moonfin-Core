@@ -69,6 +69,7 @@ class PlusStartup {
       lastAllLoadedMs.value = prefs.getInt(_allKey);
       slowest.value = prefs.getString(_slowKey);
       final info = await PackageInfo.fromPlatform();
+      PlusStartup.version = 'v${info.version}';
       final version = '${info.version}+${info.buildNumber}';
       if (prefs.getString(_versionKey) != version) {
         // A new version: fetch every list and guide again.
@@ -84,6 +85,9 @@ class PlusStartup {
 
   static bool _marked = false;
   static bool _allMarked = false;
+
+  /// This version, like v3.1.1.26, for the Home rows status line.
+  static String version = '';
 
   /// What happened to Lenny's Home rows on the last load, for Settings.
   static final ValueNotifier<String> homeRowsNote = ValueNotifier<String>(
