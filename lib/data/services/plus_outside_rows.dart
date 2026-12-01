@@ -89,6 +89,19 @@ class PlusOutsideRows {
         if (date != null) item.rawData['LennyBadge'] = plusDayBadge(date);
       }
     }
+    final savedNothing = before.isEmpty && after.isEmpty;
+    // Lenny: the CBS rows are made fresh every time from the date, so they
+    // always show, even before the first daily check has worked.
+    final cbsAt = before.indexWhere((r) => r.id.startsWith('lennyCbs:'));
+    final cbsSaved = [
+      for (final r in before)
+        if (r.id.startsWith('lennyCbs:')) (id: r.id, items: r.items),
+    ];
+    before.removeWhere((r) => r.id.startsWith('lennyCbs:'));
+    before.insertAll(cbsAt < 0 ? before.length : cbsAt, [
+      for (final r in PlusCbs.offline(cbsSaved))
+        PlusSavedRow(r.id, r.title, r.items),
+    ]);
     // Upcoming episodes that have aired are dropped.
     final today = DateTime.now();
     final cutoff = DateTime(today.year, today.month, today.day);
@@ -112,7 +125,7 @@ class PlusOutsideRows {
       before: before,
       after: after,
       stale: stale,
-      empty: before.isEmpty && after.isEmpty,
+      empty: savedNothing,
     );
   }
 

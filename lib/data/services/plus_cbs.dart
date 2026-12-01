@@ -22,71 +22,153 @@ class PlusCbs {
     ),
   ];
 
-  static Future<List<({String id, String title, List<AggregatedItem> items})>>
-  rows() async {
-    final out = <({String id, String title, List<AggregatedItem> items})>[];
-    for (final (id, name, page) in shows) {
-      try {
-        final items = await _episodes(name, page);
-        if (items.isNotEmpty) {
-          out.add((id: id, title: '$name on CBS', items: items));
-        }
-      } catch (e) {
-        debugPrint('[PlusCbs] $name: $e');
-      }
+  /// The weekdays whose episodes CBS has up: the last five, counting today
+  /// once it has aired (both shows are on by about 7:30pm UK time).
+  static List<DateTime> days([DateTime? at]) {
+    final now = at ?? DateTime.now();
+    var day = DateTime(now.year, now.month, now.day);
+    if (now.hour < 20) day = day.subtract(const Duration(days: 1));
+    final out = <DateTime>[];
+    while (out.length < 5) {
+      if (day.weekday <= DateTime.friday) out.add(day);
+      day = day.subtract(const Duration(days: 1));
     }
     return out;
   }
 
-  static Future<List<AggregatedItem>> _episodes(String name, String page) async {
-    final tmdb = PlusTmdb.instance;
-    final id = await tmdb.searchTv(name);
-    if (id == null) return const [];
-    final show = await tmdb.tv(id);
-    final last = show?['last_episode_to_air'];
-    final season = last is Map ? (last['season_number'] as num?)?.toInt() : null;
-    if (season == null) return const [];
-    final data = await tmdb.tvSeason(id, season);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final episodes = <Map>[];
-    for (final e in data?['episodes'] as List? ?? const []) {
-      if (e is! Map) continue;
-      final date = DateTime.tryParse('${e['air_date'] ?? ''}');
-      if (date == null || date.isAfter(today)) continue;
-      if (date.weekday > DateTime.friday) continue;
-      if (today.difference(date).inDays > 9) continue;
-      episodes.add(e);
-    }
-    episodes.sort(
-      (a, b) => '${b['air_date']}'.compareTo('${a['air_date']}'),
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static AggregatedItem _tile(
+    String id,
+    String name,
+    String page,
+    DateTime date, {
+    String poster = '',
+    String backdrop = '',
+    String title = '',
+    String overview = '',
+    String still = '',
+  }) {
+    final badge = plusDayBadge(date);
+    return AggregatedItem(
+      id: 'cbs:$id:${_ymd(date)}',
+      serverId: 'seerr',
+      rawData: {
+        'Name': name,
+        'Type': 'PlusTile',
+        'Subtitle': [badge, if (title.isNotEmpty) title].join(' · '),
+        'Overview': overview,
+        'PosterPath': poster,
+        'BackdropPath': still.isNotEmpty ? still : backdrop,
+        'LennyShowBackdrop': backdrop,
+        'LennyEpisodeTitle': title,
+        'LennyStill': still,
+        'LennyBadge': badge,
+        'LennyDate': _ymd(date),
+        'PlusExternal': 'cbs',
+        'PlusExternalId': page,
+      },
     );
-    final poster = show?['poster_path'] as String?;
-    final backdrop = show?['backdrop_path'] as String?;
-    return [
-      for (final e in episodes.take(5))
-        AggregatedItem(
-          id: 'cbs:$id:${e['id']}',
-          serverId: 'seerr',
-          rawData: {
-            'Name': name,
-            'Type': 'PlusTile',
-            'Subtitle': [
-              plusDayBadge(DateTime.parse('${e['air_date']}')),
-              if ('${e['name'] ?? ''}'.isNotEmpty &&
-                  !'${e['name']}'.startsWith('Episode'))
-                '${e['name']}',
-            ].join(' · '),
-            'Overview': e['overview'] ?? '',
-            'PosterPath': poster ?? '',
-            'BackdropPath': (e['still_path'] as String?) ?? backdrop ?? '',
-            'LennyBadge': plusDayBadge(DateTime.parse('${e['air_date']}')),
-            'LennyDate': '${e['air_date']}',
-            'PlusExternal': 'cbs',
-            'PlusExternalId': page,
-          },
-        ),
-    ];
+  }
+
+  /// The rows straight away, with no internet needed: one tile per weekday,
+  /// reusing any artwork and episode titles saved from an earlier check.
+  static List<({String id, String title, List<AggregatedItem> items})> offline(
+    List<({String id, List<AggregatedItem> items})> saved,
+  ) {
+    final out = <({String id, String title, List<AggregatedItem> items})>[];
+    for (final (id, name, page) in shows) {
+      final old = <String, Map<String, dynamic>>{};
+      var poster = '';
+      var backdrop = '';
+      for (final r in saved) {
+        if (r.id != id) continue;
+        for (final i in r.items) {
+          old['${i.rawData['LennyDate'] ?? ''}'] = i.rawData;
+          if (poster.isEmpty) poster = '${i.rawData['PosterPath'] ?? ''}';
+          if (backdrop.isEmpty) {
+            backdrop = '${i.rawData['LennyShowBackdrop'] ?? ''}';
+          }
+        }
+      }
+      out.add((
+        id: id,
+        title: '$name on CBS',
+        items: [
+          for (final d in days())
+            _tile(
+              id,
+              name,
+              page,
+              d,
+              poster: poster,
+              backdrop: backdrop,
+              title: '${old[_ymd(d)]?['LennyEpisodeTitle'] ?? ''}',
+              overview: '${old[_ymd(d)]?['Overview'] ?? ''}',
+              still: '${old[_ymd(d)]?['LennyStill'] ?? ''}',
+            ),
+        ],
+      ));
+    }
+    return out;
+  }
+
+  /// The rows with TMDB's artwork and episode titles added where it has
+  /// them. Always gives both rows, even if TMDB has nothing.
+  static Future<List<({String id, String title, List<AggregatedItem> items})>>
+  rows() async {
+    final out = <({String id, String title, List<AggregatedItem> items})>[];
+    for (final (id, name, page) in shows) {
+      var poster = '';
+      var backdrop = '';
+      final episodes = <String, Map>{};
+      try {
+        final tmdb = PlusTmdb.instance;
+        final tmdbId = await tmdb.searchTv(name);
+        if (tmdbId != null) {
+          final show = await tmdb.tv(tmdbId);
+          poster = (show?['poster_path'] as String?) ?? '';
+          backdrop = (show?['backdrop_path'] as String?) ?? '';
+          final last = show?['last_episode_to_air'];
+          final season =
+              last is Map ? (last['season_number'] as num?)?.toInt() : null;
+          if (season != null) {
+            final data = await tmdb.tvSeason(tmdbId, season);
+            for (final e in data?['episodes'] as List? ?? const []) {
+              if (e is Map && e['air_date'] != null) {
+                episodes['${e['air_date']}'] = e;
+              }
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[PlusCbs] $name: $e');
+      }
+      out.add((
+        id: id,
+        title: '$name on CBS',
+        items: [
+          for (final d in days())
+            () {
+              final e = episodes[_ymd(d)];
+              final t = '${e?['name'] ?? ''}';
+              return _tile(
+                id,
+                name,
+                page,
+                d,
+                poster: poster,
+                backdrop: backdrop,
+                title: t.startsWith('Episode') ? '' : t,
+                overview: '${e?['overview'] ?? ''}',
+                still: (e?['still_path'] as String?) ?? '',
+              );
+            }(),
+        ],
+      ));
+    }
+    return out;
   }
 }
 

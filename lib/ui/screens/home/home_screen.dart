@@ -121,6 +121,7 @@ import '../../widgets/seerr/seerr_genre_label.dart';
 import '../../widgets/skeleton/skeleton_home_row.dart';
 import '../../widgets/skeleton/skeleton_shimmer.dart';
 import '../../../preference/seerr_preferences.dart';
+import '../../widgets/plus/plus_service_logo.dart';
 
 Color get _homeBackground => AppColorScheme.background;
 
@@ -6970,31 +6971,33 @@ class _ContentRowsState extends State<_ContentRows>
       final external = item.rawData['PlusExternal'];
       final badge = item.rawData['LennyBadge'] as String?;
       if (badge != null && badge.isNotEmpty) return [pill(badge.toUpperCase())];
-      final mark = switch (item.rawData['PlusExternalId']) {
-        'Netflix' => const Color(0xFFE50914),
-        'Prime Video' => const Color(0xFF1FA8E0),
-        'Apple TV' => const Color(0xFFD9D9DE),
-        'Disney+' => const Color(0xFF2F6FD6),
-        _ => external == 'livetv'
-            ? const Color(0xFF3FBF8A)
-            : const Color(0xFFF4A259),
-      };
+      // Lenny: the service's real logo, from the app on the TV.
+      if (external == 'service') {
+        return [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: PlusServiceLogo(
+                  serviceName: '${item.rawData['PlusExternalId']}',
+                ),
+              ),
+            ),
+          ),
+        ];
+      }
+      final mark = external == 'livetv'
+          ? const Color(0xFF3FBF8A)
+          : const Color(0xFFF4A259);
       return [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          bottom: 0,
+        Positioned.fill(
           child: IgnorePointer(
             child: Align(
-              alignment: const Alignment(0, -0.35),
-              child: Container(
-                width: 34,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: mark,
-                  borderRadius: BorderRadius.circular(3),
-                ),
+              alignment: const Alignment(0, -0.2),
+              child: Icon(
+                external == 'livetv' ? Icons.live_tv_rounded : Icons.public_rounded,
+                color: mark,
+                size: 44,
               ),
             ),
           ),

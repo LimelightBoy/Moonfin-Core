@@ -566,6 +566,35 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     result.success(null)
                 }
                 // Lenny: ms since Android started the app, for the start-up timer.
+                "lennyAppArt" -> {
+                    // Lenny: the installed app's own TV banner, else its icon.
+                    val pkgs = call.argument<List<String>>("packages") ?: emptyList()
+                    var bytes: ByteArray? = null
+                    var kind = ""
+                    for (pkg in pkgs) {
+                        try {
+                            val info = packageManager.getApplicationInfo(pkg, 0)
+                            val banner = runCatching { packageManager.getApplicationBanner(info) }.getOrNull()
+                                ?: runCatching {
+                                    packageManager.getLeanbackLaunchIntentForPackage(pkg)?.let {
+                                        packageManager.getActivityBanner(it)
+                                    }
+                                }.getOrNull()
+                            if (banner != null) {
+                                bytes = iconToPngBytes(banner)
+                                kind = "banner"
+                            }
+                            if (bytes == null) {
+                                bytes = iconToPngBytes(packageManager.getApplicationIcon(info))
+                                kind = "icon"
+                            }
+                            if (bytes != null) break
+                        } catch (_: Exception) {
+                        }
+                    }
+                    if (bytes == null) result.success(null)
+                    else result.success(mapOf("kind" to kind, "png" to bytes))
+                }
                 "lennyUptimeMs" -> {
                     if (android.os.Build.VERSION.SDK_INT >= 24) {
                         result.success(

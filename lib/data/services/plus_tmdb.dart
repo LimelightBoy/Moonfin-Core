@@ -239,6 +239,21 @@ class PlusTmdb {
     return null;
   }
 
+  /// Logo image URLs of streaming services, by TMDB provider id (GB).
+  Future<Map<int, String>> providerLogos() async {
+    final data = await _get('/watch/providers/movie', {'watch_region': 'GB'});
+    final out = <int, String>{};
+    for (final r in data?['results'] as List? ?? const []) {
+      if (r is! Map) continue;
+      final id = (r['provider_id'] as num?)?.toInt();
+      final logo = r['logo_path'] as String?;
+      if (id != null && logo != null) {
+        out[id] = 'https://image.tmdb.org/t/p/w300$logo';
+      }
+    }
+    return out;
+  }
+
   /// One season of a show, with its episodes.
   Future<Map<String, dynamic>?> tvSeason(int id, int season) =>
       _get('/tv/$id/season/$season');
