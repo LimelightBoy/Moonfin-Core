@@ -1653,7 +1653,16 @@ class HomeViewModel extends ChangeNotifier {
         final latest = _multiServerEnabled
             ? await _multiServerRepo.getAggregatedLatestMediaRows()
             : await _loadLatestMediaRows();
-        final extras = await _lennyRows();
+        ({List<HomeRow> before, List<HomeRow> after}) extras;
+        try {
+          extras = await _lennyRows();
+          PlusStartup.homeRowsNote.value =
+              '${extras.before.length + extras.after.length} Lenny rows added '
+              '(${[...extras.before, ...extras.after].map((r) => r.title).join(', ')})';
+        } catch (e) {
+          PlusStartup.homeRowsNote.value = 'Lenny rows failed: $e';
+          extras = (before: <HomeRow>[], after: <HomeRow>[]);
+        }
         return [...extras.before, ...latest, ...extras.after];
       case HomeSectionType.playlists:
         final playlistsSortBy = sortBy(UserPreferences.playlistsRowSortBy);
@@ -2030,7 +2039,11 @@ class HomeViewModel extends ChangeNotifier {
     final client = current is PlexMediaServerClient
         ? current
         : (_client is PlexMediaServerClient ? _client : null);
-    if (client == null) return (before: <HomeRow>[], after: <HomeRow>[]);
+    if (client == null) {
+      PlusStartup.homeRowsNote.value =
+          'Lenny rows skipped: the server is ${current.runtimeType}, not Plex';
+      return (before: <HomeRow>[], after: <HomeRow>[]);
+    }
     Future<T?> soft<T>(Future<T> f) =>
         f.timeout(const Duration(seconds: 8)).then<T?>((v) => v).catchError((Object _) => null);
     final top = _prefs.get(UserPreferences.plusRowTop10)

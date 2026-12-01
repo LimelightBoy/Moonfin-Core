@@ -85,6 +85,11 @@ class PlusStartup {
   static bool _marked = false;
   static bool _allMarked = false;
 
+  /// What happened to Lenny's Home rows on the last load, for Settings.
+  static final ValueNotifier<String> homeRowsNote = ValueNotifier<String>(
+    "Lenny's Home rows haven't loaded yet this time",
+  );
+
   /// The slowest Home section this start, by name, for the timer line.
   static final ValueNotifier<String?> slowest = ValueNotifier<String?>(null);
   static int _slowestMs = 0;

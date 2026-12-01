@@ -600,6 +600,14 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               subtitle: const Text('Scan the code and paste the links on your phone'),
               onTap: _addFromPhone,
             ),
+            ValueListenableBuilder<String>(
+              valueListenable: PlusStartup.homeRowsNote,
+              builder: (context, note, _) => ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text("Lenny's Home rows"),
+                subtitle: Text(note),
+              ),
+            ),
             ListTile(
               leading: const Icon(Icons.event_repeat),
               title: const Text('Refresh Upcoming now'),
