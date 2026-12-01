@@ -230,8 +230,11 @@ class PlusTmdb {
   }
 
   /// Searches TMDB for a show by name, for rows of shows not in the library.
-  Future<int?> searchTv(String name) async {
-    final data = await _get('/search/tv', {'query': name});
+  Future<int?> searchTv(String name, {int? year}) async {
+    final data = await _get('/search/tv', {
+      'query': name,
+      if (year != null) 'first_air_date_year': '$year',
+    });
     final results = data?['results'];
     if (results is List && results.isNotEmpty && results.first is Map) {
       return ((results.first as Map)['id'] as num?)?.toInt();

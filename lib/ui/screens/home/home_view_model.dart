@@ -2086,7 +2086,9 @@ class HomeViewModel extends ChangeNotifier {
           );
           // The first time, show them as soon as they're in.
           final now = await PlusOutsideRows.load();
-          if (outside.empty && !now.empty) await load(preserveExisting: true);
+          if ((outside.empty && !now.empty) || outside.cbsStale) {
+            await load(preserveExisting: true);
+          }
         }),
       );
     }

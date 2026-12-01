@@ -9,6 +9,9 @@ import 'plus_tmdb.dart';
 class PlusCbs {
   PlusCbs._();
 
+  /// The year each show started, so TMDB finds the right one.
+  static const _years = {'lennyCbs:btg': 2025, 'lennyCbs:bb': 1987};
+
   static const shows = <(String id, String name, String page)>[
     (
       'lennyCbs:btg',
@@ -49,6 +52,7 @@ class PlusCbs {
     String title = '',
     String overview = '',
     String still = '',
+    String about = '',
   }) {
     final badge = plusDayBadge(date);
     return AggregatedItem(
@@ -58,7 +62,9 @@ class PlusCbs {
         'Name': name,
         'Type': 'PlusTile',
         'Subtitle': [badge, if (title.isNotEmpty) title].join(' · '),
-        'Overview': overview,
+        'Overview': overview.isNotEmpty ? overview : about,
+        'LennyShowOverview': about,
+        'LennyEpisodeOverview': overview,
         'PosterPath': poster,
         'BackdropPath': still.isNotEmpty ? still : backdrop,
         'LennyShowBackdrop': backdrop,
@@ -82,6 +88,7 @@ class PlusCbs {
       final old = <String, Map<String, dynamic>>{};
       var poster = '';
       var backdrop = '';
+      var about = '';
       for (final r in saved) {
         if (r.id != id) continue;
         for (final i in r.items) {
@@ -90,6 +97,7 @@ class PlusCbs {
           if (backdrop.isEmpty) {
             backdrop = '${i.rawData['LennyShowBackdrop'] ?? ''}';
           }
+          if (about.isEmpty) about = '${i.rawData['LennyShowOverview'] ?? ''}';
         }
       }
       out.add((
@@ -105,14 +113,22 @@ class PlusCbs {
               poster: poster,
               backdrop: backdrop,
               title: '${old[_ymd(d)]?['LennyEpisodeTitle'] ?? ''}',
-              overview: '${old[_ymd(d)]?['Overview'] ?? ''}',
+              overview: '${old[_ymd(d)]?['LennyEpisodeOverview'] ?? ''}',
               still: '${old[_ymd(d)]?['LennyStill'] ?? ''}',
+              about: about,
             ),
         ],
       ));
     }
     return out;
   }
+
+  /// True when the saved rows have no show artwork yet.
+  static bool needsArt(List<({String id, List<AggregatedItem> items})> rows) =>
+      rows.isEmpty ||
+      rows.any(
+        (r) => r.items.every((i) => '${i.rawData['PosterPath'] ?? ''}'.isEmpty),
+      );
 
   /// The rows with TMDB's artwork and episode titles added where it has
   /// them. Always gives both rows, even if TMDB has nothing.
@@ -122,14 +138,16 @@ class PlusCbs {
     for (final (id, name, page) in shows) {
       var poster = '';
       var backdrop = '';
+      var about = '';
       final episodes = <String, Map>{};
       try {
         final tmdb = PlusTmdb.instance;
-        final tmdbId = await tmdb.searchTv(name);
+        final tmdbId = await tmdb.searchTv(name, year: _years[id]);
         if (tmdbId != null) {
           final show = await tmdb.tv(tmdbId);
           poster = (show?['poster_path'] as String?) ?? '';
           backdrop = (show?['backdrop_path'] as String?) ?? '';
+          about = (show?['overview'] as String?) ?? '';
           final last = show?['last_episode_to_air'];
           final season =
               last is Map ? (last['season_number'] as num?)?.toInt() : null;
@@ -163,6 +181,7 @@ class PlusCbs {
                 title: t.startsWith('Episode') ? '' : t,
                 overview: '${e?['overview'] ?? ''}',
                 still: (e?['still_path'] as String?) ?? '',
+                about: about,
               );
             }(),
         ],

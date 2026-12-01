@@ -49,6 +49,7 @@ class PlusOutsideRows {
   static const _key = 'plus_outside_rows_v1';
   static const _upcomingAtKey = 'plus_outside_upcoming_at';
   static const _dailyAtKey = 'plus_outside_daily_at';
+  static const _cbsAtKey = 'plus_outside_cbs_at';
 
   static bool _refreshing = false;
 
@@ -58,6 +59,7 @@ class PlusOutsideRows {
       List<PlusSavedRow> after,
       bool stale,
       bool empty,
+      bool cbsStale,
     })
   >
   load() async {
@@ -97,6 +99,10 @@ class PlusOutsideRows {
       for (final r in before)
         if (r.id.startsWith('lennyCbs:')) (id: r.id, items: r.items),
     ];
+    // No artwork yet: check TMDB again, at most every six hours.
+    final cbsStale = PlusCbs.needsArt(cbsSaved) &&
+        now - (prefs.getInt(_cbsAtKey) ?? 0) >
+            const Duration(hours: 6).inMilliseconds;
     before.removeWhere((r) => r.id.startsWith('lennyCbs:'));
     before.insertAll(cbsAt < 0 ? before.length : cbsAt, [
       for (final r in PlusCbs.offline(cbsSaved))
@@ -124,8 +130,9 @@ class PlusOutsideRows {
     return (
       before: before,
       after: after,
-      stale: stale,
+      stale: stale || cbsStale,
       empty: savedNothing,
+      cbsStale: cbsStale,
     );
   }
 
@@ -198,8 +205,19 @@ class PlusOutsideRows {
         }
       }
 
-      if (now - (prefs.getInt(_dailyAtKey) ?? 0) >
-          const Duration(days: 1).inMilliseconds) {
+      final dailyDue = now - (prefs.getInt(_dailyAtKey) ?? 0) >
+          const Duration(days: 1).inMilliseconds;
+      if (current.cbsStale && !dailyDue) {
+        await prefs.setInt(_cbsAtKey, now);
+        final cbs = await PlusCbs.rows();
+        final at = before.indexWhere((r) => r.id.startsWith('lennyCbs:'));
+        before.removeWhere((r) => r.id.startsWith('lennyCbs:'));
+        before.insertAll(at < 0 ? before.length : at, [
+          for (final r in cbs) PlusSavedRow(r.id, r.title, r.items),
+        ]);
+      }
+      if (dailyDue) {
+        await prefs.setInt(_cbsAtKey, now);
         try {
           final cbs = await PlusCbs.rows();
           before.removeWhere((r) => r.id.startsWith('lennyCbs:'));

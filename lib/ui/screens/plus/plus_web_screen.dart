@@ -42,6 +42,68 @@ class PlusWebScreen extends StatefulWidget {
 }
 
 class _PlusWebScreenState extends State<PlusWebScreen> {
+  static const _desktopAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+  bool get _desktopSite {
+    final host = Uri.tryParse(widget.url)?.host ?? '';
+    return host.endsWith('cbs.com') || host.endsWith('paramountplus.com');
+  }
+
+  /// Null to load [uri] as it is, '' to drop it, else the web page to load
+  /// instead of an app link.
+  static String? _webVersionOf(Uri uri) {
+    String? fromApp(String link) {
+      final u = Uri.tryParse(link);
+      if (u == null) return null;
+      if (u.scheme == 'http' || u.scheme == 'https') return link;
+      // cbs://www.cbs.com/shows/video/ID -> https://www.cbs.com/shows/video/ID/
+      if (u.host.contains('.')) {
+        return Uri(
+          scheme: 'https',
+          host: u.host,
+          path: u.path,
+          query: u.query.isEmpty ? null : u.query,
+        ).toString();
+      }
+      return null;
+    }
+
+    final scheme = uri.scheme;
+    if (scheme == 'http' || scheme == 'https') {
+      final host = uri.host;
+      final redirector = host == 'smart.link' ||
+          host.endsWith('.smart.link') ||
+          host.endsWith('app.link') ||
+          host.endsWith('onelink.me') ||
+          host.endsWith('adj.st');
+      if (!redirector) return null;
+      for (final key in ['deeplink', 'deep_link', 'url', 'link', 'fallback_url']) {
+        final v = uri.queryParameters[key];
+        if (v != null && v.isNotEmpty) {
+          final web = fromApp(v);
+          if (web != null) return web;
+        }
+      }
+      return '';
+    }
+    if (scheme == 'intent') {
+      final fallback = RegExp(r'S\.browser_fallback_url=([^;]+)')
+          .firstMatch(uri.toString())
+          ?.group(1);
+      if (fallback != null) return Uri.decodeComponent(fallback);
+      final path = uri.toString().replaceFirst(RegExp(r'^intent://'), '');
+      final host = path.split('#').first;
+      return host.contains('.') ? 'https://$host' : '';
+    }
+    if (scheme == 'about' || scheme == 'data' || scheme == 'blob' ||
+        scheme == 'javascript') {
+      return null;
+    }
+    return fromApp(uri.toString()) ?? '';
+  }
+
   InAppWebViewController? _web;
   final _focus = FocusNode(debugLabel: 'lenny-web');
   Offset _pointer = const Offset(400, 300);
@@ -203,7 +265,30 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                     useWideViewPort: true,
                     loadWithOverviewMode: true,
                     builtInZoomControls: false,
+                    useShouldOverrideUrlLoading: true,
+                    // Lenny: CBS shows its own player to a desktop browser;
+                    // on a TV or phone it tries to push its app instead.
+                    userAgent: _desktopSite ? _desktopAgent : '',
                   ),
+                  // Lenny: links that try to open an app ("smart.link",
+                  // cbs://, intent://) are turned back into the web page.
+                  shouldOverrideUrlLoading: (controller, action) async {
+                    final uri = action.request.url;
+                    if (uri == null) return NavigationActionPolicy.ALLOW;
+                    final web = _webVersionOf(uri);
+                    if (web == null) return NavigationActionPolicy.ALLOW;
+                    if (web.isEmpty) return NavigationActionPolicy.CANCEL;
+                    await controller.loadUrl(
+                      urlRequest: URLRequest(url: WebUri(web)),
+                    );
+                    return NavigationActionPolicy.CANCEL;
+                  },
+                  // Let protected video (DRM) play.
+                  onPermissionRequest: (controller, request) async =>
+                      PermissionResponse(
+                        resources: request.resources,
+                        action: PermissionResponseAction.GRANT,
+                      ),
                   onWebViewCreated: (c) => _web = c,
                   onProgressChanged: (_, p) {
                     if (mounted) setState(() => _progress = p / 100);
