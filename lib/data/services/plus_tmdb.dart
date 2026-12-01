@@ -15,6 +15,7 @@ class PlusTmdb {
 
   static final instance = PlusTmdb._();
 
+
   static const _ttl = Duration(hours: 6);
   static const imageBase = 'https://image.tmdb.org/t/p/';
 
@@ -109,7 +110,12 @@ class PlusTmdb {
               ),
               imdb: item.imdbId,
             );
-        return tmdb == null ? null : tv(tmdb);
+        // No ids at all: look it up by name and year.
+        final found = tmdb ??
+            (item.name.isEmpty
+                ? null
+                : await searchTv(item.name, year: item.productionYear));
+        return found == null ? null : tv(found);
       case 'Movie':
         return id == null ? null : movie(id);
       default:

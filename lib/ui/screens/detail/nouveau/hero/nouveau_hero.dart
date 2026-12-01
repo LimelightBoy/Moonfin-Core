@@ -827,7 +827,7 @@ class NouveauHeroState extends State<NouveauHero> {
 
     return switch (status.toLowerCase()) {
       'continuing' => 'continuing',
-      'ended' => 'ended',
+      'ended' || 'cancelled' || 'canceled' => 'ended',
       _ => null,
     };
   }

@@ -278,7 +278,7 @@ class ItemDetailViewModel extends ChangeNotifier {
   /// gave none, so every details style draws its Continuing or Ended badge.
   AggregatedItem? get item {
     final item = _item;
-    final status = item?.status == null ? _plusStatus : null;
+    final status = (item?.status ?? '').trim().isEmpty ? _plusStatus : null;
     final rating = (item?.rawData['OfficialRating'] as String?)?.isNotEmpty == true
         ? null
         : _plusRating;

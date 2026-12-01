@@ -204,7 +204,7 @@ Map<String, dynamic> plexItemToJellyfin(Map<String, dynamic> m) {
       ..._people(m['Director'], 'Director'),
       ..._people(m['Writer'], 'Writer'),
     ],
-    'ProviderIds': _providerIds(m['Guid']),
+    'ProviderIds': _providerIds(m['Guid'], m['guid']),
     if (m['Chapter'] case final List chapters)
       'Chapters': [
         for (final chapter in chapters.whereType<Map>())
@@ -307,9 +307,23 @@ List<Map<String, dynamic>> _people(Object? list, String type) => [
       },
 ];
 
-Map<String, String> _providerIds(Object? guids) {
+Map<String, String> _providerIds(Object? guids, [Object? legacy]) {
   const names = {'imdb': 'Imdb', 'tmdb': 'Tmdb', 'tvdb': 'Tvdb'};
   final ids = <String, String>{};
+  // Libraries on Plex's older agents only have one guid, like
+  // "com.plexapp.agents.thetvdb://77923?lang=en".
+  if (legacy is String) {
+    final m = RegExp(r'agents\.(thetvdb|themoviedb|imdb|tmdb|tvdb)://([^?/]+)')
+        .firstMatch(legacy);
+    if (m != null) {
+      final name = switch (m.group(1)) {
+        'thetvdb' || 'tvdb' => 'Tvdb',
+        'themoviedb' || 'tmdb' => 'Tmdb',
+        _ => 'Imdb',
+      };
+      ids[name] = m.group(2)!;
+    }
+  }
   for (final guid in guids as List? ?? const []) {
     final parts = guid is Map ? '${guid['id']}'.split('://') : const [];
     final name = parts.length == 2 ? names[parts[0]] : null;
