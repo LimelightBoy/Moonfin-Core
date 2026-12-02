@@ -12,9 +12,16 @@ import '../../../data/services/plus_tmdb.dart';
 /// If the app isn't installed, falls back to the service's logo from TMDB,
 /// then to its name.
 class PlusServiceLogo extends StatefulWidget {
-  const PlusServiceLogo({super.key, required this.serviceName});
+  const PlusServiceLogo({
+    super.key,
+    required this.serviceName,
+    this.showLabel = false,
+  });
 
   final String serviceName;
+
+  /// The whole logo with the service's name underneath, for Home's tiles.
+  final bool showLabel;
 
   @override
   State<PlusServiceLogo> createState() => _PlusServiceLogoState();
@@ -88,10 +95,55 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
           );
         }
         final image = art.png != null
-            ? Image.memory(art.png!, fit: art.banner ? BoxFit.cover : BoxFit.contain,
-                filterQuality: FilterQuality.medium, gaplessPlayback: true)
-            : Image.network(art.url!, fit: BoxFit.contain,
-                errorBuilder: (c, e, s) => const SizedBox.shrink());
+            ? Image.memory(
+                art.png!,
+                fit: !widget.showLabel && art.banner ? BoxFit.cover : BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+              )
+            : Image.network(
+                art.url!,
+                fit: BoxFit.contain,
+                errorBuilder: (c, e, s) => const SizedBox.shrink(),
+              );
+        if (widget.showLabel) {
+          // Lenny: the full logo, never cropped, with the name underneath.
+          final service = plusStreamingServiceNamed(widget.serviceName);
+          return Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF2A2230), Color(0xFF1A1520)],
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(art.banner ? 6 : 12),
+                      child: image,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  service == null ? widget.serviceName : plusServiceLabel(service),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         // A TV banner fills the tile like a launcher card; a square icon or
         // logo sits in the middle with room around it.
         if (art.banner) return SizedBox.expand(child: image);

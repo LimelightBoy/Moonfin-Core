@@ -6980,6 +6980,7 @@ class _ContentRowsState extends State<_ContentRows>
                 borderRadius: BorderRadius.circular(12),
                 child: PlusServiceLogo(
                   serviceName: '${item.rawData['PlusExternalId']}',
+                  showLabel: true,
                 ),
               ),
             ),
