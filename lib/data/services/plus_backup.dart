@@ -44,11 +44,11 @@ class PlusBackup {
       final v = p.get(key);
       if (v == null) continue;
       out[key] = switch (v) {
-        bool() => {'t': 'b', 'v': v},
-        int() => {'t': 'i', 'v': v},
-        double() => {'t': 'd', 'v': v},
-        String() => {'t': 's', 'v': v},
-        List() => {'t': 'l', 'v': v.map((e) => '$e').toList()},
+        final bool b => {'t': 'b', 'v': b},
+        final int i => {'t': 'i', 'v': i},
+        final double d => {'t': 'd', 'v': d},
+        final String str => {'t': 's', 'v': str},
+        final List<Object?> l => {'t': 'l', 'v': [for (final e in l) '$e']},
         _ => {'t': 's', 'v': '$v'},
       };
     }

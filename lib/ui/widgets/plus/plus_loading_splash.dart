@@ -210,7 +210,7 @@ class PlusStartupBar extends StatelessWidget {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: TweenAnimationBuilder<double>(
-                                tween: Tween(end: status.$2.clamp(0, 1)),
+                                tween: Tween<double>(end: status.$2.clamp(0, 1).toDouble()),
                                 duration: const Duration(milliseconds: 400),
                                 builder: (context, v, _) =>
                                     LinearProgressIndicator(

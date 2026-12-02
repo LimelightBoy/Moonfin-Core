@@ -136,7 +136,7 @@ class PlusStartup {
       _rowsDone++;
       status.value = (
         'Home rows · $_rowsDone of $_rowsTotal',
-        0.25 + 0.6 * (_rowsDone / _rowsTotal).clamp(0, 1),
+        0.25 + 0.6 * (_rowsDone / _rowsTotal).clamp(0, 1).toDouble(),
       );
     }
     if (_allMarked || ms <= _slowestMs) return;
