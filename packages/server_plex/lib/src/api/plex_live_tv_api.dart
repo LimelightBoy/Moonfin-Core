@@ -226,12 +226,36 @@ class PlexLiveTvApi implements LiveTvApi {
     // The same channel often comes from more than one service. The first copy
     // stays, so a starred or hidden copy keeps its place.
     final seen = <String>{};
+    // A starred copy always wins over its duplicates, so removing doubles
+    // never drops a favourite.
+    for (final channels in results) {
+      for (final channel in channels) {
+        if (favorites.contains(channel['Id']) &&
+            !hidden.containsKey(channel['Id'])) {
+          seen.add(
+            plexIptvSameChannelKey('${channel['Name'] ?? channel['Id']}'),
+          );
+        }
+      }
+    }
+    final keepFavourite = {
+      for (final f in favorites) f,
+    };
+    bool keep(Map<String, dynamic> channel) {
+      final id = channel['Id'];
+      if (keepFavourite.contains(id)) return keepFavourite.remove(id);
+      return seen.add(
+        plexIptvSameChannelKey('${channel['Name'] ?? channel['Id']}'),
+      );
+    }
+
     return [
       for (final channels in results)
         for (final channel in channels)
           if (!hidden.containsKey(channel['Id']) &&
-              plexIptvLooksEnglish(channel) &&
-              seen.add(plexIptvSameChannelKey('${channel['Name'] ?? channel['Id']}')))
+              (favorites.contains(channel['Id']) ||
+                  plexIptvLooksEnglish(channel)) &&
+              keep(channel))
             {
               ...channel,
               'UserData': {

@@ -217,6 +217,7 @@ class UserPreferences extends ChangeNotifier {
   // to the server the user is on and drop the bare key, which leaves any other server to
   // start from its own defaults rather than inheriting a choice made for a different one.
   void _adoptNewlyScopedPreferences() {
+    _recoverTmdbKey();
     final suffix = _activeProfileScopeSuffix();
     if (suffix == null) return;
 
@@ -228,6 +229,23 @@ class UserPreferences extends ChangeNotifier {
         _copyStoredValue(key, scopedKey);
       }
       _store.remove(key);
+    }
+  }
+
+  // Lenny: the TMDB key used to be kept per server and user, so it looked
+  // wiped whenever Plex reported a different server or user id. It is now
+  // one key for the whole TV; a key saved under any old id is brought back.
+  void _recoverTmdbKey() {
+    if ((_store.getString('tmdbApiKey') ?? '').trim().isNotEmpty) return;
+    for (final key in _store.keys.toList()) {
+      if (!key.startsWith('tmdbApiKey_')) continue;
+      try {
+        final value = (_store.getString(key) ?? '').trim();
+        if (value.isNotEmpty) {
+          _store.setString('tmdbApiKey', value);
+          return;
+        }
+      } catch (_) {}
     }
   }
 
@@ -825,7 +843,6 @@ class UserPreferences extends ChangeNotifier {
     'enableEpisodeRatings',
     'pref_personal_rating_style',
     'pref_personal_rating_intervals',
-    'tmdbApiKey',
     'seerrBlockNsfw',
     'seerrShowMissingCollectionItems',
     'enabledRatings',
