@@ -740,21 +740,56 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
 
   void _lennyJumpToTopChannel() {
     final run = ++_lennyJumpRun;
-    final started = DateTime.now();
-    void attempt() {
+    // The filter that was pressed. If the viewer moves off it themselves
+    // while it loads, the jump is called off.
+    final pressed = FocusManager.instance.primaryFocus;
+    var finished = false;
+    var jumped = false;
+    Timer? giveUp;
+    late final VoidCallback onChange;
+
+    void finish() {
+      if (finished) return;
+      finished = true;
+      giveUp?.cancel();
+      _vm.removeListener(onChange);
+    }
+
+    void focusTop() {
       if (!mounted || run != _lennyJumpRun) return;
-      final waited = DateTime.now().difference(started);
-      final busy = _vm.state != GuideState.ready;
-      final channels = _vm.filteredChannels;
-      // Genre filters (Films, Sports, News...) fetch their programmes first,
-      // which can take a while on big playlists, so wait for that, not just
-      // a few seconds like the channel filters (Pluto TV and so on) need.
-      if ((busy && waited < const Duration(seconds: 25)) ||
-          (channels.isEmpty && waited < const Duration(seconds: 4))) {
-        Future<void>.delayed(const Duration(milliseconds: 200), attempt);
+      final now = _vm.filteredChannels;
+      if (now.isEmpty) return;
+      final cells = _cellsForChannel(now[0].id);
+      if (_rowStates[0] != null && cells.isNotEmpty && !_cellsAreLoading(cells)) {
+        _selection = null;
+        _focusProgramFromChannel(0);
+      } else {
+        _focusChannelRow(0, animate: false);
+      }
+    }
+
+    void check() {
+      if (finished) return;
+      if (!mounted || run != _lennyJumpRun) {
+        finish();
         return;
       }
+      final focus = FocusManager.instance.primaryFocus;
+      if (!jumped &&
+          focus != null &&
+          focus != pressed &&
+          !_gridHasFocus &&
+          _filterFocusNodes.values.any((n) => n.hasFocus)) {
+        // Moved along the filters by choice.
+        finish();
+        return;
+      }
+      // Genre filters (Films, Sports, News...) fetch their programmes first;
+      // the jump waits for that however long it takes.
+      if (_vm.state != GuideState.ready) return;
+      final channels = _vm.filteredChannels;
       if (channels.isEmpty) {
+        finish();
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
             content: Text('No channels in this filter. Pick another one.'),
@@ -762,40 +797,31 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
         );
         return;
       }
+      if (jumped) {
+        // Rows can rebuild as programmes arrive and drop the focus: put it
+        // back on the top channel if it fell off the grid.
+        if (!_gridHasFocus &&
+            !_filterFocusNodes.values.any((n) => n.hasFocus)) {
+          focusTop();
+        }
+        return;
+      }
+      jumped = true;
       _scrollToRow(0, animate: false);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || run != _lennyJumpRun) return;
-        final cells = _cellsForChannel(channels[0].id);
-        if (_rowStates[0] != null && cells.isNotEmpty && !_cellsAreLoading(cells)) {
-          _selection = null;
-          _focusProgramFromChannel(0);
-        } else {
-          _focusChannelRow(0, animate: false);
-        }
-        // The rows can rebuild once the programmes arrive and drop the
-        // focus, so check again shortly and move it once more if needed.
-        for (final ms in const [700, 1500, 3000]) {
-          Future<void>.delayed(Duration(milliseconds: ms), () {
-            if (!mounted || run != _lennyJumpRun || _gridHasFocus) return;
-            // Back on the filters by choice: leave the focus there.
-            if (_filterFocusNodes.values.any((n) => n.hasFocus)) return;
-            final now = _vm.filteredChannels;
-            if (now.isEmpty) return;
-            final later = _cellsForChannel(now[0].id);
-            if (_rowStates[0] != null &&
-                later.isNotEmpty &&
-                !_cellsAreLoading(later)) {
-              _focusProgramFromChannel(0);
-            } else {
-              _focusChannelRow(0, animate: false);
-            }
-          });
-        }
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => focusTop());
+      // Keep watching for a few seconds in case the rows rebuild.
+      giveUp?.cancel();
+      giveUp = Timer(const Duration(seconds: 4), finish);
+      for (final ms in const [700, 1500, 3000]) {
+        Future<void>.delayed(Duration(milliseconds: ms), check);
+      }
     }
 
+    onChange = check;
+    _vm.addListener(onChange);
+    giveUp = Timer(const Duration(seconds: 90), finish);
     // Give the filter a beat to start its fetch before looking.
-    Future<void>.delayed(const Duration(milliseconds: 250), attempt);
+    Future<void>.delayed(const Duration(milliseconds: 250), check);
   }
 
   /// Moves within the controls row, refusing a move off either end.
