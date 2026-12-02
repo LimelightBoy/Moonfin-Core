@@ -89,6 +89,22 @@ object LennySmb {
             .sorted()
     }
 
+    /** Writes a small text file (Lenny's settings backup). */
+    fun writeText(nas: LennyNas, relative: String, text: String) {
+        if (relative.contains("..")) throw IllegalArgumentException("Bad path")
+        val f = file(nas, relative)
+        f.parent?.let { parent -> SmbFile(parent, context(nas)).let { if (!it.exists()) it.mkdirs() } }
+        f.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+    }
+
+    /** Reads a small text file, or null if it isn't there. */
+    fun readText(nas: LennyNas, relative: String): String? {
+        if (relative.contains("..")) return null
+        val f = file(nas, relative)
+        if (!f.exists()) return null
+        return f.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+    }
+
     /** Checks the login and folder, creating the folder if needed. */
     fun test(nas: LennyNas): String? = try {
         val root = SmbFile(nas.root, context(nas))

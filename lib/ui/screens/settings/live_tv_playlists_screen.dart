@@ -30,6 +30,8 @@ import '../../../data/services/plus_startup.dart';
 import '../../theme/app_theme_controller.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../data/services/plus_trending.dart';
+import '../../../data/services/plus_country.dart';
+import '../../../data/services/plus_backup.dart';
 import '../../../data/services/plus_streaming.dart';
 
 /// Lenny's own settings: Live TV playlists, games, library scans, phone
@@ -541,6 +543,53 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                   if (mounted) setState(() {});
                 },
               ),
+            _header('Settings backup'),
+            ListTile(
+              leading: const Icon(Icons.backup_rounded),
+              title: const Text('Back up Lenny settings to the NAS now'),
+              subtitle: const Text(
+                'Lenny does this by itself every half hour when something '
+                'changes. It saves your TMDB key, playlists, starred channels, '
+                'favourites, websites and other Lenny choices.',
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final error = await PlusBackup.backup(force: true);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(error ?? 'Lenny settings backed up to the NAS.'),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_backup_restore_rounded),
+              title: const Text('Restore Lenny settings from the NAS'),
+              subtitle: const Text(
+                'Puts back everything from the last backup. Restart Lenny afterwards.',
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  final count = await PlusBackup.restore();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Restored $count settings. Restart Lenny to see them all.',
+                      ),
+                    ),
+                  );
+                } catch (e) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '$e'.replaceFirst('Bad state: ', ''),
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
             _header('Trending tab'),
             FutureBuilder<Set<String>>(
               future: PlusTrending.off(),
@@ -575,20 +624,29 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               },
             ),
             _header('Live TV channels'),
-            SwitchListTile(
-              title: const Text('UK and US channels only'),
-              subtitle: const Text(
-                "Hides playlist channels from other countries. Channels that "
-                "don't say where they're from stay.",
+            for (final mode in PlusChannelCountries.values)
+              RadioListTile<PlusChannelCountries>(
+                value: mode,
+                groupValue: PlusCountry.instance.mode,
+                title: Text(switch (mode) {
+                  PlusChannelCountries.matchVpn => 'Match my VPN',
+                  PlusChannelCountries.ukUs => 'UK and US',
+                  PlusChannelCountries.all => 'All countries',
+                }),
+                subtitle: Text(switch (mode) {
+                  PlusChannelCountries.matchVpn =>
+                    'Only channels from the country your connection is in'
+                        '${PlusCountry.instance.country.value == null ? '' : ' (now ${PlusCountry.countryName(PlusCountry.instance.country.value!)})'}. '
+                        "Channels that don't say where they're from stay.",
+                  PlusChannelCountries.ukUs => 'UK and US channels, whatever the VPN.',
+                  PlusChannelCountries.all => 'Every channel in your playlists.',
+                }),
+                onChanged: (m) async {
+                  if (m == null) return;
+                  await PlusCountry.instance.setMode(m);
+                  if (mounted) setState(() {});
+                },
               ),
-              value: plexIptvUkUsOnly,
-              onChanged: (on) async {
-                plexIptvUkUsOnly = on;
-                final p = await SharedPreferences.getInstance();
-                await p.setBool(PlusStartup.ukUsOnlyKey, on);
-                if (mounted) setState(() {});
-              },
-            ),
             _header('Connection'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),

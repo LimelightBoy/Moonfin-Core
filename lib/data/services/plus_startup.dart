@@ -10,7 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_presets.dart';
 import '../../ui/widgets/plus/plus_fix_guide_dialog.dart';
-import 'package:server_plex/server_plex.dart' show plexIptvUkUsOnly;
+import 'plus_backup.dart';
+import 'plus_country.dart';
 
 /// Lenny: start-up bits that must be ready before the first screen. Keeps the
 /// folder for saved channel lists and guides, empties it after an update so
@@ -53,9 +54,6 @@ class PlusStartup {
   static const _startKey = 'plus_last_start_ms_v2';
   static const _allKey = 'plus_last_all_loaded_ms';
 
-  /// Lenny: show only UK and US playlist channels in Live TV.
-  static const ukUsOnlyKey = 'lenny_uk_us_only';
-
   static Future<void> init() async {
     try {
       final status = await rootBundle.loadString(
@@ -65,10 +63,8 @@ class PlusStartup {
     } catch (_) {}
     if (kIsWeb) return;
     await PlusFixGuideDialog.loadOverrides();
-    try {
-      final p = await SharedPreferences.getInstance();
-      plexIptvUkUsOnly = p.getBool(ukUsOnlyKey) ?? true;
-    } catch (_) {}
+    await PlusCountry.instance.init();
+    PlusBackup.start();
     try {
       final support = await getApplicationSupportDirectory();
       final dir = Directory('${support.path}/lenny_cache');

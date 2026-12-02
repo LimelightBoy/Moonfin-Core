@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
 
 /// Lenny: a website inside the app, driven with the TV remote. The arrows
@@ -29,8 +30,10 @@ class PlusWebScreen extends StatefulWidget {
     required String title,
     bool showVpnChip = false,
   }) {
-    return Navigator.of(context).push(
+    // Lenny: over everything (the top bar and menus too), full screen.
+    return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
+        fullscreenDialog: true,
         builder: (_) =>
             PlusWebScreen(url: url, title: title, showVpnChip: showVpnChip),
       ),
@@ -117,10 +120,12 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   void initState() {
     super.initState();
     _hideBarSoon();
+    SystemUi.hold(this);
   }
 
   @override
   void dispose() {
+    SystemUi.release(this);
     _barTimer?.cancel();
     _focus.dispose();
     super.dispose();
@@ -257,6 +262,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                 child: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(widget.url)),
                   initialSettings: InAppWebViewSettings(
+                    iframeAllowFullscreen: true,
                     javaScriptEnabled: true,
                     mediaPlaybackRequiresUserGesture: false,
                     allowsInlineMediaPlayback: true,

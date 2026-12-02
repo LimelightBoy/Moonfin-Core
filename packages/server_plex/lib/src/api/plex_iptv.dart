@@ -106,8 +106,9 @@ Future<void> plexIptvRememberWatched(PlexIptvStore store, String channelId) {
 /// A channel name reduced to what tells channels apart, so the same channel
 /// from two services or two lists matches: "BBC News (720p)" and "bbc news"
 /// both become "bbcnews".
-/// Lenny: only UK and US channels in Live TV. Set by the app.
-bool plexIptvUkUsOnly = true;
+/// Lenny: only playlist channels from these countries (lower-case codes,
+/// "gb" and "uk" both mean the UK). Null shows every country. Set by the app.
+Set<String>? plexIptvCountries = const {'gb', 'uk', 'us'};
 
 /// The same channel's key whatever its quality label, so "BBC One HD" and
 /// "BBC One" count as one channel.
@@ -320,11 +321,10 @@ const _foreignWords = [
 bool plexIptvLooksEnglish(Map<String, dynamic> channel) {
   final country = '${channel['PlusCountry'] ?? ''}'.toLowerCase();
   if (country.isNotEmpty && !_englishCountries.contains(country)) return false;
-  // Lenny: only UK and US channels, unless turned off in settings. Channels
+  // Lenny: only channels from the chosen countries (see plexIptvCountries). Channels
   // that don't say where they're from are kept.
-  if (plexIptvUkUsOnly &&
-      country.isNotEmpty &&
-      !const {'gb', 'uk', 'us'}.contains(country)) {
+  final allowed = plexIptvCountries;
+  if (allowed != null && country.isNotEmpty && !allowed.contains(country)) {
     return false;
   }
   final text =

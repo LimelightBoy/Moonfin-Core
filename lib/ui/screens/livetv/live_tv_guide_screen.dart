@@ -48,6 +48,7 @@ import 'guide/guide_layout_profile.dart';
 import 'guide/guide_selection.dart';
 import 'guide/guide_window.dart';
 import 'live_tv_channel_player_loader.dart';
+import '../../../data/services/plus_country.dart';
 
 // Start fetching the next batch of channel programs this many rows before the
 // lazily-loaded edge, so rows are usually populated by the time they're visible.
@@ -255,6 +256,9 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     );
     _vm.addListener(_onChanged);
     userDataSync.addListener(_vm.syncChannelUserData);
+    // Lenny: channels follow the VPN's country.
+    PlusCountry.instance.country.addListener(_lennyCountryChanged);
+    unawaited(PlusCountry.instance.checkIfStale());
     widget.backController?._onBackPressed = _consumeBackIfExploring;
     WidgetsBinding.instance.addObserver(this);
     _mobileView = _prefs.get(UserPreferences.epgMobileView);
@@ -738,6 +742,21 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   /// this waits for the guide to settle and checks the focus really landed.
   int _lennyJumpRun = 0;
 
+  void _lennyCountryChanged() {
+    if (!mounted ||
+        PlusCountry.instance.mode != PlusChannelCountries.matchVpn) {
+      return;
+    }
+    final code = PlusCountry.instance.country.value;
+    if (code == null) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text('Showing ${PlusCountry.countryName(code)} channels.'),
+      ),
+    );
+    unawaited(_vm.load());
+  }
+
   void _lennyJumpToTopChannel() {
     final run = ++_lennyJumpRun;
     // The filter that was pressed. If the viewer moves off it themselves
@@ -992,6 +1011,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     _focusedProgram.dispose();
     _focusedChannel.dispose();
     _channelRailFocused.dispose();
+    PlusCountry.instance.country.removeListener(_lennyCountryChanged);
     super.dispose();
   }
 

@@ -526,6 +526,17 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                             org.moonfin.androidtv.lenny.LennySmb.delete(it, call.argument<String>("path") ?: "")
                         } ?: false
                         "playUrl" -> nas()?.let { rec.nasUrl(it, call.argument<String>("path") ?: "") }
+                        "writeText" -> nas()?.let {
+                            org.moonfin.androidtv.lenny.LennySmb.writeText(
+                                it,
+                                call.argument<String>("path") ?: "",
+                                call.argument<String>("text") ?: "",
+                            )
+                            true
+                        } ?: false
+                        "readText" -> nas()?.let {
+                            org.moonfin.androidtv.lenny.LennySmb.readText(it, call.argument<String>("path") ?: "")
+                        }
                         "watch" -> rec.watch(
                             call.argument<String>("url") ?: "",
                             call.argument<Int>("minutes") ?: 90,
