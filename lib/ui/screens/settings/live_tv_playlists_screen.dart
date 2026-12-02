@@ -349,10 +349,12 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               'Free from themoviedb.org: sign up, then Settings, then API. '
               'Copy the "API Key", not the read access token.',
             ),
-            TextField(
+            PlusTvField(
               controller: key,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'API key'),
+              label: 'API key',
+              // OK or Done on the keyboard saves straight away.
+              onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
             ),
           ],
         ),
