@@ -693,10 +693,27 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                       : 'Checking channels… ${running.$1} of ${running.$2}',
                 ),
                 subtitle: running == null
-                    ? const Text(
-                        'Tries every playlist channel and hides the ones that '
-                        "won't play from here (with your VPN as it is now). "
-                        'Favourites are never hidden. Runs weekly by itself.',
+                    ? FutureBuilder<DateTime?>(
+                        future: PlusChannelCheck.lastRun(),
+                        builder: (context, snap) {
+                          final at = snap.data;
+                          String when() {
+                            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                              'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                            final t = at!.toLocal();
+                            final hh = t.hour.toString().padLeft(2, '0');
+                            final mm = t.minute.toString().padLeft(2, '0');
+                            return '${days[t.weekday - 1]} ${t.day} ${months[t.month - 1]} at $hh:$mm';
+                          }
+
+                          return Text(
+                            '${at == null ? 'Not checked yet.' : 'Last checked ${when()}.'} '
+                            'Tries every playlist channel and hides the ones that '
+                            "won't play from here (with your VPN as it is now). "
+                            'Favourites are never hidden. Runs weekly by itself.',
+                          );
+                        },
                       )
                     : LinearProgressIndicator(
                         value: running.$2 == 0 ? null : running.$1 / running.$2,
