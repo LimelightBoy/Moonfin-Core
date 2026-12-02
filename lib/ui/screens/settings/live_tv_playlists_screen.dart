@@ -805,7 +805,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.settings_input_hdmi),
-              title: const Text('HDMI split screen test'),
+              title: const Text('Split screen'),
               subtitle: const Text(
                 'Checks whether this TV lets Lenny show your console or PC '
                 'next to a video',

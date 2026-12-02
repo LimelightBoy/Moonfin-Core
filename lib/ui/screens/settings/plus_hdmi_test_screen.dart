@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import '../../widgets/plus/plus_tv_field.dart';
 
 /// Lenny: checks whether this TV lets an app show one of its HDMI inputs,
 /// next to a video playing in Lenny, before building full split screen.
@@ -126,9 +127,13 @@ class _PlusHdmiTestScreenState extends State<PlusHdmiTestScreen> {
   @override
   Widget build(BuildContext context) {
     final picked = _picked;
-    return Scaffold(
-      appBar: AppBar(title: const Text('HDMI split screen test')),
-      body: picked == null ? _picker() : _test(picked),
+    // Lenny: the orange highlight, so the remote's position shows.
+    return Theme(
+      data: plusFocusTheme(context),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Split screen')),
+        body: picked == null ? _picker() : _test(picked),
+      ),
     );
   }
 
