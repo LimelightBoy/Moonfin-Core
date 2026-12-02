@@ -2,6 +2,11 @@
 <h3 align="center">Premium Jellyfin, Emby, Plex & Silo client for mobile, tablet, desktop, TV, and web</h3>
 
 ---
+
+> **Lenny shortcuts**
+> - [Latest Lenny release](https://github.com/LimelightBoy/Moonfin-Core/releases/latest): install Lenny.apk.
+> - [Firefox for Android](https://ftp.mozilla.org/pub/fenix/releases/) (to test CBS playback): open the highest version number, then android, then the folder ending armeabi-v7a, and pick the .apk file.
+
 <p align="center">
   <img width="1920" height="1080" alt="moonfin_1920x1080" src="https://github.com/user-attachments/assets/b1d9c7d8-f113-457d-ab5c-1600bbd0600a" />
 </p>
