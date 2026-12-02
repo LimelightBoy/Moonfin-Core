@@ -106,6 +106,13 @@ Future<void> plexIptvRememberWatched(PlexIptvStore store, String channelId) {
 /// A channel name reduced to what tells channels apart, so the same channel
 /// from two services or two lists matches: "BBC News (720p)" and "bbc news"
 /// both become "bbcnews".
+/// Lenny: playlist channels (by key) whose streams failed "Check channels".
+/// Hidden from Live TV unless [plexIptvShowDead]; favourites always show.
+Set<String> plexIptvDeadChannels = {};
+
+/// Lenny: show channels that failed "Check channels" anyway.
+bool plexIptvShowDead = false;
+
 /// Lenny: only playlist channels from these countries (lower-case codes,
 /// "gb" and "uk" both mean the UK). Null shows every country. Set by the app.
 Set<String>? plexIptvCountries = const {'gb', 'uk', 'us'};

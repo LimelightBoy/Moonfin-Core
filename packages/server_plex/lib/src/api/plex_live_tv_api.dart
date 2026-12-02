@@ -298,8 +298,14 @@ class PlexLiveTvApi implements LiveTvApi {
   Future<List<Map<String, dynamic>>> _iptvChannels() async {
     final iptv = _iptv;
     if (iptv == null) return const [];
+    final favourites = iptv.store.favoriteChannels();
+    bool hide(PlexIptvChannel channel) =>
+        !plexIptvShowDead &&
+        plexIptvDeadChannels.contains(channel.key) &&
+        !favourites.contains(_channelId(plexIptvSource, channel.key));
     return [
       for (final channel in await iptv.channels())
+        if (!hide(channel))
         {
           'Id': _channelId(plexIptvSource, channel.key),
           // The flag of the channel's country leads its name in the guide.

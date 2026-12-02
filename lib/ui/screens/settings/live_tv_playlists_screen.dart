@@ -32,6 +32,7 @@ import '../../../preference/preference_constants.dart';
 import '../../../data/services/plus_trending.dart';
 import '../../../data/services/plus_country.dart';
 import '../../../data/services/plus_backup.dart';
+import '../../../data/services/plus_channel_check.dart';
 import '../../../data/services/plus_streaming.dart';
 
 /// Lenny's own settings: Live TV playlists, games, library scans, phone
@@ -647,6 +648,50 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                   if (mounted) setState(() {});
                 },
               ),
+            ValueListenableBuilder<(int, int)?>(
+              valueListenable: PlusChannelCheck.progress,
+              builder: (context, running, _) => ListTile(
+                leading: const Icon(Icons.fact_check_rounded),
+                title: Text(
+                  running == null
+                      ? 'Check channels'
+                      : 'Checking channels… ${running.$1} of ${running.$2}',
+                ),
+                subtitle: running == null
+                    ? const Text(
+                        'Tries every playlist channel and hides the ones that '
+                        "won't play from here (with your VPN as it is now). "
+                        'Favourites are never hidden. Runs weekly by itself.',
+                      )
+                    : LinearProgressIndicator(
+                        value: running.$2 == 0 ? null : running.$1 / running.$2,
+                      ),
+                onTap: running != null
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final result = await PlusChannelCheck.run();
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              result == null
+                                  ? 'No playlist channels to check.'
+                                  : '${result.$1} channels work. '
+                                        '${result.$2} were hidden.',
+                            ),
+                          ),
+                        );
+                      },
+              ),
+            ),
+            SwitchListTile(
+              title: const Text('Show channels that failed the check'),
+              value: plexIptvShowDead,
+              onChanged: (on) async {
+                await PlusChannelCheck.setShowHidden(on);
+                if (mounted) setState(() {});
+              },
+            ),
             _header('Connection'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'plus_presets.dart';
 import '../../ui/widgets/plus/plus_fix_guide_dialog.dart';
 import 'plus_backup.dart';
+import 'plus_channel_check.dart';
 import 'plus_country.dart';
 
 /// Lenny: start-up bits that must be ready before the first screen. Keeps the
@@ -65,6 +66,7 @@ class PlusStartup {
     await PlusFixGuideDialog.loadOverrides();
     await PlusCountry.instance.init();
     PlusBackup.start();
+    await PlusChannelCheck.init();
     try {
       final support = await getApplicationSupportDirectory();
       final dir = Directory('${support.path}/lenny_cache');

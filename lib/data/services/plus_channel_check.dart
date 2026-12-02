@@ -1,0 +1,150 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:server_plex/server_plex.dart'
+    show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'plus_plex.dart';
+
+/// Lenny: "Check channels". Tries the first few seconds of every playlist
+/// channel's stream from the TV (so through the VPN, if it's on) and hides
+/// the ones that don't start. Favourites are never hidden. Runs once a week
+/// by itself, or from the button in Settings, Lenny.
+class PlusChannelCheck {
+  PlusChannelCheck._();
+
+  static const _deadKey = 'lenny_dead_channels';
+  static const _showKey = 'lenny_show_dead_channels';
+  static const _atKey = 'lenny_channel_check_at';
+
+  /// Progress of a running check: (checked, total), or null when idle.
+  static final ValueNotifier<(int, int)?> progress =
+      ValueNotifier<(int, int)?>(null);
+
+  static final _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 10),
+      followRedirects: true,
+      maxRedirects: 5,
+      responseType: ResponseType.bytes,
+      validateStatus: (s) => s != null && s < 400,
+      headers: {
+        'User-Agent':
+            'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+      },
+    ),
+  );
+
+  static Future<void> init() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      plexIptvDeadChannels = (p.getStringList(_deadKey) ?? const []).toSet();
+      plexIptvShowDead = p.getBool(_showKey) ?? false;
+      final at = p.getInt(_atKey) ?? 0;
+      final due = DateTime.now().millisecondsSinceEpoch - at >
+          const Duration(days: 7).inMilliseconds;
+      // Weekly, well after start-up so it never slows the app opening.
+      if (due) {
+        unawaited(Future<void>.delayed(const Duration(minutes: 5), run));
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> setShowHidden(bool show) async {
+    plexIptvShowDead = show;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_showKey, show);
+  }
+
+  static Future<DateTime?> lastRun() async {
+    final p = await SharedPreferences.getInstance();
+    final at = p.getInt(_atKey);
+    return at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
+  }
+
+  /// Checks every playlist channel. Returns (working, not working), or null
+  /// if a check is already running or there are no playlist channels.
+  static Future<(int, int)?> run() async {
+    if (progress.value != null) return null;
+    final iptv = plusPlex()?.iptv;
+    if (iptv == null) return null;
+    List<PlexIptvChannel> channels;
+    try {
+      channels = await iptv.channels();
+    } catch (_) {
+      return null;
+    }
+    if (channels.isEmpty) return null;
+    progress.value = (0, channels.length);
+    final dead = <String>{};
+    var done = 0;
+    var next = 0;
+    Future<void> worker() async {
+      while (next < channels.length) {
+        final channel = channels[next++];
+        final url = channel.url;
+        if (url.isEmpty || !await _works(url)) dead.add(channel.key);
+        done++;
+        progress.value = (done, channels.length);
+      }
+    }
+
+    try {
+      await Future.wait([for (var i = 0; i < 6; i++) worker()]);
+      // A check where nearly everything failed means the connection was
+      // down, not the channels: keep the old results.
+      if (dead.length < channels.length * 0.9) {
+        plexIptvDeadChannels = dead;
+        final p = await SharedPreferences.getInstance();
+        await p.setStringList(_deadKey, dead.toList());
+        await p.setInt(_atKey, DateTime.now().millisecondsSinceEpoch);
+      }
+      return (channels.length - dead.length, dead.length);
+    } finally {
+      progress.value = null;
+    }
+  }
+
+  static Future<Response<List<int>>> _get(String url, {bool range = true}) =>
+      _dio.get<List<int>>(
+        url,
+        options: Options(
+          headers: range ? {'Range': 'bytes=0-262143'} : null,
+        ),
+      );
+
+  /// True if the stream starts: a playlist that leads to real video, or
+  /// video bytes straight away.
+  static Future<bool> _works(String url, [int depth = 0]) async {
+    try {
+      Response<List<int>> r;
+      try {
+        r = await _get(url);
+      } on DioException {
+        r = await _get(url, range: false);
+      }
+      final bytes = r.data ?? const <int>[];
+      if (bytes.isEmpty) return false;
+      final head = utf8.decode(
+        bytes.length > 8192 ? bytes.sublist(0, 8192) : bytes,
+        allowMalformed: true,
+      );
+      if (!head.contains('#EXTM3U')) return true;
+      // An HLS playlist: follow it to the next playlist or first segment.
+      if (depth >= 2) return true;
+      final line = head
+          .split('\n')
+          .map((l) => l.trim())
+          .firstWhere((l) => l.isNotEmpty && !l.startsWith('#'), orElse: () => '');
+      if (line.isEmpty) return false;
+      return _works(r.realUri.resolve(line).toString(), depth + 1);
+    } catch (_) {
+      return false;
+    }
+  }
+}
