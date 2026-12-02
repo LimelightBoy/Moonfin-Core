@@ -566,6 +566,24 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     result.success(null)
                 }
                 // Lenny: ms since Android started the app, for the start-up timer.
+                "lennyGeckoOpen" -> {
+                    // Lenny: CBS in Mozilla's engine, which plays protected video.
+                    // It needs Android 8; older devices use the built-in browser.
+                    if (android.os.Build.VERSION.SDK_INT < 26) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = android.content.Intent(
+                            this, org.moonfin.androidtv.lenny.LennyGeckoActivity::class.java,
+                        )
+                        intent.putExtra("url", call.argument<String>("url"))
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
                 "lennyAppArt" -> {
                     // Lenny: the installed app's own TV banner, else its icon.
                     val pkgs = call.argument<List<String>>("packages") ?: emptyList()

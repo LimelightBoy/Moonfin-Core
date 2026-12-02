@@ -18,6 +18,9 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <uses-feature android:name="android.software.leanback" android:required="false"/>
+        <!-- Lenny: GeckoView (CBS browser) needs Android 8; older devices fall back to the built-in browser. -->
+    <uses-sdk tools:overrideLibrary="org.mozilla.geckoview" />
+
     <application
         android:label="${appName}"
         android:name=".MoonfinApplication"
@@ -67,6 +70,11 @@
              9-minute background work limit. A transcode has no declared
              length, so it runs on an in-process engine under Moonfin's own
              foreground notification instead. -->
+        <activity
+            android:name="org.moonfin.androidtv.lenny.LennyGeckoActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <service
             android:name="org.moonfin.androidtv.lenny.LennyRecordService"
             android:exported="false"

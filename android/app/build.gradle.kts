@@ -151,6 +151,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     // Lenny: recordings to the NAS over SMB.
     implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
+    // Lenny: Mozilla's browser engine, which plays protected video (CBS).
+    implementation("org.mozilla.geckoview:geckoview:+")
 }
 
 val flutterApkOutputDir = layout.buildDirectory.dir("app/outputs/flutter-apk")
