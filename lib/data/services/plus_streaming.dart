@@ -234,7 +234,13 @@ Future<String> openPlusStreamingApp(
 
 /// Lenny: the streaming services the viewer pays for. Only these get "Watch
 /// on" buttons; others are mentioned as "Also on".
-const plusMyServiceNames = ['Netflix', 'Prime Video', 'Apple TV', 'Disney+'];
+const plusMyServiceNames = [
+  'Netflix',
+  'Prime Video',
+  'Apple TV',
+  'Disney+',
+  'Tubi',
+];
 
 /// Which of the viewer's services a TMDB provider is, by its name (TMDB lists
 /// "Netflix Standard with Ads", "Amazon Prime Video" and so on).
