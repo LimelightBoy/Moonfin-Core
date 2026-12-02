@@ -711,6 +711,7 @@ class HomeViewModel extends ChangeNotifier {
       }
 
       _loadDeferredSection = loadConfigItem;
+      PlusStartup.beginRows(sectionsToLoad.length);
       await mapBounded<HomeSectionConfig, void>(
         sectionsToLoad,
         3,
@@ -722,6 +723,7 @@ class HomeViewModel extends ChangeNotifier {
         },
       );
 
+      PlusStartup.setStatus('Lenny rows', 0.9);
       await _addLennyRows();
       _saveRowCache();
       _topShelf.update(_rows);

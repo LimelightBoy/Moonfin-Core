@@ -27,6 +27,11 @@ class PlusStartup {
 
   /// Starts the start-up clock. Call first thing in main().
   static void begin() {
+    // The bar never outstays a minute, whatever happens (a sign-in screen,
+    // no server).
+    Future<void>.delayed(const Duration(seconds: 60), () {
+      if (!_allMarked) status.value = null;
+    });
     if (!_clock.isRunning) _clock.start();
   }
 
@@ -105,8 +110,35 @@ class PlusStartup {
   static int _slowestMs = 0;
   static const _slowKey = 'plus_last_slowest_row';
 
+  /// Lenny: what's loading while the app opens, and how far along it is
+  /// (0 to 1), for the bar at the top. Null once everything has loaded.
+  static final ValueNotifier<(String, double)?> status =
+      ValueNotifier<(String, double)?>(('Connecting to Plex', 0.08));
+  static int _rowsTotal = 0;
+  static int _rowsDone = 0;
+
+  static void setStatus(String label, double progress) {
+    if (_allMarked) return;
+    status.value = (label, progress);
+  }
+
+  /// Home is about to load [count] sections.
+  static void beginRows(int count) {
+    if (_allMarked) return;
+    _rowsTotal = count;
+    _rowsDone = 0;
+    status.value = ('Loading Home', 0.25);
+  }
+
   /// Notes how long one Home section took to load.
   static void noteRow(String name, int ms) {
+    if (!_allMarked && _rowsTotal > 0) {
+      _rowsDone++;
+      status.value = (
+        'Home rows · $_rowsDone of $_rowsTotal',
+        0.25 + 0.6 * (_rowsDone / _rowsTotal).clamp(0, 1),
+      );
+    }
     if (_allMarked || ms <= _slowestMs) return;
     _slowestMs = ms;
     slowest.value = '${_rowName(name)} (${(ms / 1000).toStringAsFixed(1)}s)';
@@ -136,7 +168,12 @@ class PlusStartup {
   /// Called once every home row has finished loading.
   static Future<void> markAllLoaded() async {
     if (_allMarked) return;
+    status.value = ('Ready', 1);
     _allMarked = true;
+    Future<void>.delayed(
+      const Duration(milliseconds: 1200),
+      () => status.value = null,
+    );
     if (!_marked) await markHomeShown();
     final ms = await _sinceOpened();
     lastAllLoadedMs.value = ms;

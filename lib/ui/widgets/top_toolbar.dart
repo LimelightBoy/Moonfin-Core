@@ -57,6 +57,8 @@ import '../../util/focus/input_mode_tracker.dart';
 import '../navigation/app_router.dart';
 import 'adaptive/sf_symbol.dart';
 import 'user_avatar_image.dart';
+import '../../data/services/plus_vpn.dart';
+import 'plus/plus_split_screen.dart';
 
 const _kToolbarHeightTV = 95.0;
 const _kToolbarHeightDesktop = 80.0;
@@ -859,6 +861,72 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     );
   }
 
+  /// Lenny: the VPN and split screen buttons, on the right of the bar on
+  /// every screen that has it.
+  Widget _buildLennyEnd() {
+    if (!PlatformDetection.isTV) return const SizedBox.shrink();
+    return NavButtonStyle(
+      style: TopNavbarStyle.classic,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _orderButton(
+            order: 93,
+            child: ValueListenableBuilder<PlusConnection?>(
+              valueListenable: PlusVpn.instance.connection,
+              builder: (context, connection, _) {
+                final where = connection?.countryCode ?? connection?.country;
+                return ExpandableIconButton(
+                  key: const ValueKey('toolbar_lenny_vpn'),
+                  icon: Icons.vpn_lock_rounded,
+                  label: where == null
+                      ? 'VPN'
+                      : '${connection?.flag ?? ''} $where'
+                            '${connection?.vpn == true ? ' · VPN' : ''}'
+                            .trim(),
+                  baseColor: connection?.vpn == true
+                      ? const Color(0xFF7ED98F)
+                      : Colors.white.withValues(alpha: 0.85),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    final opened = await PlusVpn.instance.openExpressVpn();
+                    if (!opened) {
+                      messenger?.showSnackBar(
+                        const SnackBar(
+                          content: Text("ExpressVPN isn't installed on this device"),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
+          _orderButton(
+            order: 94,
+            child: ListenableBuilder(
+              listenable: PlusSplitScreen.instance,
+              builder: (context, _) => ExpandableIconButton(
+                key: const ValueKey('toolbar_lenny_split'),
+                icon: PlusSplitScreen.instance.active
+                    ? Icons.close_fullscreen_rounded
+                    : Icons.vertical_split_rounded,
+                label: PlusSplitScreen.instance.active
+                    ? 'End split screen'
+                    : 'Split screen',
+                baseColor: Colors.white.withValues(alpha: 0.85),
+                onPressed: () => unawaited(showPlusSplitScreenMenu(context)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTablineEnd({required bool showClock}) {
     final l10n = AppLocalizations.of(context);
     return NavButtonStyle(
@@ -867,6 +935,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildLennyEnd(),
           _orderButton(
             order: 95,
             child: ExpandableIconButton(
@@ -1273,8 +1342,10 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
           Center(child: _buildStart()),
           const SizedBox(width: 12),
           Expanded(child: _buildCenter()),
+          const SizedBox(width: 12),
+          _buildLennyEnd(),
           if (showClock && !isMobile) ...[
-            const SizedBox(width: 16),
+            const SizedBox(width: 8),
             Center(child: _buildEnd()),
           ],
           // Phones reach settings from the avatar.

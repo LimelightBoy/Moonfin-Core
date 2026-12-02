@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:server_plex/server_plex.dart' show plexIptvCountries;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'plus_vpn.dart';
+
 /// Which playlist channels Live TV shows.
 enum PlusChannelCountries {
   /// The country the connection appears to be in (the VPN's, when it's on).
@@ -113,6 +115,8 @@ class PlusCountry {
 
   /// Looks the connection's country up now.
   Future<String?> checkNow() {
+    // The VPN button in the top bar shows the same thing.
+    unawaited(PlusVpn.instance.refresh(force: true));
     return _checking ??= () async {
       try {
         final r = await _dio.get<String>(
