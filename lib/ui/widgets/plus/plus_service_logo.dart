@@ -107,34 +107,51 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
                 errorBuilder: (c, e, s) => const SizedBox.shrink(),
               );
         if (widget.showLabel) {
-          // Lenny: the full logo, never cropped, with the name underneath.
+          // Lenny: the logo fills the tile, with the name in a strip under it.
           final service = plusStreamingServiceNamed(widget.serviceName);
-          // The app's own artwork and colours, untouched; no card behind.
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-            child: Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(art.banner ? 6 : 12),
-                      child: image,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: art.banner
+                    ? SizedBox.expand(
+                        child: art.png != null
+                            ? Image.memory(
+                                art.png!,
+                                fit: BoxFit.cover,
+                                filterQuality: FilterQuality.medium,
+                                gaplessPlayback: true,
+                              )
+                            : image,
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: SizedBox.expand(
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(width: 256, height: 256, child: image),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                child: Text(
                   service == null ? widget.serviceName : plusServiceLabel(service),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         }
         // A TV banner fills the tile like a launcher card; a square icon or
