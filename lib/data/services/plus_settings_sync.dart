@@ -146,6 +146,32 @@ class PlusSettingsSync {
     };
   }
 
+  static bool _blank(String v) {
+    final t = v.trim();
+    return t.isEmpty || t == '[]' || t == '{}' || t == 'null';
+  }
+
+  /// Both TVs' copies of a list setting put together, or null when it isn't
+  /// a list (then the newer one wins as before).
+  static String? _merge(String mine, String theirs) {
+    try {
+      final a = jsonDecode(mine);
+      final b = jsonDecode(theirs);
+      if (a is List && b is List) {
+        final out = [...b];
+        final seen = {for (final x in b) jsonEncode(x)};
+        for (final x in a) {
+          if (seen.add(jsonEncode(x))) out.add(x);
+        }
+        return jsonEncode(out);
+      }
+      if (a is Map && b is Map) {
+        return jsonEncode({...a, ...b});
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<bool> _import(Map<dynamic, dynamic> json) async {
     final theirs = (json['changedAt'] as num?)?.toInt() ?? 0;
     if (_separate || theirs <= _changedAt) return false;
@@ -161,7 +187,23 @@ class PlusSettingsSync {
       if (plus is Map) {
         for (final p in _plusPrefs) {
           final value = plus[p.key];
-          if (value is String) await _prefs.set(p, value);
+          if (value is! String) continue;
+          final mine = _prefs.get(p);
+          // Lenny: a blank setting from the other TV never wipes one this
+          // TV has (that's how the TMDB key and favourites kept vanishing),
+          // and lists are merged rather than replaced.
+          if (_blank(value)) {
+            if (!_blank(mine)) continue;
+          } else if (!_blank(mine) &&
+              p.key == UserPreferences.plusIptvFavoriteChannels.key) {
+            // Starred channels from both TVs are kept.
+            final merged = _merge(mine, value);
+            if (merged != null) {
+              await _prefs.set(p, merged);
+              continue;
+            }
+          }
+          await _prefs.set(p, value);
         }
       }
       await _prefs.set(UserPreferences.plusSettingsChangedAt, theirs);

@@ -62,10 +62,33 @@ class PlusBackup {
   /// changed. Also restores straight away if the TV's settings look wiped.
   static void start() {
     unawaited(Future<void>.delayed(const Duration(seconds: 20), () async {
-      if (await _looksWiped()) await restore(onlyMissing: true);
+      try {
+        if (await _looksWiped()) await restore(onlyMissing: true);
+      } catch (_) {}
+      await _keyFromFile();
     }));
     unawaited(Future<void>.delayed(const Duration(minutes: 2), backup));
     _timer ??= Timer.periodic(const Duration(minutes: 30), (_) => backup());
+  }
+
+  /// A TMDB key in a text file called lenny-tmdb-key.txt in the NAS's Lenny
+  /// folder is picked up when the TV has none: a way in that needs no typing
+  /// on the TV at all.
+  static Future<void> _keyFromFile() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if ((p.getString('tmdbApiKey') ?? '').trim().isNotEmpty) return;
+      final nas = await PlusRecorder.instance.nas();
+      if (!nas.isSet) return;
+      final text = await _channel.invokeMethod<String>('readText', {
+        'nas': nas.toJson(),
+        'path': 'lenny-tmdb-key.txt',
+      });
+      final key = (text ?? '').replaceAll(RegExp(r'\s'), '');
+      if (RegExp(r'^[A-Za-z0-9._-]{16,400}$').hasMatch(key)) {
+        await p.setString('tmdbApiKey', key);
+      }
+    } catch (_) {}
   }
 
   static Future<bool> _looksWiped() async {

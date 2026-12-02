@@ -2,9 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../data/services/plus_favourites.dart';
+import '../../../data/services/plus_phone_keyboard.dart';
+import '../../../preference/user_preferences.dart';
 import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/plus_trending.dart';
 import '../../navigation/destinations.dart';
@@ -25,6 +29,13 @@ class _PlusTrendingScreenState extends State<PlusTrendingScreen> {
   Set<String> _off = {};
   DateTime? _at;
   bool _loaded = false;
+
+  bool get _hasKey =>
+      GetIt.instance.isRegistered<UserPreferences>() &&
+      GetIt.instance<UserPreferences>()
+          .get(UserPreferences.tmdbApiKey)
+          .trim()
+          .isNotEmpty;
 
   @override
   void initState() {
@@ -137,7 +148,9 @@ class _PlusTrendingScreenState extends State<PlusTrendingScreen> {
               ),
             ),
             Expanded(
-              child: services.isEmpty
+              child: services.isEmpty && !_hasKey
+                  ? _AddKeyHere(onAdded: () => unawaited(PlusTrending.refresh(force: true)))
+                  : services.isEmpty
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(40),
@@ -314,6 +327,85 @@ class _TrendingCardState extends State<_TrendingCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Lenny: with no TMDB key yet, Trending shows a code to scan: the key is
+/// pasted on the phone and saved straight onto the TV.
+class _AddKeyHere extends StatefulWidget {
+  const _AddKeyHere({required this.onAdded});
+
+  final VoidCallback onAdded;
+
+  @override
+  State<_AddKeyHere> createState() => _AddKeyHereState();
+}
+
+class _AddKeyHereState extends State<_AddKeyHere> {
+  StreamSubscription<Map<String, String>>? _sub;
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = PlusPhoneKeyboard.instance.added.stream.listen((added) {
+      if (added['kind'] == 'tmdb' && mounted) {
+        setState(() => _saved = true);
+        widget.onAdded();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sub?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_saved) {
+      return const Center(
+        child: Text(
+          "Key saved. Loading what's trending…",
+          style: TextStyle(color: Colors.white70, fontSize: 18),
+        ),
+      );
+    }
+    return Center(
+      child: ValueListenableBuilder<String?>(
+        valueListenable: PlusPhoneKeyboard.instance.url,
+        builder: (context, _, _) {
+          final link = PlusPhoneKeyboard.instance.addUrl('tmdb');
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (link != null)
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(10),
+                  child: QrImageView(data: link, size: 200),
+                ),
+              const SizedBox(width: 28),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Text(
+                  link == null
+                      ? "Trending needs your TMDB key. Lenny can't find its "
+                            'address on your home network yet, so check the TV '
+                            'is on Wi-Fi and come back in a moment.'
+                      : 'Trending needs your TMDB key.\n\nScan this with your '
+                            'phone, paste the key (themoviedb.org, Settings, '
+                            'API, "API Key") and press Save key. It goes '
+                            'straight onto the TV.',
+                  style: const TextStyle(color: Colors.white, fontSize: 18),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
