@@ -158,9 +158,11 @@ class PlusStartupBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<(String, double)?>(
-      valueListenable: PlusStartup.status,
-      builder: (context, status, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([PlusStartup.status, PlusStartup.notice]),
+      builder: (context, _) {
+        final startup = PlusStartup.status.value;
+        final status = startup ?? PlusStartup.notice.value;
         return Positioned(
           top: 14,
           left: 0,
@@ -206,11 +208,12 @@ class PlusStartupBar extends StatelessWidget {
                                 decoration: TextDecoration.none,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            if (status.$2 != null) const SizedBox(height: 8),
+                            if (status.$2 != null)
                             ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: TweenAnimationBuilder<double>(
-                                tween: Tween<double>(end: status.$2.clamp(0, 1).toDouble()),
+                                tween: Tween<double>(end: (status.$2 ?? 0).clamp(0, 1).toDouble()),
                                 duration: const Duration(milliseconds: 400),
                                 builder: (context, v, _) =>
                                     LinearProgressIndicator(

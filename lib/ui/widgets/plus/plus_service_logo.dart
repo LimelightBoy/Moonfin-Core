@@ -54,7 +54,7 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
       try {
         final r = await _channel.invokeMethod<Map<dynamic, dynamic>>(
           'lennyAppArt',
-          {'packages': service.packages},
+          {'packages': await plusServicePackages(service)},
         );
         final png = r?['png'];
         if (png is Uint8List && png.isNotEmpty) {

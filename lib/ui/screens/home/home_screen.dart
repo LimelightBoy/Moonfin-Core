@@ -6241,10 +6241,15 @@ class _ContentRowsState extends State<_ContentRows>
                     // since the panel under the row shows it.
                     title: isWatchingNow
                         ? item.name
+                        // Lenny: service tiles draw their own logo and name.
+                        : item.rawData['PlusExternal'] == 'service'
+                        ? null
                         : (isCarousel && row.rowType != HomeRowType.genres
                               ? null
                               : cardTitle),
-                    showLabel: !isWatchingNow && !isCarousel,
+                    showLabel: !isWatchingNow &&
+                        !isCarousel &&
+                        item.rawData['PlusExternal'] != 'service',
                     imageOverlays: row.id == 'lennyTop10'
                         ? [
                             ...mergedServerCountOverlays(context, item),

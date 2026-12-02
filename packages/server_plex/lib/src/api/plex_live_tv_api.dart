@@ -272,26 +272,41 @@ class PlexLiveTvApi implements LiveTvApi {
 
   /// Genres a channel's service files it under, reduced to the guide's own
   /// ones where they match.
+  /// Lenny: one tidy genre for a playlist channel's group, used by the Live
+  /// TV filters. Kids and Sports come first ("Kids Movies" is Kids, "Sports
+  /// News" is Sports), then every film channel is Movies.
   static String? _genre(String? group) {
     if (group == null || group.isEmpty) return null;
     final g = group.toLowerCase();
-    if (g.contains('movie') || g.contains('film')) return 'Movies';
-    if (g.contains('news')) return 'News';
-    if (g.contains('sport')) return 'Sports';
-    if (g.contains('kid') || g.contains('children') || g.contains('famil')) {
+    bool has(List<String> words) => words.any(g.contains);
+    if (has(['kid', 'children', 'cartoon', 'toon', 'junior', 'family'])) {
       return 'Kids';
     }
-    if (g.contains('music')) return 'Music';
-    if (g.contains('crime')) return 'True Crime';
-    if (g.contains('comedy')) return 'Comedy';
-    if (g.contains('docu') || g.contains('nature') || g.contains('science')) {
+    if (has(['sport', 'football', 'soccer', 'golf', 'racing', 'fight', 'wrestl', 'outdoor'])) {
+      return 'Sports';
+    }
+    if (has(['news', 'weather', 'opinion', 'politic', 'business'])) return 'News';
+    if (has(['movie', 'film', 'cinema'])) return 'Movies';
+    if (has(['horror', 'thriller', 'suspense'])) return 'Horror & Thrillers';
+    if (has(['sci-fi', 'scifi', 'sci fi', 'fantasy', 'space'])) return 'Sci-Fi';
+    if (has(['action', 'adventure'])) return 'Action';
+    if (has(['western'])) return 'Westerns';
+    if (has(['crime', 'mystery', 'detective', 'investigat'])) return 'True Crime';
+    if (has(['drama', 'soap', 'telenovela'])) return 'Drama';
+    if (has(['comedy', 'sitcom', 'laugh'])) return 'Comedy';
+    if (has(['anime'])) return 'Anime';
+    if (has(['game', 'gaming', 'esport'])) return 'Gaming';
+    if (has(['music', 'mtv', 'concert', 'radio'])) return 'Music';
+    if (has(['docu', 'nature', 'science', 'history', 'learn', 'education'])) {
       return 'Documentaries';
     }
-    if (g.contains('reality') || g.contains('food') || g.contains('living') ||
-        g.contains('travel') || g.contains('lifestyle')) {
+    if (has(['reality', 'food', 'cook', 'living', 'travel', 'lifestyle', 'home', 'garden', 'diy'])) {
       return 'Lifestyle';
     }
-    if (g.contains('classic') || g.contains('retro')) return 'Classic TV';
+    if (has(['classic', 'retro', 'nostalgia', '80s', '90s'])) return 'Classic TV';
+    if (has(['christmas', 'holiday', 'xmas'])) return 'Holiday';
+    if (has(['faith', 'relig', 'christian', 'gospel'])) return 'Faith';
+    if (has(['espa', 'latino', 'spanish', 'en español'])) return 'Spanish';
     return 'Entertainment';
   }
 

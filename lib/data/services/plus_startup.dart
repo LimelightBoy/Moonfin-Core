@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'dart:convert';
@@ -114,6 +115,22 @@ class PlusStartup {
   /// (0 to 1), for the bar at the top. Null once everything has loaded.
   static final ValueNotifier<(String, double)?> status =
       ValueNotifier<(String, double)?>(('Connecting to Plex', 0.08));
+  /// Lenny: other jobs shown in the same bar (Check channels), with an
+  /// optional progress (null hides the bar's progress line).
+  static final ValueNotifier<(String, double?)?> notice =
+      ValueNotifier<(String, double?)?>(null);
+  static Timer? _noticeTimer;
+
+  /// Shows [text] in the top bar; [progress] null for a plain notice, which
+  /// goes after [hideAfter] when given.
+  static void showNotice(String text, {double? progress, Duration? hideAfter}) {
+    _noticeTimer?.cancel();
+    notice.value = (text, progress);
+    if (hideAfter != null) {
+      _noticeTimer = Timer(hideAfter, () => notice.value = null);
+    }
+  }
+
   static int _rowsTotal = 0;
   static int _rowsDone = 0;
 

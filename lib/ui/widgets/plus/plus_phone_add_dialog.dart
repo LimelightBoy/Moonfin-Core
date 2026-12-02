@@ -49,8 +49,9 @@ class _PlusPhoneAddDialogState extends State<PlusPhoneAddDialog> {
   @override
   Widget build(BuildContext context) {
     final what = widget.kind == 'website' ? 'a website' : 'a playlist';
+    final tmdb = widget.kind == 'tmdb';
     return AlertDialog(
-      title: Text('Add $what from your phone'),
+      title: Text(tmdb ? 'Enter your TMDB key from your phone' : 'Add $what from your phone'),
       content: ValueListenableBuilder<String?>(
         valueListenable: PlusPhoneKeyboard.instance.url,
         builder: (context, _, _) {
@@ -72,8 +73,12 @@ class _PlusPhoneAddDialogState extends State<PlusPhoneAddDialog> {
               const SizedBox(width: 20),
               Flexible(
                 child: Text(
-                  'Scan this with your phone, paste the link there and press '
-                  'Add to Lenny. Your phone needs to be on the same Wi-Fi.\n\n$link',
+                  tmdb
+                      ? 'Scan this with your phone, paste your TMDB API key '
+                            'there and press Save key. Your phone needs to be '
+                            'on the same Wi-Fi.\n\n$link'
+                      : 'Scan this with your phone, paste the link there and press '
+                            'Add to Lenny. Your phone needs to be on the same Wi-Fi.\n\n$link',
                 ),
               ),
             ],

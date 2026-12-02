@@ -577,6 +577,36 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     result.success(null)
                 }
                 // Lenny: ms since Android started the app, for the start-up timer.
+                "lennyFindApp" -> {
+                    // Lenny: apps on the TV whose name matches, newest first
+                    // is fine; the first match wins.
+                    val names = (call.argument<List<String>>("names") ?: emptyList())
+                        .map { it.lowercase().trim() }
+                        .filter { it.isNotEmpty() }
+                    val found = LinkedHashSet<String>()
+                    for (category in listOf(
+                        android.content.Intent.CATEGORY_LEANBACK_LAUNCHER,
+                        android.content.Intent.CATEGORY_LAUNCHER,
+                    )) {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                            .addCategory(category)
+                        val apps = try {
+                            packageManager.queryIntentActivities(intent, 0)
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        for (info in apps) {
+                            val label = info.loadLabel(packageManager).toString().lowercase().trim()
+                            val pkg = info.activityInfo?.packageName ?: continue
+                            if (pkg == packageName) continue
+                            val hit = names.any { n ->
+                                if (n.length < 4) label == n else label == n || label.startsWith("$n ") || label.contains(n)
+                            }
+                            if (hit) found.add(pkg)
+                        }
+                    }
+                    result.success(found.toList())
+                }
                 "lennyAppArt" -> {
                     // Lenny: the installed app's own TV banner, else its icon.
                     val pkgs = call.argument<List<String>>("packages") ?: emptyList()

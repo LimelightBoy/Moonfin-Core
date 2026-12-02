@@ -433,7 +433,12 @@ class LiveTvGuideViewModel extends ChangeNotifier {
   /// The filters the guide offers
   /// ([FeatureDetector.supportsGuideCategoryFilters]).
   List<GuideFilter> get filters =>
-      _client.features.supportsGuideCategoryFilters
+      // Lenny: with playlist channels, Films, News, Sports, Kids and the
+      // rest come from the channels' own groups (instant, like Pluto TV), so
+      // the slow programme-based ones that duplicated them are left out.
+      _channels.any((c) => c.rawData['PlusGenre'] != null)
+      ? const [GuideFilter.all, GuideFilter.favorites]
+      : _client.features.supportsGuideCategoryFilters
       ? GuideFilter.values
       : const [
           GuideFilter.all,

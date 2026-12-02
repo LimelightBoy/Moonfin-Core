@@ -84,6 +84,18 @@ final plusExtraTrendingServices = <PlusStreamingService>[
     searchUrl: (t) => 'https://tubitv.com/search/${Uri.encodeComponent(t)}',
   ),
   PlusStreamingService(
+    name: 'Channel 4',
+    tmdbProvider: 103,
+    packages: const ['com.channel4.ondemand'],
+    searchUrl: (t) => 'https://www.channel4.com/search?q=${_q(t)}',
+  ),
+  PlusStreamingService(
+    name: 'Channel 5',
+    tmdbProvider: 333,
+    packages: const ['com.channel5.my5'],
+    searchUrl: (t) => 'https://www.channel5.com/search?q=${_q(t)}',
+  ),
+  PlusStreamingService(
     name: 'Shudder',
     tmdbProvider: 99,
     packages: const [
@@ -212,6 +224,47 @@ const _platform = MethodChannel('org.moonfin.androidtv/platform');
 /// Opens [service]'s app, on a search for [title] where the app takes one.
 /// Says how far it got: `search`, `app`, or `missing` when the app isn't
 /// installed.
+/// Lenny: other names a service's app goes by on the TV's home screen.
+const _plusAppNames = <String, List<String>>{
+  'Netflix': ['Netflix'],
+  'Prime Video': ['Prime Video', 'Amazon Prime Video'],
+  'Apple TV': ['Apple TV'],
+  'Disney+': ['Disney+', 'Disney Plus'],
+  'Tubi': ['Tubi', 'Tubi TV'],
+  'ITVX': ['ITVX', 'ITV Hub', 'ITV'],
+  'Channel 4': ['Channel 4', 'All 4', 'All4'],
+  'Channel 5': ['Channel 5', 'My5', '5'],
+  'Shudder': ['Shudder'],
+};
+
+final _plusFoundPackages = <String, Future<List<String>>>{};
+
+/// The service's app packages: any app on the TV with its name first (so a
+/// different package name for the TV version is still found), then the
+/// usual ones.
+Future<List<String>> plusServicePackages(PlusStreamingService service) {
+  return _plusFoundPackages.putIfAbsent(service.name, () async {
+    var found = <String>[];
+    if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) {
+      try {
+        found = [
+          for (final p
+              in await _platform.invokeMethod<List<dynamic>>('lennyFindApp', {
+                    'names': _plusAppNames[service.name] ?? [service.name],
+                  }) ??
+                  const [])
+            '$p',
+        ];
+      } catch (_) {}
+    }
+    return [
+      ...found,
+      for (final p in service.packages)
+        if (!found.contains(p)) p,
+    ];
+  });
+}
+
 Future<String> openPlusStreamingApp(
   PlusStreamingService service,
   String title,
@@ -221,7 +274,7 @@ Future<String> openPlusStreamingApp(
   }
   try {
     return await _platform.invokeMethod<String>('openStreamingApp', {
-          'packages': service.packages,
+          'packages': await plusServicePackages(service),
           'uris': [service.searchUrl(title)],
           'query': title,
         }) ??
@@ -241,6 +294,8 @@ const plusMyServiceNames = [
   'Disney+',
   'Tubi',
   'ITVX',
+  'Channel 4',
+  'Channel 5',
 ];
 
 /// Which of the viewer's services a TMDB provider is, by its name (TMDB lists
@@ -256,6 +311,12 @@ PlusStreamingService? plusServiceForProvider(String providerName) {
   if (n.contains('tubi')) return plusStreamingServiceNamed('Tubi');
   if (n.contains('itv')) return plusStreamingServiceNamed('ITVX');
   if (n.contains('shudder')) return plusStreamingServiceNamed('Shudder');
+  if (n.contains('channel 4') || n == 'all 4' || n.contains('all4')) {
+    return plusStreamingServiceNamed('Channel 4');
+  }
+  if (n.contains('channel 5') || n.contains('my5')) {
+    return plusStreamingServiceNamed('Channel 5');
+  }
   return null;
 }
 

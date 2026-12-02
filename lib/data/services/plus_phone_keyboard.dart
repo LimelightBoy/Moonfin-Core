@@ -6,7 +6,10 @@ import 'dart:math';
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../preference/user_preferences.dart';
 
 /// Lenny: type into the TV from a phone on the same Wi-Fi. The TV serves a
 /// small web page; whatever is typed there goes straight into the text box
@@ -105,9 +108,11 @@ class PlusPhoneKeyboard {
           ..headers.contentType = ContentType.html
           ..write(_page);
       } else if (path == '/$_token/add' && request.method == 'GET') {
-        final kind = request.uri.queryParameters['kind'] == 'website'
-            ? 'website'
-            : 'playlist';
+        final kind = switch (request.uri.queryParameters['kind']) {
+          'website' => 'website',
+          'tmdb' => 'tmdb',
+          _ => 'playlist',
+        };
         response
           ..headers.contentType = ContentType.html
           ..write(_addPage.replaceAll('__KIND__', kind));
@@ -120,8 +125,22 @@ class PlusPhoneKeyboard {
         } else {
           final json = jsonDecode(body) as Map;
           final link = '${json['url'] ?? ''}'.trim();
+          if (json['kind'] == 'tmdb') {
+            // Lenny: the TMDB key, saved straight away.
+            final key = link.replaceAll(RegExp(r'\s'), '');
+            if (!RegExp(r'^[A-Za-z0-9._-]{16,400}$').hasMatch(key)) {
+              response.statusCode = HttpStatus.badRequest;
+            } else {
+              final prefs = GetIt.instance<UserPreferences>();
+              await prefs.set(UserPreferences.tmdbApiKey, key);
+              added.add({'kind': 'tmdb', 'name': 'TMDB', 'url': key, 'guide': ''});
+            }
+          }
           final uri = Uri.tryParse(link);
-          if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+          if (json['kind'] == 'tmdb') {
+            // Handled above.
+          } else if (uri == null ||
+              !(uri.scheme == 'http' || uri.scheme == 'https')) {
             response.statusCode = HttpStatus.badRequest;
           } else {
             added.add({
@@ -215,13 +234,14 @@ button{margin-top:22px;width:100%;font-size:17px;font-weight:600;padding:14px;bo
 <button id="send">Add to Lenny</button><div id="done"></div>
 <script>
 const kind='__KIND__';
-document.getElementById('h').textContent=kind==='website'?'Add a website':'Add a playlist';
-document.getElementById('p').textContent=kind==='website'?'It shows as a tile on your Lenny Home screen.':'Paste the playlist link, and its guide link if it has one.';
-if(kind==='website')document.getElementById('g').style.display='none';
+document.getElementById('h').textContent=kind==='website'?'Add a website':kind==='tmdb'?'Your TMDB key':'Add a playlist';
+document.getElementById('p').textContent=kind==='website'?'It shows as a tile on your Lenny Home screen.':kind==='tmdb'?'Paste the API Key from themoviedb.org (Settings, API). It is saved on your TV straight away.':'Paste the playlist link, and its guide link if it has one.';
+if(kind!=='playlist')document.getElementById('g').style.display='none';
+if(kind==='tmdb'){document.getElementById('name').style.display='none';document.querySelector('label[for=name]').style.display='none';document.querySelector('label[for=url]').textContent='API key';document.getElementById('url').placeholder='';document.getElementById('send').textContent='Save key';}
 document.getElementById('send').onclick=async()=>{
  const body={kind,name:document.getElementById('name').value,url:document.getElementById('url').value,guide:document.getElementById('guide').value};
  const r=await fetch(location.pathname,{method:'POST',body:JSON.stringify(body)});
- document.getElementById('done').textContent=r.ok?'Added. Check your TV.':'That link does not look right. It needs to start with http:// or https://';
+ document.getElementById('done').textContent=r.ok?(kind==='tmdb'?'Saved on your TV.':'Added. Check your TV.'):(kind==='tmdb'?'That key does not look right. Copy the API Key again.':'That link does not look right. It needs to start with http:// or https://');
  if(r.ok){document.getElementById('url').value='';document.getElementById('guide').value='';document.getElementById('name').value='';}
 };
 </script></body></html>''';

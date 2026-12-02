@@ -337,6 +337,41 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   }
 
   Future<void> _editTmdbKey() async {
+    // Lenny: the key comes from the phone, saved straight onto the TV;
+    // "Type on the TV" is still there as a fallback.
+    final fromPhone = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('TMDB API key'),
+        content: const Text(
+          'The easiest way is from your phone: scan a code, paste the key, '
+          'done. Or type it on the TV.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('tv'),
+            child: const Text('Type on the TV'),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop('phone'),
+            child: const Text('Use my phone'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || fromPhone == null) return;
+    if (fromPhone == 'phone') {
+      final added = await PlusPhoneAddDialog.show(context, 'tmdb');
+      if (added != null && mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('TMDB key saved.')),
+        );
+        unawaited(PlusTrending.refresh(force: true));
+      }
+      return;
+    }
     final key = TextEditingController(
       text: _prefs.get(UserPreferences.tmdbApiKey),
     );

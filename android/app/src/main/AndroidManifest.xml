@@ -184,5 +184,24 @@
         <package android:name="com.apple.atve.androidtv.appletv"/>
         <package android:name="com.apple.atve.amazon.appletv"/>
         <package android:name="com.apple.atve.androidphone"/>
+        <!-- Lenny: Tubi, ITVX, Channel 4, Channel 5 and Shudder. -->
+        <package android:name="com.tubitv"/>
+        <package android:name="com.tubitv.ott"/>
+        <package android:name="air.ITVMobilePlayer"/>
+        <package android:name="com.itv.itvx"/>
+        <package android:name="com.channel4.ondemand"/>
+        <package android:name="com.channel5.my5"/>
+        <package android:name="com.dramafever.shudder"/>
+        <package android:name="com.dramafever.shudder.androidtv"/>
+        <!-- Lenny: every app on the TV's home screen, so a service's app is
+             found by its name even when its package name is different. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
     </queries>
 </manifest>

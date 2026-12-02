@@ -8,6 +8,7 @@ import 'package:server_plex/server_plex.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_plex.dart';
+import 'plus_startup.dart';
 
 /// Lenny: "Check channels". Tries the first few seconds of every playlist
 /// channel's stream from the TV (so through the VPN, if it's on) and hides
@@ -81,6 +82,7 @@ class PlusChannelCheck {
     }
     if (channels.isEmpty) return null;
     progress.value = (0, channels.length);
+    PlusStartup.showNotice('Checking channels…', progress: 0);
     final dead = <String>{};
     var done = 0;
     var next = 0;
@@ -91,6 +93,10 @@ class PlusChannelCheck {
         if (url.isEmpty || !await _works(url)) dead.add(channel.key);
         done++;
         progress.value = (done, channels.length);
+        PlusStartup.showNotice(
+          'Checking channels · $done of ${channels.length}',
+          progress: done / channels.length,
+        );
       }
     }
 
@@ -104,7 +110,18 @@ class PlusChannelCheck {
         await p.setStringList(_deadKey, dead.toList());
         await p.setInt(_atKey, DateTime.now().millisecondsSinceEpoch);
       }
-      return (channels.length - dead.length, dead.length);
+      final working = channels.length - dead.length;
+      PlusStartup.showNotice(
+        'Channel check done: $working work, ${dead.length} hidden',
+        hideAfter: const Duration(seconds: 8),
+      );
+      return (working, dead.length);
+    } catch (e) {
+      PlusStartup.showNotice(
+        "Channel check couldn't finish",
+        hideAfter: const Duration(seconds: 8),
+      );
+      rethrow;
     } finally {
       progress.value = null;
     }
