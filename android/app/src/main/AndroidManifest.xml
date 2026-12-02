@@ -19,7 +19,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <uses-feature android:name="android.software.leanback" android:required="false"/>
         <!-- Lenny: GeckoView (CBS browser) needs Android 8; older devices fall back to the built-in browser. -->
-    <uses-sdk tools:overrideLibrary="org.mozilla.geckoview" />
+    <uses-sdk tools:overrideLibrary="org.mozilla.geckoview,org.mozilla.geckoview.thirdparty" />
 
     <application
         android:label="${appName}"
