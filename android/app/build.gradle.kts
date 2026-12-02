@@ -152,7 +152,8 @@ dependencies {
     // Lenny: recordings to the NAS over SMB.
     implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
     // Lenny: Mozilla's browser engine, which plays protected video (CBS).
-    implementation("org.mozilla.geckoview:geckoview:+")
+    // Pinned below 150: newer GeckoView needs Android SDK 37 to build.
+    implementation("org.mozilla.geckoview:geckoview:[140.0,150.0)")
 }
 
 val flutterApkOutputDir = layout.buildDirectory.dir("app/outputs/flutter-apk")
