@@ -2,8 +2,6 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        // Lenny: Mozilla's browser engine (GeckoView) for CBS.
-        maven { url = uri("https://maven.mozilla.org/maven2/") }
     }
 }
 

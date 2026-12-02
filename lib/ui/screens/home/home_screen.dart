@@ -7060,31 +7060,9 @@ class _ContentRowsState extends State<_ContentRows>
           );
           return;
         case 'cbs':
-          // Lenny: CBS opens in Mozilla's engine, which plays its protected
-          // video; the app's own browser is the fallback.
-          unawaited(() async {
-            var opened = false;
-            try {
-              opened = await const MethodChannel('org.moonfin.androidtv/platform')
-                      .invokeMethod<bool>('lennyGeckoOpen', {'url': externalId}) ??
-                  false;
-            } catch (_) {}
-            if (opened) {
-              messenger?.showSnackBar(
-                const SnackBar(
-                  content: Text('CBS needs the VPN set to the US.'),
-                ),
-              );
-              return;
-            }
-            if (!context.mounted) return;
-            await PlusWebScreen.open(
-              context,
-              url: externalId,
-              title: item.name,
-              showVpnChip: true,
-            );
-          }());
+          unawaited(
+            PlusWebScreen.open(context, url: externalId, title: item.name),
+          );
           return;
         case 'upcoming':
           messenger?.showSnackBar(

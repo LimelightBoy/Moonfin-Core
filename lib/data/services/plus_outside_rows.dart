@@ -49,7 +49,6 @@ class PlusOutsideRows {
   static const _key = 'plus_outside_rows_v1';
   static const _upcomingAtKey = 'plus_outside_upcoming_at';
   static const _dailyAtKey = 'plus_outside_daily_at';
-  static const _cbsAtKey = 'plus_outside_cbs_at_v2';
 
   static bool _refreshing = false;
 
@@ -92,22 +91,9 @@ class PlusOutsideRows {
       }
     }
     final savedNothing = before.isEmpty && after.isEmpty;
-    // Lenny: the CBS rows are made fresh every time from the date, so they
-    // always show, even before the first daily check has worked.
-    final cbsAt = before.indexWhere((r) => r.id.startsWith('lennyCbs:'));
-    final cbsSaved = [
-      for (final r in before)
-        if (r.id.startsWith('lennyCbs:')) (id: r.id, items: r.items),
-    ];
-    // No artwork yet: check TMDB again, at most every six hours.
-    final cbsStale = PlusCbs.needsArt(cbsSaved) &&
-        now - (prefs.getInt(_cbsAtKey) ?? 0) >
-            const Duration(hours: 6).inMilliseconds;
+    // Lenny: the CBS rows were taken out; drop any saved ones.
     before.removeWhere((r) => r.id.startsWith('lennyCbs:'));
-    before.insertAll(cbsAt < 0 ? before.length : cbsAt, [
-      for (final r in PlusCbs.offline(cbsSaved))
-        PlusSavedRow(r.id, r.title, r.items),
-    ]);
+    const cbsStale = false;
     // Upcoming episodes that have aired are dropped.
     final today = DateTime.now();
     final cutoff = DateTime(today.year, today.month, today.day);
@@ -207,21 +193,8 @@ class PlusOutsideRows {
 
       final dailyDue = now - (prefs.getInt(_dailyAtKey) ?? 0) >
           const Duration(days: 1).inMilliseconds;
-      if (current.cbsStale && !dailyDue) {
-        await prefs.setInt(_cbsAtKey, now);
-        final cbs = await PlusCbs.rows();
-        final at = before.indexWhere((r) => r.id.startsWith('lennyCbs:'));
-        before.removeWhere((r) => r.id.startsWith('lennyCbs:'));
-        before.insertAll(at < 0 ? before.length : at, [
-          for (final r in cbs) PlusSavedRow(r.id, r.title, r.items),
-        ]);
-      }
       if (dailyDue) {
-        await prefs.setInt(_cbsAtKey, now);
         try {
-          final cbs = await PlusCbs.rows();
-          before.removeWhere((r) => r.id.startsWith('lennyCbs:'));
-          before.addAll([for (final r in cbs) PlusSavedRow(r.id, r.title, r.items)]);
           final free = <PlusSavedRow>[];
           if (classics) {
             final items = await PlusFreeRows.classics();
