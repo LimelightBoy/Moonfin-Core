@@ -240,6 +240,7 @@ const plusMyServiceNames = [
   'Apple TV',
   'Disney+',
   'Tubi',
+  'ITVX',
 ];
 
 /// Which of the viewer's services a TMDB provider is, by its name (TMDB lists
