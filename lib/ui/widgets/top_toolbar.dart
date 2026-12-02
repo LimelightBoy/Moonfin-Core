@@ -614,9 +614,12 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
             .map((n) {
               final box = n.context!.findRenderObject() as RenderBox?;
               final pos = box?.localToGlobal(Offset.zero);
-              return (node: n, x: pos?.dx ?? -1.0);
+              return (node: n, x: pos?.dx);
             })
-            .where((item) => item.x > 0)
+            // Lenny: buttons scrolled off the left of a full bar have a
+            // negative position and still count, so Left reaches them.
+            .where((item) => item.x != null)
+            .map((item) => (node: item.node, x: item.x!))
             .toList()
           ..sort((a, b) => a.x.compareTo(b.x));
 
@@ -626,7 +629,19 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         ? index + 1
         : index - 1;
     if (nextIndex < 0 || nextIndex >= nodes.length) return false;
-    nodes[nextIndex].node.requestFocus();
+    final next = nodes[nextIndex].node;
+    next.requestFocus();
+    // Bring it into view if the bar had scrolled it off.
+    final nextContext = next.context;
+    if (nextContext != null && nextContext.mounted) {
+      unawaited(
+        Scrollable.ensureVisible(
+          nextContext,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 150),
+        ),
+      );
+    }
     return true;
   }
 
