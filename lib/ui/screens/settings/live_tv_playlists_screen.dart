@@ -341,7 +341,11 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('TMDB API key'),
-        content: Column(
+        // A fixed width like the playlist box: the TV text box can't size
+        // itself inside a dialog that shrinks to fit, which left it dead.
+        content: SizedBox(
+          width: 560,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -357,6 +361,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
             ),
           ],
+        ),
         ),
         actions: [
           TextButton(
