@@ -62,6 +62,7 @@ import '../../../data/services/plus_streaming.dart';
 import '../../../util/seerr_genre_art.dart';
 import '../../util/home_row_title_localizer.dart';
 import '../../navigation/app_router.dart' show PlayerRouteObserver;
+import '../../../data/services/plus_trending.dart';
 
 class HomeViewModel extends ChangeNotifier {
   /// Cards in a merged row, matching what a single library row shows.
@@ -1606,6 +1607,9 @@ class HomeViewModel extends ChangeNotifier {
         // Moonfin Plus: the streaming service rows come straight from TMDB
         // with the user's own key, so they work without Moonbase.
         final plusService = plusStreamingServices[section];
+        // Lenny: these rows live on the Trending tab now, which loads after
+        // Home and only refreshes weekly.
+        if (plusService != null) return const [];
         final plusKey = _prefs.get(UserPreferences.tmdbApiKey).trim();
         if (plusService != null && plusKey.isNotEmpty) {
           try {
@@ -2023,6 +2027,7 @@ class HomeViewModel extends ChangeNotifier {
   /// Lenny: "Top 10 in Lenny" ahead of the new arrivals, and the free film
   /// rows after them. Each is skipped quietly if it can't load in time.
   static bool _plusOutsideScheduled = false;
+  static bool _plusTrendingScheduled = false;
 
   /// Lenny: puts Lenny's rows on Home after everything else has loaded:
   /// services, Top 10, Upcoming and the CBS soaps after Continue watching
@@ -2073,6 +2078,16 @@ class HomeViewModel extends ChangeNotifier {
     // again once a week, CBS and the free films once a day, behind Home,
     // after the Plex rows.
     final outside = await PlusOutsideRows.load();
+    // Lenny: the Trending tab's weekly check runs last, well after Home.
+    if (!_plusTrendingScheduled) {
+      _plusTrendingScheduled = true;
+      unawaited(
+        Future<void>.delayed(
+          const Duration(seconds: 45),
+          PlusTrending.refresh,
+        ),
+      );
+    }
     // Once per run at most, so a refresh that fails or finds nothing can't
     // keep reloading Home.
     if (outside.stale && !_plusOutsideScheduled) {

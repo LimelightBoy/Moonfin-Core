@@ -49,8 +49,25 @@ class PlusPhoneKeyboard {
       }
     }
     _server!.listen((request) => unawaited(_handle(request)));
+    FocusManager.instance.addListener(_focusChanged);
     CustomTVTextField.keyboardCompanion = (_) => const PlusPhoneKeyboardCard();
     await refreshAddress();
+  }
+
+  /// A text box that isn't one of Lenny's TV text boxes (search, and the
+  /// like) is being typed in, so the QR code shows over the app.
+  final ValueNotifier<bool> plainFieldOpen = ValueNotifier<bool>(false);
+
+  static EditableTextState? _plainField() {
+    if (CustomTVTextField.activeField.value != null) return null;
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null || !context.mounted) return null;
+    return context.findAncestorStateOfType<EditableTextState>();
+  }
+
+  void _focusChanged() {
+    final open = _plainField() != null;
+    if (plainFieldOpen.value != open) plainFieldOpen.value = open;
   }
 
   /// Looks up the TV's address on the home network again, since it can
@@ -117,15 +134,19 @@ class PlusPhoneKeyboard {
         }
       } else if (path == '/$_token/state' && request.method == 'GET') {
         final field = CustomTVTextField.activeField.value;
+        final plain = field == null ? _plainField() : null;
+        final plainSecret = plain?.widget.obscureText ?? false;
         response
           ..headers.contentType = ContentType.json
           ..write(
             jsonEncode({
-              'open': field != null,
-              'password': field?.isPassword ?? false,
-              'text': field == null || field.isPassword
-                  ? ''
-                  : field.currentText,
+              'open': field != null || plain != null,
+              'password': field?.isPassword ?? plainSecret,
+              'text': field != null
+                  ? (field.isPassword ? '' : field.currentText)
+                  : (plain == null || plainSecret
+                        ? ''
+                        : plain.textEditingValue.text),
             }),
           );
       } else if (path == '/$_token/type' && request.method == 'POST') {
@@ -137,12 +158,28 @@ class PlusPhoneKeyboard {
         } else {
           final json = jsonDecode(body) as Map;
           final field = CustomTVTextField.activeField.value;
-          if (field == null) {
-            response.statusCode = HttpStatus.conflict;
-          } else {
-            final text = json['text'];
+          final plain = field == null ? _plainField() : null;
+          final text = json['text'];
+          if (field != null) {
             if (text is String) field.remoteSetText(text);
             if (json['submit'] == true) field.remoteSubmit();
+          } else if (plain != null) {
+            if (text is String) {
+              plain.userUpdateTextEditingValue(
+                TextEditingValue(
+                  text: text,
+                  selection: TextSelection.collapsed(offset: text.length),
+                ),
+                SelectionChangedCause.keyboard,
+              );
+            }
+            if (json['submit'] == true) {
+              plain.performAction(
+                plain.widget.textInputAction ?? TextInputAction.done,
+              );
+            }
+          } else {
+            response.statusCode = HttpStatus.conflict;
           }
         }
       } else {
@@ -258,6 +295,27 @@ class PlusPhoneKeyboardCard extends StatelessWidget {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// The QR code in the top corner whenever any other text box is being
+/// typed in, so the phone can be used anywhere.
+class PlusPhoneKeyboardOverlay extends StatelessWidget {
+  const PlusPhoneKeyboardOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: PlusPhoneKeyboard.instance.plainFieldOpen,
+      builder: (context, open, _) {
+        if (!open) return const SizedBox.shrink();
+        return const Positioned(
+          top: 24,
+          right: 24,
+          child: IgnorePointer(child: PlusPhoneKeyboardCard()),
         );
       },
     );

@@ -106,6 +106,18 @@ Future<void> plexIptvRememberWatched(PlexIptvStore store, String channelId) {
 /// A channel name reduced to what tells channels apart, so the same channel
 /// from two services or two lists matches: "BBC News (720p)" and "bbc news"
 /// both become "bbcnews".
+/// Lenny: only UK and US channels in Live TV. Set by the app.
+bool plexIptvUkUsOnly = true;
+
+/// The same channel's key whatever its quality label, so "BBC One HD" and
+/// "BBC One" count as one channel.
+String plexIptvSameChannelKey(String name) => plexIptvNameKey(
+  name.toLowerCase().replaceAll(
+    RegExp(r'\b(fhd|uhd|hd|sd|4k|hevc|h265|1080p|720p)\b'),
+    '',
+  ),
+);
+
 String plexIptvNameKey(String name) => name
     .toLowerCase()
     .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), '')
@@ -308,6 +320,13 @@ const _foreignWords = [
 bool plexIptvLooksEnglish(Map<String, dynamic> channel) {
   final country = '${channel['PlusCountry'] ?? ''}'.toLowerCase();
   if (country.isNotEmpty && !_englishCountries.contains(country)) return false;
+  // Lenny: only UK and US channels, unless turned off in settings. Channels
+  // that don't say where they're from are kept.
+  if (plexIptvUkUsOnly &&
+      country.isNotEmpty &&
+      !const {'gb', 'uk', 'us'}.contains(country)) {
+    return false;
+  }
   final text =
       ' ${channel['Name'] ?? ''} ${channel['ChannelGroup'] ?? ''} '
           .toLowerCase();

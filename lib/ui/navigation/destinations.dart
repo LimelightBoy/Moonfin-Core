@@ -78,6 +78,9 @@ class Destinations {
   // Browsing
   static const libraryBrowse = '/library/:libraryId';
   static const allGenres = '/genres';
+
+  /// Lenny: what's trending on each streaming service.
+  static const plusTrending = '/trending';
   static const allFavorites = '/favorites';
 
   /// Opens the user's calendar style. The month grid sits under it.

@@ -1877,7 +1877,14 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     // Lenny: the channel can carry on in a small window while browsing.
     String? windowUrl;
     String? windowName;
-    if (_syncedChannels.isNotEmpty && await PlusRecorder.instance.liveWindowOn()) {
+    // Only a channel that is actually playing; one that never loaded or is
+    // trying to reconnect isn't carried over.
+    final working = _state.isPlaying &&
+        !_state.isBuffering &&
+        _liveRecoveryStatus == null;
+    if (working &&
+        _syncedChannels.isNotEmpty &&
+        await PlusRecorder.instance.liveWindowOn()) {
       final ch = _currentChannel;
       final key = plexIptvKeyFromChannelId(ch.id);
       final client = plusPlex();

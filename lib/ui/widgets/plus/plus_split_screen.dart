@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import '../../../data/services/plus_phone_keyboard.dart';
 
 /// Lenny: split screen with one of the TV's HDMI inputs, such as a console
 /// or PC. Lenny keeps one side and the remote; the input fills the other.
@@ -124,7 +125,11 @@ class PlusSplitScreenHost extends StatelessWidget {
           // Lenny: the small live TV window sits over the app.
           return Stack(
             fit: StackFit.expand,
-            children: [app!, const PlusLiveWindowView()],
+            children: [
+              app!,
+              const PlusLiveWindowView(),
+              const PlusPhoneKeyboardOverlay(),
+            ],
           );
         }
         final size = MediaQuery.sizeOf(context);

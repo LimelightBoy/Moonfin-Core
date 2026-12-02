@@ -69,9 +69,40 @@ final plusStreamingServices = <HomeSectionType, PlusStreamingService>{
   ),
 };
 
+/// Lenny: free and other services shown only on the Trending tab.
+final plusExtraTrendingServices = <PlusStreamingService>[
+  PlusStreamingService(
+    name: 'ITVX',
+    tmdbProvider: 41,
+    packages: const ['air.ITVMobilePlayer', 'com.itv.itvx'],
+    searchUrl: (t) => 'https://www.itv.com/watch/search?q=${_q(t)}',
+  ),
+  PlusStreamingService(
+    name: 'Tubi',
+    tmdbProvider: 73,
+    packages: const ['com.tubitv.ott', 'com.tubitv'],
+    searchUrl: (t) => 'https://tubitv.com/search/${Uri.encodeComponent(t)}',
+  ),
+  PlusStreamingService(
+    name: 'Shudder',
+    tmdbProvider: 99,
+    packages: const [
+      'com.dramafever.shudder.androidtv',
+      'com.dramafever.shudder',
+    ],
+    searchUrl: (t) => 'https://www.shudder.com/search?q=${_q(t)}',
+  ),
+];
+
+/// Every service the Trending tab can show, in its order.
+List<PlusStreamingService> get plusTrendingServices => [
+  ...plusStreamingServices.values,
+  ...plusExtraTrendingServices,
+];
+
 /// The service a card came from, by name, for opening its app.
 PlusStreamingService? plusStreamingServiceNamed(String? name) {
-  for (final service in plusStreamingServices.values) {
+  for (final service in plusTrendingServices) {
     if (service.name == name) return service;
   }
   return null;

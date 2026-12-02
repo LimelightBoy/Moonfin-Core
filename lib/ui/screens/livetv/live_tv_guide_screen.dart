@@ -706,6 +706,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
 
   void _focusFilterRail() {
     if (!_mayTakeFocus) return;
+    _lennyJumpRun++;
     _cancelPendingVerticalMove();
     _filterFocusNodeFor(_lennyFilterIndex).requestFocus();
   }
@@ -745,7 +746,11 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       final waited = DateTime.now().difference(started);
       final busy = _vm.state != GuideState.ready;
       final channels = _vm.filteredChannels;
-      if ((busy || channels.isEmpty) && waited < const Duration(seconds: 4)) {
+      // Genre filters (Films, Sports, News...) fetch their programmes first,
+      // which can take a while on big playlists, so wait for that, not just
+      // a few seconds like the channel filters (Pluto TV and so on) need.
+      if ((busy && waited < const Duration(seconds: 25)) ||
+          (channels.isEmpty && waited < const Duration(seconds: 4))) {
         Future<void>.delayed(const Duration(milliseconds: 200), attempt);
         return;
       }
@@ -769,17 +774,23 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
         }
         // The rows can rebuild once the programmes arrive and drop the
         // focus, so check again shortly and move it once more if needed.
-        Future<void>.delayed(const Duration(milliseconds: 700), () {
-          if (!mounted || run != _lennyJumpRun || _gridHasFocus) return;
-          final now = _vm.filteredChannels;
-          if (now.isEmpty) return;
-          final later = _cellsForChannel(now[0].id);
-          if (_rowStates[0] != null && later.isNotEmpty && !_cellsAreLoading(later)) {
-            _focusProgramFromChannel(0);
-          } else {
-            _focusChannelRow(0, animate: false);
-          }
-        });
+        for (final ms in const [700, 1500, 3000]) {
+          Future<void>.delayed(Duration(milliseconds: ms), () {
+            if (!mounted || run != _lennyJumpRun || _gridHasFocus) return;
+            // Back on the filters by choice: leave the focus there.
+            if (_filterFocusNodes.values.any((n) => n.hasFocus)) return;
+            final now = _vm.filteredChannels;
+            if (now.isEmpty) return;
+            final later = _cellsForChannel(now[0].id);
+            if (_rowStates[0] != null &&
+                later.isNotEmpty &&
+                !_cellsAreLoading(later)) {
+              _focusProgramFromChannel(0);
+            } else {
+              _focusChannelRow(0, animate: false);
+            }
+          });
+        }
       });
     }
 

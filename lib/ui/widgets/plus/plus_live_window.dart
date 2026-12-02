@@ -29,7 +29,39 @@ class PlusLiveWindow extends ChangeNotifier {
     _video = VideoController(player);
     title = name;
     notifyListeners();
+    _watch(player);
     await player.open(Media(url));
+  }
+
+  final _subs = <StreamSubscription<Object?>>[];
+  Timer? _deadline;
+
+  /// Closes the window by itself if the channel doesn't start within 15
+  /// seconds, stops with an error, ends, or stalls for 20 seconds.
+  void _watch(Player player) {
+    var started = false;
+    void fail() {
+      if (identical(_player, player)) unawaited(close());
+    }
+
+    _deadline = Timer(const Duration(seconds: 15), () {
+      if (!started) fail();
+    });
+    Timer? stall;
+    _subs
+      ..add(player.stream.position.listen((p) {
+        if (p > const Duration(milliseconds: 500)) started = true;
+      }))
+      ..add(player.stream.error.listen((_) => fail()))
+      ..add(player.stream.completed.listen((done) {
+        if (done) fail();
+      }))
+      ..add(player.stream.buffering.listen((buffering) {
+        stall?.cancel();
+        if (buffering && started) {
+          stall = Timer(const Duration(seconds: 20), fail);
+        }
+      }));
   }
 
   Future<void> close() async {
@@ -38,12 +70,26 @@ class PlusLiveWindow extends ChangeNotifier {
     _player = null;
     _video = null;
     title = null;
+    _deadline?.cancel();
+    for (final sub in _subs) {
+      unawaited(sub.cancel());
+    }
+    _subs.clear();
     notifyListeners();
     await p.dispose();
   }
 
   bool _onKey(KeyEvent event) {
-    if (!showing || event is! KeyDownEvent) return false;
+    if (!showing) return false;
+    // Holding Back closes it too, for remotes with no Stop button.
+    if (event is KeyRepeatEvent &&
+        (event.logicalKey == LogicalKeyboardKey.goBack ||
+            event.logicalKey == LogicalKeyboardKey.escape ||
+            event.logicalKey == LogicalKeyboardKey.browserBack)) {
+      unawaited(close());
+      return true;
+    }
+    if (event is! KeyDownEvent) return false;
     if (event.logicalKey == LogicalKeyboardKey.mediaStop) {
       unawaited(close());
       return true;
@@ -92,7 +138,7 @@ class PlusLiveWindowView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '${window.title ?? 'Live'} · Stop closes',
+                        '${window.title ?? 'Live'} · Stop or hold Back closes',
                         style: const TextStyle(color: Colors.white, fontSize: 11),
                       ),
                     ),

@@ -231,7 +231,7 @@ class PlexLiveTvApi implements LiveTvApi {
         for (final channel in channels)
           if (!hidden.containsKey(channel['Id']) &&
               plexIptvLooksEnglish(channel) &&
-              seen.add(plexIptvNameKey('${channel['Name'] ?? channel['Id']}')))
+              seen.add(plexIptvSameChannelKey('${channel['Name'] ?? channel['Id']}')))
             {
               ...channel,
               'UserData': {

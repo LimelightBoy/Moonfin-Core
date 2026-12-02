@@ -1,0 +1,320 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../data/services/plus_favourites.dart';
+import '../../../data/services/plus_streaming.dart';
+import '../../../data/services/plus_trending.dart';
+import '../../navigation/destinations.dart';
+import '../../widgets/plus/plus_service_logo.dart';
+
+/// Lenny: the Trending tab. One row per streaming service of what's new and
+/// popular there, saved on the TV and refreshed weekly. OK opens the title
+/// in the service's app; holding OK adds it to Favourites.
+class PlusTrendingScreen extends StatefulWidget {
+  const PlusTrendingScreen({super.key});
+
+  @override
+  State<PlusTrendingScreen> createState() => _PlusTrendingScreenState();
+}
+
+class _PlusTrendingScreenState extends State<PlusTrendingScreen> {
+  Map<String, List<PlusTrendingTitle>> _rows = {};
+  Set<String> _off = {};
+  DateTime? _at;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    PlusTrending.changed.addListener(_reload);
+    unawaited(_reload());
+    // Opened before Home got round to it: fetch now.
+    unawaited(PlusTrending.refresh());
+  }
+
+  @override
+  void dispose() {
+    PlusTrending.changed.removeListener(_reload);
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final rows = await PlusTrending.load();
+    final off = await PlusTrending.off();
+    final at = await PlusTrending.lastFetched();
+    if (!mounted) return;
+    setState(() {
+      _rows = rows;
+      _off = off;
+      _at = at;
+      _loaded = true;
+    });
+  }
+
+  Future<void> _open(PlusStreamingService service, PlusTrendingTitle t) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await openPlusStreamingApp(service, t.name);
+    if (result == 'missing') {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text("${plusServiceLabel(service)} isn't installed on this TV"),
+        ),
+      );
+    }
+  }
+
+  Future<void> _favourite(
+    PlusStreamingService service,
+    PlusTrendingTitle t,
+  ) async {
+    final now = await PlusFavourites.toggle(
+      name: t.name,
+      service: service.name,
+      type: t.type,
+      poster: t.poster,
+      year: t.year,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          now ? '${t.name} added to Favourites.' : '${t.name} taken out of Favourites.',
+        ),
+      ),
+    );
+  }
+
+  String _ago() {
+    final at = _at;
+    if (at == null) return '';
+    final days = DateTime.now().difference(at).inDays;
+    return switch (days) {
+      0 => 'Updated today',
+      1 => 'Updated yesterday',
+      _ => 'Updated $days days ago',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = [
+      for (final s in plusTrendingServices)
+        if (!_off.contains(s.name) && (_rows[s.name]?.isNotEmpty ?? false)) s,
+    ];
+    return Scaffold(
+      backgroundColor: const Color(0xFF14110F),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(40, 20, 40, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Home',
+                    icon: const Icon(Icons.home_rounded, color: Colors.white),
+                    onPressed: () => context.go(Destinations.home),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Trending',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Text(
+                    PlusTrending.refreshing ? 'Updating…' : _ago(),
+                    style: const TextStyle(color: Colors.white60, fontSize: 15),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: services.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Text(
+                          !_loaded || PlusTrending.refreshing
+                              ? 'Loading what\'s trending…'
+                              : 'Nothing to show yet. Trending needs a TMDB key in '
+                                    "Settings, Lenny, and at least one service "
+                                    'switched on.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, fontSize: 18),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 40),
+                      itemCount: services.length,
+                      itemBuilder: (context, r) {
+                        final service = services[r];
+                        final titles = _rows[service.name]!;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(48, 18, 48, 10),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 56,
+                                    height: 32,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: PlusServiceLogo(serviceName: service.name),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    'Trending on ${plusServiceLabel(service)}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              height: 250,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 8),
+                                itemCount: titles.length,
+                                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                                itemBuilder: (context, i) => _TrendingCard(
+                                  title: titles[i],
+                                  autofocus: r == 0 && i == 0,
+                                  onTap: () => _open(service, titles[i]),
+                                  onLongPress: () => _favourite(service, titles[i]),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrendingCard extends StatefulWidget {
+  const _TrendingCard({
+    required this.title,
+    required this.onTap,
+    required this.onLongPress,
+    this.autofocus = false,
+  });
+
+  final PlusTrendingTitle title;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final bool autofocus;
+
+  @override
+  State<_TrendingCard> createState() => _TrendingCardState();
+}
+
+class _TrendingCardState extends State<_TrendingCard> {
+  bool _focused = false;
+  bool _held = false;
+
+  static bool _isOk(KeyEvent e) =>
+      e.logicalKey == LogicalKeyboardKey.select ||
+      e.logicalKey == LogicalKeyboardKey.enter;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.title;
+    return Focus(
+      autofocus: widget.autofocus,
+      onFocusChange: (f) {
+        setState(() => _focused = f);
+        if (f) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 150),
+          );
+        }
+      },
+      onKeyEvent: (_, e) {
+        if (e is KeyDownEvent && _isOk(e)) {
+          _held = false;
+          return KeyEventResult.handled;
+        }
+        if (e is KeyRepeatEvent && _isOk(e)) {
+          if (!_held) {
+            _held = true;
+            widget.onLongPress();
+          }
+          return KeyEventResult.handled;
+        }
+        if (e is KeyUpEvent && _isOk(e)) {
+          if (!_held) widget.onTap();
+          _held = false;
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedScale(
+          scale: _focused ? 1.06 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: SizedBox(
+            width: 150,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: const Color(0xFF28221F),
+                border: Border.all(
+                  color: _focused ? const Color(0xFFF4A259) : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: t.poster == null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          t.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    )
+                  : Image.network(
+                      t.poster!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, s) => Center(
+                        child: Text(
+                          t.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

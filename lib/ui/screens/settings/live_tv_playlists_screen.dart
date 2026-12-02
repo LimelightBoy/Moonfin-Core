@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../../data/services/plus_plex.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -20,6 +21,7 @@ import '../../widgets/plus/plus_split_screen.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import 'dart:math';
 import 'package:server_core/server_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/services/plus_calendar.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import '../../../data/services/plus_settings_sync.dart';
@@ -27,6 +29,8 @@ import '../../../data/services/plus_look.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../theme/app_theme_controller.dart';
 import '../../../preference/preference_constants.dart';
+import '../../../data/services/plus_trending.dart';
+import '../../../data/services/plus_streaming.dart';
 
 /// Lenny's own settings: Live TV playlists, games, library scans, phone
 /// alerts, phone typing and the sync between TVs.
@@ -530,6 +534,54 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                   if (mounted) setState(() {});
                 },
               ),
+            _header('Trending tab'),
+            FutureBuilder<Set<String>>(
+              future: PlusTrending.off(),
+              builder: (context, snap) {
+                final off = snap.data ?? const <String>{};
+                return Column(
+                  children: [
+                    for (final service in plusTrendingServices)
+                      SwitchListTile(
+                        title: Text(plusServiceLabel(service)),
+                        value: !off.contains(service.name),
+                        onChanged: (on) async {
+                          await PlusTrending.setOn(service.name, on);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.local_fire_department_rounded),
+              title: const Text('Refresh Trending now'),
+              subtitle: const Text(
+                'Trending updates once a week by itself. This fetches it again now.',
+              ),
+              onTap: () {
+                unawaited(PlusTrending.refresh(force: true));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Updating Trending now.')),
+                );
+              },
+            ),
+            _header('Live TV channels'),
+            SwitchListTile(
+              title: const Text('UK and US channels only'),
+              subtitle: const Text(
+                "Hides playlist channels from other countries. Channels that "
+                "don't say where they're from stay.",
+              ),
+              value: plexIptvUkUsOnly,
+              onChanged: (on) async {
+                plexIptvUkUsOnly = on;
+                final p = await SharedPreferences.getInstance();
+                await p.setBool(PlusStartup.ukUsOnlyKey, on);
+                if (mounted) setState(() {});
+              },
+            ),
             _header('Connection'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),

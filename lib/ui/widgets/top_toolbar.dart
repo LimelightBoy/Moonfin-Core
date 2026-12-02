@@ -1529,6 +1529,25 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                   ),
                 ),
               ],
+              // Lenny: the Trending tab, next to Home.
+              if (PlatformDetection.isTV) ...[
+                _gap(),
+                _orderButton(
+                  order: (order++).toDouble(),
+                  child: ExpandableIconButton(
+                    key: const ValueKey('toolbar_trending'),
+                    selected: _isActive(Destinations.plusTrending),
+                    forceExpanded: alwaysExpanded,
+                    icon: Icons.local_fire_department_rounded,
+                    label: 'Trending',
+                    baseColor: nextNavColor(),
+                    onPressed: () {
+                      if (_isActive(Destinations.plusTrending)) return;
+                      context.navigateTopLevel(Destinations.plusTrending);
+                    },
+                  ),
+                ),
+              ],
               if (showGenres) ...[
                 _gap(),
                 _orderButton(

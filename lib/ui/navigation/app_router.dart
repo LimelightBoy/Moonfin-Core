@@ -84,6 +84,7 @@ import 'destinations.dart';
 import 'focus_route_observer.dart';
 import 'route_lifecycle_observer.dart';
 import '../screens/watch_party/watch_together_route.dart';
+import '../screens/plus/plus_trending_screen.dart';
 
 const _authRoutes = {
   Destinations.startup,
@@ -400,6 +401,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: Destinations.allGenres,
       builder: (context, state) => const AllGenresScreen(),
+    ),
+    GoRoute(
+      path: Destinations.plusTrending,
+      builder: (context, state) => const PlusTrendingScreen(),
     ),
     GoRoute(
       path: Destinations.calendar,
