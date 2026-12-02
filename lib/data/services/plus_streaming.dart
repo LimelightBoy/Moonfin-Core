@@ -253,6 +253,9 @@ PlusStreamingService? plusServiceForProvider(String providerName) {
   }
   if (n.contains('apple tv')) return plusStreamingServiceNamed('Apple TV');
   if (n.contains('disney')) return plusStreamingServiceNamed('Disney+');
+  if (n.contains('tubi')) return plusStreamingServiceNamed('Tubi');
+  if (n.contains('itv')) return plusStreamingServiceNamed('ITVX');
+  if (n.contains('shudder')) return plusStreamingServiceNamed('Shudder');
   return null;
 }
 

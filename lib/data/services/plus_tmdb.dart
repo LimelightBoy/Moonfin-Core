@@ -217,10 +217,15 @@ class PlusTmdb {
     if (results is! Map) return const [];
     final region = results['GB'] ?? results['US'];
     if (region is! Map) return const [];
+    // Subscriptions, plus free and with-ads services (ITVX, Tubi).
+    final seen = <int>{};
     return [
-      for (final p in region['flatrate'] as List? ?? const [])
-        if (p is Map && p['provider_id'] is num)
-          ((p['provider_id'] as num).toInt(), '${p['provider_name'] ?? ''}'),
+      for (final kind in const ['flatrate', 'free', 'ads'])
+        for (final p in region[kind] as List? ?? const [])
+          if (p is Map &&
+              p['provider_id'] is num &&
+              seen.add((p['provider_id'] as num).toInt()))
+            ((p['provider_id'] as num).toInt(), '${p['provider_name'] ?? ''}'),
     ];
   }
 

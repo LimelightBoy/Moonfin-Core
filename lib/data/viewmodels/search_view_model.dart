@@ -3,6 +3,7 @@ import '../services/plus_streaming.dart';
 import '../services/plus_tmdb.dart';
 import 'dart:async';
 import '../services/plus_smarts.dart';
+import '../services/plus_search.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -311,6 +312,38 @@ class SearchViewModel extends ChangeNotifier {
       if (run != _searchRun || query != _query) return;
 
       _results = _withPeople(groups, people ?? const []);
+      // Lenny: Live TV, Trending, favourites and websites, added as found.
+      if (_scopedParentId == null && query.length >= 2) {
+        void addGroup(String title, List<AggregatedItem> found) {
+          if (found.isEmpty || run != _searchRun || query != _query) return;
+          final i = _results.indexWhere((g) => g.title == title);
+          final group = SearchResultGroup(
+            title: title,
+            itemTypes: const ['PlusExtra'],
+            items: found,
+          );
+          _results = [..._results];
+          if (i >= 0) {
+            _results[i] = group;
+          } else {
+            _results.add(group);
+          }
+          notifyListeners();
+        }
+
+        unawaited(
+          PlusSearchExtras.channels(_client, query)
+              .then((found) => addGroup('Live TV channels', found)),
+        );
+        unawaited(
+          PlusSearchExtras.programmes(_client, query)
+              .then((found) => addGroup('On Live TV soon', found)),
+        );
+        unawaited(
+          PlusSearchExtras.saved(query)
+              .then((found) => addGroup('Trending, favourites and websites', found)),
+        );
+      }
       // Lenny: what's on the viewer's streaming services, added when found.
       unawaited(
         _lennyServiceResults(query).then((found) {

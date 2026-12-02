@@ -48,6 +48,7 @@ import '../../widgets/focus/context_menu_sheet.dart';
 import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/sliding_pill_tabs.dart';
 import '../../widgets/skeleton/skeleton_library_grid.dart';
+import '../plus/plus_web_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   final String? initialQuery;
@@ -1669,7 +1670,15 @@ class _SearchScreenState extends State<SearchScreen>
               }
               return onNavKey(node, event);
             },
-      onTap: () => item.rawData['PlusStreamingService'] != null
+      onTap: () => item.rawData['PlusExternal'] == 'site'
+          ? unawaited(
+              PlusWebScreen.open(
+                context,
+                url: '${item.rawData['PlusExternalId']}',
+                title: item.name,
+              ),
+            )
+          : item.rawData['PlusStreamingService'] != null
           ? _openOnService(item)
           : openPickedCopy(
         context,
