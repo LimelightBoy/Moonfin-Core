@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../data/services/plus_startup.dart';
 
 /// Lenny: the black loading screen with the title's logo, shown while a film,
 /// episode or channel starts. Falls back to the title in big lettering when
@@ -145,6 +146,89 @@ class _PlusLoadingSplashState extends State<PlusLoadingSplash>
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Lenny: the slim notice at the top while the app first opens, saying what
+/// is loading with a progress bar. Gone once Home has fully loaded; never
+/// shown when starting a show.
+class PlusStartupBar extends StatelessWidget {
+  const PlusStartupBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<(String, double)?>(
+      valueListenable: PlusStartup.status,
+      builder: (context, status, _) {
+        return Positioned(
+          top: 14,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, -0.6),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: status == null
+                    ? const SizedBox.shrink(key: ValueKey('none'))
+                    : Container(
+                        key: const ValueKey('bar'),
+                        width: 340,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xE61B1622),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0x33FFFFFF)),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x66000000), blurRadius: 16),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              status.$1,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(end: status.$2.clamp(0, 1)),
+                                duration: const Duration(milliseconds: 400),
+                                builder: (context, v, _) =>
+                                    LinearProgressIndicator(
+                                      value: v,
+                                      minHeight: 4,
+                                      color: const Color(0xFFA06CF0),
+                                      backgroundColor: const Color(0x33FFFFFF),
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
