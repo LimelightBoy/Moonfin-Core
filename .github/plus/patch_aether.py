@@ -45,3 +45,31 @@ for path in hits:
     path.chmod(0o644)
     path.write_text(new)
     print("Patched", path, "flatMap replaced:", count, "nals rebuilt:", bool(nals_old))
+
+# Swift 6 language mode turns AetherEngine's data-race checks into errors
+# (PerFrameBenchmark.swift "Sending 'key' risks causing data races"). Build
+# the package in Swift 5 mode, where they are warnings, as Xcode's own app
+# targets are.
+for manifest in root.glob("checkouts/*/Package.swift"):
+    text = manifest.read_text()
+    if "AetherEngine" not in text and "AetherEngine" not in str(manifest):
+        continue
+    first = text.splitlines()[0] if text else ""
+    if not re.search(r"swift-tools-version:\s*6", first):
+        print("Skipped", manifest, "(tools version", first, ")")
+        continue
+    if "Lenny: Swift 5 mode" in text:
+        continue
+    text = re.sub(r"swiftLanguageModes:\s*\[[^\]]*\]", "swiftLanguageModes: [.v5]", text)
+    text = re.sub(r"swiftLanguageVersions:\s*\[[^\]]*\]", "swiftLanguageVersions: [.v5]", text)
+    text += (
+        "\n// Lenny: Swift 5 mode, so data-race checks are warnings.\n"
+        "for target in package.targets where target.type != .binary {\n"
+        "    var settings = target.swiftSettings ?? []\n"
+        "    settings.append(.swiftLanguageMode(.v5))\n"
+        "    target.swiftSettings = settings\n"
+        "}\n"
+    )
+    manifest.chmod(0o644)
+    manifest.write_text(text)
+    print("Patched", manifest, "to Swift 5 language mode")
