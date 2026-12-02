@@ -109,15 +109,8 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
         if (widget.showLabel) {
           // Lenny: the full logo, never cropped, with the name underneath.
           final service = plusStreamingServiceNamed(widget.serviceName);
-          return Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF2A2230), Color(0xFF1A1520)],
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
+          // The app's own artwork and colours, untouched; no card behind.
+          return Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             child: Column(
               children: [
