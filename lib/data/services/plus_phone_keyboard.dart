@@ -205,7 +205,7 @@ body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#14110f;
 h1{font-size:22px;margin:0 0 6px}p{color:#bfb8b2;margin:0 0 18px}
 label{display:block;font-size:14px;margin:14px 0 6px;color:#ece7e2}
 input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border-radius:10px;border:1px solid #4a403b;background:#28221f;color:#fff}
-button{margin-top:22px;width:100%;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:999px;background:#f4a259;color:#14110f}
+button{margin-top:22px;width:100%;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:999px;background:#A06CF0;color:#14110f}
 #done{margin-top:16px;color:#7ed98f}
 </style></head><body>
 <h1 id="h"></h1><p id="p"></p>
@@ -234,7 +234,7 @@ document.getElementById('send').onclick=async()=>{
 body{font-family:system-ui,sans-serif;background:#14213d;color:#fff;margin:0;padding:24px}
 h1{font-size:22px;margin:0 0 6px}p{color:#c9d3ea;margin:0 0 18px}
 input{width:100%;box-sizing:border-box;font-size:22px;padding:14px;border-radius:12px;border:0}
-button{margin-top:14px;width:100%;font-size:20px;padding:14px;border:0;border-radius:12px;background:#f4a259;color:#14213d;font-weight:600}
+button{margin-top:14px;width:100%;font-size:20px;padding:14px;border:0;border-radius:12px;background:#A06CF0;color:#14213d;font-weight:600}
 #s{margin-top:14px;font-size:15px;color:#c9d3ea}
 </style></head><body>
 <h1>Lenny keyboard</h1>

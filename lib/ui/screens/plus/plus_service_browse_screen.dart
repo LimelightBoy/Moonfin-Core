@@ -362,7 +362,7 @@ class _PosterCardState extends State<_PosterCard> {
               borderRadius: BorderRadius.circular(10),
               color: const Color(0xFF28221F),
               border: Border.all(
-                color: _focused ? const Color(0xFFF4A259) : Colors.transparent,
+                color: _focused ? const Color(0xFFA06CF0) : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -415,7 +415,7 @@ class _LetterButtonState extends State<_LetterButton> {
           height: 22,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: _focused ? const Color(0xFFF4A259) : Colors.transparent,
+            color: _focused ? const Color(0xFFA06CF0) : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -426,7 +426,7 @@ class _LetterButtonState extends State<_LetterButton> {
               color: _focused
                   ? const Color(0xFF14110F)
                   : widget.selected
-                  ? const Color(0xFFF4A259)
+                  ? const Color(0xFFA06CF0)
                   : const Color(0xFFBFB8B2),
             ),
           ),

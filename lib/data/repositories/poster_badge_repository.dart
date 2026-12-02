@@ -340,7 +340,7 @@ List<PosterBadge> plusLabelsFromPlex(Map<String, dynamic> m) {
   final resolution = '${media['videoResolution'] ?? ''}'.toLowerCase();
   if (resolution == '4k' || ((video?['width'] as num?) ?? 0) >= 3800) {
     labels.add(
-      const PosterBadge(label: '4K', color: '#F4A259', textColor: '#14213D', size: 'small'),
+      const PosterBadge(label: '4K', color: '#A06CF0', textColor: '#FFFFFF', size: 'small'),
     );
   }
   final trc = '${video?['colorTrc'] ?? ''}';

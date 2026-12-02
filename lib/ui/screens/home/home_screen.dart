@@ -6514,7 +6514,7 @@ class _ContentRowsState extends State<_ContentRows>
                   ..color = const Color(0xFF0C0C10),
               ),
             ),
-            Text(rank, style: style.copyWith(color: const Color(0xFFF4A259))),
+            Text(rank, style: style.copyWith(color: const Color(0xFFA06CF0))),
           ],
         ),
       ),
@@ -6989,7 +6989,7 @@ class _ContentRowsState extends State<_ContentRows>
       }
       final mark = external == 'livetv'
           ? const Color(0xFF3FBF8A)
-          : const Color(0xFFF4A259);
+          : const Color(0xFFA06CF0);
       return [
         Positioned.fill(
           child: IgnorePointer(
@@ -7029,7 +7029,7 @@ class _ContentRowsState extends State<_ContentRows>
           final label = days == 0
               ? 'New today'
               : 'Airs ${plusDayBadge(next.date).toLowerCase() == 'tomorrow' ? 'tomorrow' : plusDayBadge(next.date)}';
-          return [pill(label, color: const Color(0xCCF4A259))];
+          return [pill(label, color: const Color(0xCCA06CF0))];
         }
       }
     }

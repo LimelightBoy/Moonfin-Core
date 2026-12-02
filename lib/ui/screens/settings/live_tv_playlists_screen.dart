@@ -416,8 +416,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
         // A strong orange highlight, so it's clear which row the remote is on.
         body: Theme(
           data: Theme.of(context).copyWith(
-            focusColor: const Color(0xFFF4A259).withValues(alpha: 0.38),
-            hoverColor: const Color(0xFFF4A259).withValues(alpha: 0.18),
+            focusColor: const Color(0xFFA06CF0).withValues(alpha: 0.38),
+            hoverColor: const Color(0xFFA06CF0).withValues(alpha: 0.18),
             listTileTheme: Theme.of(context).listTileTheme.copyWith(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),

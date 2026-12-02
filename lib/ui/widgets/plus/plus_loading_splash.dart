@@ -45,7 +45,7 @@ class _PlusLoadingSplashState extends State<PlusLoadingSplash>
       shaderCallback: (rect) => const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0xFFFFE3BF), Color(0xFFF4A259), Color(0xFF8A4A18)],
+        colors: [Color(0xFFFFE3BF), Color(0xFFA06CF0), Color(0xFF8A4A18)],
       ).createShader(rect),
       child: Text(
         widget.title.toUpperCase(),

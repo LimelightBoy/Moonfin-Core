@@ -382,7 +382,7 @@ enum AppTheme {
   moonfinCyan(0xFF00A4DC),
   neonPulseMagenta(0xFFFF2E92),
   eightBitGold(0xFFFFCD75),
-  lennyOrange(0xFFF4A259);
+  lennyOrange(0xFFA06CF0); // now Lenny purple
 
   const AppTheme(this.colorValue);
   final int colorValue;

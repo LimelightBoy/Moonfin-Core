@@ -284,7 +284,7 @@ class _TrendingCardState extends State<_TrendingCard> {
                 borderRadius: BorderRadius.circular(10),
                 color: const Color(0xFF28221F),
                 border: Border.all(
-                  color: _focused ? const Color(0xFFF4A259) : Colors.transparent,
+                  color: _focused ? const Color(0xFFA06CF0) : Colors.transparent,
                   width: 3,
                 ),
               ),

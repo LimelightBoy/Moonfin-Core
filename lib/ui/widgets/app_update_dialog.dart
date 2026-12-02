@@ -213,7 +213,7 @@ class _UpdateOptionState extends State<_UpdateOption> {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFFF4A259);
+    const accent = Color(0xFFA06CF0);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: InkWell(

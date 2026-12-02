@@ -129,7 +129,7 @@ class _PlusDirectPlayerScreenState extends State<PlusDirectPlayerScreen> {
                           value: dur.inMilliseconds > 0
                               ? (pos.inMilliseconds / dur.inMilliseconds).clamp(0, 1)
                               : null,
-                          color: const Color(0xFFF4A259),
+                          color: const Color(0xFFA06CF0),
                           backgroundColor: Colors.white24,
                         ),
                         const SizedBox(height: 6),

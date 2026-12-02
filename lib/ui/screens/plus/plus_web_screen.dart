@@ -317,7 +317,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                   child: Icon(
                     Icons.navigation_rounded,
                     size: 34,
-                    color: Color(0xFFF4A259),
+                    color: Color(0xFFA06CF0),
                     shadows: [Shadow(color: Colors.black, blurRadius: 6)],
                   ),
                 ),
@@ -330,7 +330,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                   child: LinearProgressIndicator(
                     value: _progress,
                     minHeight: 3,
-                    color: const Color(0xFFF4A259),
+                    color: const Color(0xFFA06CF0),
                     backgroundColor: Colors.transparent,
                   ),
                 ),

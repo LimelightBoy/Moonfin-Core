@@ -120,7 +120,7 @@ class PlusLiveWindowView extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF4A259), width: 2),
+                border: Border.all(color: const Color(0xFFA06CF0), width: 2),
                 boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18)],
               ),
               clipBehavior: Clip.antiAlias,

@@ -57,7 +57,7 @@ class _PlusTvFieldState extends State<PlusTvField> {
         onSubmitted: widget.onSubmitted,
       );
     }
-    const accent = Color(0xFFF4A259);
+    const accent = Color(0xFFA06CF0);
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 6),
       child: Column(
@@ -124,28 +124,28 @@ class _PlusTvFieldState extends State<PlusTvField> {
   }
 }
 
-/// Lenny: the strong orange highlight on settings lists, so it's clear which
+/// Lenny: the strong purple highlight on settings lists, so it's clear which
 /// row the remote is on.
 ThemeData plusFocusTheme(BuildContext context) {
   final theme = Theme.of(context);
   return theme.copyWith(
-    focusColor: const Color(0xFFF4A259).withValues(alpha: 0.38),
-    hoverColor: const Color(0xFFF4A259).withValues(alpha: 0.18),
+    focusColor: const Color(0xFFA06CF0).withValues(alpha: 0.38),
+    hoverColor: const Color(0xFFA06CF0).withValues(alpha: 0.18),
     listTileTheme: theme.listTileTheme.copyWith(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
     chipTheme: theme.chipTheme.copyWith(
-      selectedColor: const Color(0xFFF4A259),
-      secondarySelectedColor: const Color(0xFFF4A259),
+      selectedColor: const Color(0xFFA06CF0),
+      secondarySelectedColor: const Color(0xFFA06CF0),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
-        focusColor: const Color(0xFFF4A259).withValues(alpha: 0.5),
+        focusColor: const Color(0xFFA06CF0).withValues(alpha: 0.5),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        overlayColor: const Color(0xFFF4A259),
+        overlayColor: const Color(0xFFA06CF0),
       ),
     ),
   );

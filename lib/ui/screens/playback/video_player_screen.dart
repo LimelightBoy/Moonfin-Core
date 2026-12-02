@@ -1935,7 +1935,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                     children: [
                       const Icon(
                         Icons.skip_next_rounded,
-                        color: Color(0xFFF4A259),
+                        color: Color(0xFFA06CF0),
                         size: 22,
                       ),
                       const SizedBox(width: 10),
