@@ -289,3 +289,174 @@ typedef PlusOpenSaved = Future<void> Function(PlusSavedTitle title);
 
 /// Keeps an unawaited future's errors out of the zone.
 void plusFire(Future<Object?> f) => unawaited(f.catchError((_) => null));
+
+/// Lenny: one-button saving from any tile. Green adds a title to Films or
+/// TV shows by itself (no questions), red removes it after a Yes/No, and a
+/// held OK on a remote without coloured buttons offers both.
+class PlusQuickSave {
+  PlusQuickSave._();
+
+  /// The key a title is saved under.
+  static String keyFor({
+    required String name,
+    required String type,
+    String? service,
+  }) => service != null ? 'service:$service:$name' : 'title:$type:$name';
+
+  /// Whether a title is saved, from what's loaded already (for ticks).
+  static bool isSaved(String key) => PlusSaved.isSavedNow(key);
+
+  static Future<void> add(
+    BuildContext context, {
+    required String name,
+    required String type,
+    String? poster,
+    int? year,
+    String? service,
+  }) async {
+    final key = keyFor(name: name, type: type, service: service);
+    if (await PlusSaved.find(key) != null) {
+      _notice('"$name" is already in ${type == 'Series' ? 'TV shows' : 'Films'}');
+      return;
+    }
+    var title = name;
+    var shown = year;
+    var cover = poster;
+    var kind = type == 'Series'
+        ? PlusSavedKind.show
+        : type == 'Movie'
+        ? PlusSavedKind.film
+        : null;
+    if (cover == null || kind == null) {
+      final match = await PlusTitleMatcher.find(year == null ? name : '$name ($year)');
+      if (match != null) {
+        title = match.title;
+        shown ??= match.year;
+        cover ??= match.poster;
+        kind ??= match.isShow ? PlusSavedKind.show : PlusSavedKind.film;
+      }
+    }
+    kind ??= PlusSavedKind.film;
+    await PlusSaved.save(
+      PlusSavedTitle(
+        url: key,
+        title: title,
+        kind: kind,
+        poster: cover,
+        service: service,
+        savedAt: DateTime.now(),
+        year: shown,
+      ),
+    );
+    _notice('Added "$title" to ${_where(kind)}');
+  }
+
+  static Future<void> remove(
+    BuildContext context, {
+    required String name,
+    required String type,
+    String? service,
+  }) => plusAskToRemove(
+    context,
+    url: keyFor(name: name, type: type, service: service),
+  );
+
+  /// The held-OK menu: Add, Remove or Cancel.
+  static Future<void> menu(
+    BuildContext context, {
+    required String name,
+    required String type,
+    String? poster,
+    int? year,
+    String? service,
+  }) async {
+    final key = keyFor(name: name, type: type, service: service);
+    final saved = await PlusSaved.find(key) != null;
+    if (!context.mounted) return;
+    final pick = await _choose<String>(
+      context,
+      title: name,
+      message: saved
+          ? 'This is in your ${type == 'Series' ? 'TV shows' : 'Films'}.'
+          : 'Add it to your ${type == 'Series' ? 'TV shows' : 'Films'}?',
+      choices: [
+        const _Choice('Cancel', 'cancel', icon: Icons.close_rounded),
+        if (!saved) const _Choice('Add', 'add', icon: Icons.add_rounded),
+        if (saved)
+          const _Choice('Remove', 'remove', icon: Icons.delete_outline_rounded),
+      ],
+    );
+    if (!context.mounted) return;
+    switch (pick) {
+      case 'add':
+        await add(
+          context,
+          name: name,
+          type: type,
+          poster: poster,
+          year: year,
+          service: service,
+        );
+      case 'remove':
+        await PlusSaved.remove(key);
+        _notice('Removed "$name"');
+      default:
+        _notice('Cancelled');
+    }
+  }
+
+  /// Handles green, red and (for [heldOk]) the menu on a tile. Returns
+  /// whether the key was used.
+  static bool handleKey(
+    BuildContext context,
+    KeyEvent event, {
+    required String name,
+    required String type,
+    String? poster,
+    int? year,
+    String? service,
+  }) {
+    if (plusIsGreenKey(event)) {
+      unawaited(add(
+        context,
+        name: name,
+        type: type,
+        poster: poster,
+        year: year,
+        service: service,
+      ));
+      return true;
+    }
+    if (plusIsRedKey(event)) {
+      unawaited(remove(context, name: name, type: type, service: service));
+      return true;
+    }
+    return false;
+  }
+}
+
+/// A small tick in a tile's corner once its title is saved.
+class PlusSavedTick extends StatelessWidget {
+  const PlusSavedTick({super.key, required this.savedKey});
+
+  final String savedKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: PlusSaved.changed,
+      builder: (context, _, _) => PlusSaved.isSavedNow(savedKey)
+          ? Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(
+                color: Color(0xFFA06CF0),
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 4)],
+              ),
+              child: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}

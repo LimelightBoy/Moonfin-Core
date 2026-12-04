@@ -13,6 +13,7 @@ import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/plus_trending.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/plus/plus_service_logo.dart';
+import '../../widgets/plus/plus_save_dialogs.dart';
 
 /// Lenny: the Trending tab. One row per streaming service of what's new and
 /// popular there, saved on the TV and refreshed weekly. OK opens the title
@@ -209,7 +210,18 @@ class _PlusTrendingScreenState extends State<PlusTrendingScreen> {
                                   title: titles[i],
                                   autofocus: r == 0 && i == 0,
                                   onTap: () => _open(service, titles[i]),
-                                  onLongPress: () => _favourite(service, titles[i]),
+                                  // Lenny: a held OK offers Add, Remove
+                                  // or Cancel (the Fire Stick has no
+                                  // coloured buttons).
+                                  onLongPress: () => PlusQuickSave.menu(
+                                    context,
+                                    name: titles[i].name,
+                                    type: titles[i].type,
+                                    poster: titles[i].poster,
+                                    year: titles[i].year,
+                                    service: service.name,
+                                  ),
+                                  serviceName: service.name,
                                 ),
                               ),
                             ),
@@ -231,8 +243,10 @@ class _TrendingCard extends StatefulWidget {
     required this.onTap,
     required this.onLongPress,
     this.autofocus = false,
+    this.serviceName,
   });
 
+  final String? serviceName;
   final PlusTrendingTitle title;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -266,6 +280,17 @@ class _TrendingCardState extends State<_TrendingCard> {
         }
       },
       onKeyEvent: (_, e) {
+        if (PlusQuickSave.handleKey(
+          context,
+          e,
+          name: t.name,
+          type: t.type,
+          poster: t.poster,
+          year: t.year,
+          service: widget.serviceName,
+        )) {
+          return KeyEventResult.handled;
+        }
         if (e is KeyDownEvent && _isOk(e)) {
           _held = false;
           return KeyEventResult.handled;
@@ -302,7 +327,32 @@ class _TrendingCardState extends State<_TrendingCard> {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: t.poster == null
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  _poster(t),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: PlusSavedTick(
+                      savedKey: PlusQuickSave.keyFor(
+                        name: t.name,
+                        type: t.type,
+                        service: widget.serviceName,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _poster(PlusTrendingTitle t) {
+    return t.poster == null
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(8),
@@ -323,12 +373,7 @@ class _TrendingCardState extends State<_TrendingCard> {
                           style: const TextStyle(color: Colors.white),
                         ),
                       ),
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
+                    );
   }
 }
 

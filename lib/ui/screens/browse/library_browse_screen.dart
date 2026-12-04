@@ -50,6 +50,7 @@ import '../../widgets/skeleton/skeleton_library_grid.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
 import '../../../data/services/plus_saved.dart';
+import '../../../data/services/plus_tmdb.dart';
 import '../../../data/services/plus_streaming.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../widgets/plus/plus_service_logo.dart';
@@ -195,7 +196,12 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   final Set<String> _localProgressItemIds = const {};
 
   @override
+  void _lennyRedraw() {
+    if (mounted) setState(() {});
+  }
+
   void initState() {
+    PlusTvmazeNext.changed.addListener(_lennyRedraw);
     super.initState();
     final client = GetIt.instance<MediaServerClientFactory>()
         .clientForServerOrActive(widget.serverId);
@@ -264,6 +270,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
 
   @override
   void dispose() {
+    PlusTvmazeNext.changed.removeListener(_lennyRedraw);
     if (_observedRoute != null) {
       routeLifecycleObserver.unsubscribe(this);
       _observedRoute = null;
@@ -728,6 +735,10 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
 
   String? _imageUrl(AggregatedItem item, {double? cellWidth}) {
     if (item.serverId == 'lenny') return item.rawData['LennyPoster'] as String?;
+    if (item.type == 'Series' && item.primaryImageTag == null) {
+      // Lenny: a show Plex has no poster for gets TVmaze's.
+      return PlusTvmazeNext.posterOf(item);
+    }
     final api = _vm.imageApiFor(item);
     final width = cellWidth ?? _cardWidth();
     final posterMaxW = _requestWidthFor(width, ArtworkShape.poster);

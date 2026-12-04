@@ -122,6 +122,8 @@ import '../../widgets/skeleton/skeleton_home_row.dart';
 import '../../widgets/skeleton/skeleton_shimmer.dart';
 import '../../../preference/seerr_preferences.dart';
 import '../../widgets/plus/plus_service_logo.dart';
+import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../../data/services/plus_startup.dart';
 
 Color get _homeBackground => AppColorScheme.background;
 
@@ -3912,6 +3914,36 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   KeyEventResult _handleRowsKeyEvent(KeyEvent event) {
+    // Lenny: green adds the highlighted title to Films or TV shows, red
+    // takes it out. Titles already in the Plex library stay as they are.
+    if (plusIsGreenKey(event) || plusIsRedKey(event)) {
+      final item = _selectedItemNotifier.value;
+      if (item == null) return KeyEventResult.ignored;
+      final type = item.type ?? '';
+      if (type == 'Episode' || type == 'Season' || type == 'PlusTile') {
+        return KeyEventResult.ignored;
+      }
+      final fromLibrary = item.serverId != 'lenny' &&
+          !item.id.startsWith('tmdb:') &&
+          item.rawData['PlusExternal'] == null;
+      if (fromLibrary) {
+        PlusStartup.showNotice(
+          '"${item.name}" is already in your library',
+          hideAfter: const Duration(seconds: 3),
+        );
+        return KeyEventResult.handled;
+      }
+      PlusQuickSave.handleKey(
+        context,
+        event,
+        name: item.name,
+        type: type == 'Series' ? 'Series' : 'Movie',
+        year: item.productionYear,
+        poster: item.rawData['LennyPoster'] as String?,
+        service: item.rawData['LennyService'] as String?,
+      );
+      return KeyEventResult.handled;
+    }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (!event.logicalKey.isUpKey) return KeyEventResult.ignored;
 

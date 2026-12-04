@@ -9,6 +9,7 @@ import 'package:jellyfin_preference/jellyfin_preference.dart';
 
 import '../../preference/user_preferences.dart';
 import 'plugin_sync_service.dart';
+import 'plus_saved.dart';
 
 /// Lenny: keeps the settings of the TVs at home in step, straight over the
 /// home network with no server in between. Each TV says hello on the network
@@ -60,6 +61,8 @@ class PlusSettingsSync {
     _started = true;
     _prefs = prefs;
     prefs.addListener(_onPrefsChanged);
+    // Lenny: saved films and shows travel with the settings too.
+    PlusSaved.changed.addListener(_onPrefsChanged);
     try {
       _server = await HttpServer.bind(InternetAddress.anyIPv4, _httpPort);
       _server!.listen((r) => unawaited(_handle(r)));
@@ -143,6 +146,7 @@ class PlusSettingsSync {
       'changedAt': _changedAt,
       'profile': profile,
       'plus': {for (final p in _plusPrefs) p.key: _prefs.get(p)},
+      'saved': ?PlusSaved.exportNow(),
     };
   }
 
@@ -205,6 +209,10 @@ class PlusSettingsSync {
           }
           await _prefs.set(p, value);
         }
+      }
+      final saved = json['saved'];
+      if (saved is List && saved.isNotEmpty) {
+        await PlusSaved.importList(saved);
       }
       await _prefs.set(UserPreferences.plusSettingsChangedAt, theirs);
     } finally {

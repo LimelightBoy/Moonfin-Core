@@ -3730,19 +3730,15 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                         // Lenny: green saves a streaming title to Films or
                         // TV shows.
                         if (entry.rawData['LennyService'] case final String svc
-                            when plusIsGreenKey(event)) {
-                          unawaited(
-                            plusAskToSave(
+                            when PlusQuickSave.handleKey(
                               context,
-                              url: 'service:$svc:${entry.name}',
-                              title: entry.name,
+                              event,
+                              name: entry.name,
+                              type: entry.type ?? 'Movie',
                               poster: _imageUrl(entry),
+                              year: entry.productionYear,
                               service: svc,
-                              onlyKind: entry.type == 'Series'
-                                  ? PlusSavedKind.show
-                                  : PlusSavedKind.film,
-                            ),
-                          );
+                            )) {
                           return KeyEventResult.handled;
                         }
                         if (topRow &&

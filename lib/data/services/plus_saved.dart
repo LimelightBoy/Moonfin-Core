@@ -113,6 +113,29 @@ class PlusSaved {
     return _cache = list;
   }
 
+  /// Whether [url] is saved, from what's loaded already. Loads in the
+  /// background the first time.
+  static bool isSavedNow(String url) {
+    final cached = _cache;
+    if (cached == null) {
+      unawaited(all().then((_) => changed.value++));
+      return false;
+    }
+    return cached.any((t) => t.url == url);
+  }
+
+  /// The saved titles as plain data, for syncing to the other TV; null
+  /// until they've been loaded.
+  static List<Map<String, Object?>>? exportNow() =>
+      _cache == null ? null : [for (final t in _cache!) t.toJson()];
+
+  /// Takes the other TV's (newer) saved titles.
+  static Future<void> importList(List<Object?> list) async {
+    final titles = [for (final j in list) ?PlusSavedTitle.fromJson(j)];
+    if (titles.isEmpty) return;
+    await _write(titles);
+  }
+
   static Future<List<PlusSavedTitle>> ofKind(PlusSavedKind kind) async => [
     for (final t in await all())
       if (t.kind == kind) t,

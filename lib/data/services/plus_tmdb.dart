@@ -389,6 +389,21 @@ class PlusTvmazeNext {
   /// Bumped when a new date arrives, so rows can redraw.
   static final ValueNotifier<int> changed = ValueNotifier<int>(0);
 
+  static final _posters = <String, String>{};
+
+  /// A show's poster from TVmaze, for a library show without one. Null
+  /// until it arrives ([changed] fires then).
+  static String? posterOf(AggregatedItem show) {
+    if (show.type != 'Series') return null;
+    final key = show.name.toLowerCase();
+    final found = _posters[key];
+    if (found != null) return found;
+    if (!_asked.contains(key) && _asked.length < 200 && _asked.add(key)) {
+      unawaited(_fetch(show, key));
+    }
+    return null;
+  }
+
   static ({DateTime date, int? season, int? episode})? of(AggregatedItem show) {
     if (show.type != 'Series') return null;
     final key = show.name.toLowerCase();
@@ -419,6 +434,14 @@ class PlusTvmazeNext {
         queryParameters: {'embed': 'nextepisode'},
       );
       final body = next.data;
+      final image = body is Map ? body['image'] : null;
+      if (image is Map) {
+        final url = (image['original'] ?? image['medium']) as String?;
+        if (url != null) {
+          _posters[key] = url;
+          changed.value++;
+        }
+      }
       final embedded = body is Map ? body['_embedded'] : null;
       final ep = embedded is Map ? embedded['nextepisode'] : null;
       final date = ep is Map ? DateTime.tryParse('${ep['airdate'] ?? ''}') : null;
