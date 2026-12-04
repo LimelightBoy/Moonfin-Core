@@ -198,8 +198,49 @@ class PlusCornerBadge extends StatelessWidget {
         ),
         child: web || serviceName == null
             ? const Icon(Icons.public_rounded, color: Colors.white, size: 22)
-            : PlusServiceLogo(serviceName: serviceName!),
+            : _SmallServiceIcon(serviceName: serviceName!),
       ),
+    );
+  }
+}
+
+
+/// The service's small square icon (Netflix's "N", Prime's compact mark), as
+/// TMDB has it, filling the badge; the app's own art when TMDB can't say.
+class _SmallServiceIcon extends StatelessWidget {
+  const _SmallServiceIcon({required this.serviceName});
+
+  final String serviceName;
+
+  static Future<Map<int, String>>? _logos;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = plusStreamingServiceNamed(serviceName);
+    if (service == null) return PlusServiceLogo(serviceName: serviceName);
+    final logos = _logos ??= PlusTmdb.instance
+        .providerLogos()
+        .then((m) => m.isEmpty ? (throw StateError('none')) : m)
+        .catchError((Object _) {
+          _logos = null;
+          return <int, String>{};
+        });
+    return FutureBuilder<Map<int, String>>(
+      future: logos,
+      builder: (context, snap) {
+        final url = snap.data?[service.tmdbProvider];
+        if (url == null) {
+          return snap.connectionState == ConnectionState.done
+              ? FittedBox(child: PlusServiceLogo(serviceName: serviceName))
+              : const SizedBox.shrink();
+        }
+        return Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) =>
+              FittedBox(child: PlusServiceLogo(serviceName: serviceName)),
+        );
+      },
     );
   }
 }

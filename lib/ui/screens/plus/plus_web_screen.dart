@@ -177,6 +177,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
 
   /// Lenny: what's on screen now, for saving it: the page's address, its
   /// title and its poster image.
+  List<String> _otherTitles = const [];
+
   Future<(String, String, String?)> _pageInfo() async {
     final web = _web;
     final url = (await web?.getUrl())?.toString() ?? widget.url;
@@ -189,7 +191,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   function m(n){var e=document.querySelector('meta[property="'+n+'"],meta[name="'+n+'"]');return e?e.content:'';}
   var t=m('og:title')||document.title||'';
   var i=m('og:image')||m('twitter:image')||'';
-  return JSON.stringify({t:t,i:i});
+  var h=document.querySelector('h1');
+  return JSON.stringify({t:t,i:i,d:document.title||'',h:h?h.innerText:''});
 })();
 ''',
       );
@@ -199,6 +202,10 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
         final i = '${data['i'] ?? ''}'.trim();
         if (t.isNotEmpty) title = t;
         if (i.isNotEmpty) poster = i;
+        _otherTitles = [
+          for (final k in const ['h', 'd'])
+            if ('${data[k] ?? ''}'.trim() case final v when v.isNotEmpty) v,
+        ];
       }
     } catch (_) {}
     // Site names tacked on the end ("Film | Site") are dropped.
@@ -215,6 +222,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       title: title,
       poster: poster,
       allowChannel: true,
+      otherTitles: _otherTitles,
     );
     if (mounted) _focus.requestFocus();
   }

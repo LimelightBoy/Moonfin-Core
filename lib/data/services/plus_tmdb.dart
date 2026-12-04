@@ -308,7 +308,10 @@ class PlusTmdb {
     AggregatedItem show,
   ) {
     final next = peek(show)?['next_episode_to_air'];
-    if (next is! Map) return null;
+    if (next is! Map) {
+      // Lenny: TVmaze (free, no key) when TMDB doesn't know.
+      return PlusTvmazeNext.of(show);
+    }
     final date = DateTime.tryParse('${next['air_date'] ?? ''}');
     if (date == null) return null;
     return (
@@ -316,6 +319,15 @@ class PlusTmdb {
       season: (next['season_number'] as num?)?.toInt(),
       episode: (next['episode_number'] as num?)?.toInt(),
     );
+  }
+
+  /// Films and shows matching [name], best first.
+  Future<List<Map>> searchMulti(String name) async {
+    final data = await _get('/search/multi', {'query': name});
+    return [
+      for (final r in data?['results'] as List? ?? const [])
+        if (r is Map) r,
+    ];
   }
 
   /// Searches TMDB for a show by name, for rows of shows not in the library.
@@ -363,4 +375,72 @@ class PlusTmdb {
   /// Films and shows matching a search, for the search screen.
   Future<Map<String, dynamic>?> searchMulti(String query) =>
       _get('/search/multi', {'query': query, 'language': 'en-GB'});
+}
+
+
+/// Lenny: next-episode dates from TVmaze, fetched in the background the first
+/// time a show asks and handed back from then on.
+class PlusTvmazeNext {
+  PlusTvmazeNext._();
+
+  static final _found =
+      <String, ({DateTime date, int? season, int? episode})?>{};
+  static final _asked = <String>{};
+  static final _dio = Dio(
+    BaseOptions(
+      baseUrl: 'https://api.tvmaze.com',
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 8),
+      validateStatus: (s) => s != null && s < 500,
+    ),
+  );
+
+  /// Bumped when a new date arrives, so rows can redraw.
+  static final ValueNotifier<int> changed = ValueNotifier<int>(0);
+
+  static ({DateTime date, int? season, int? episode})? of(AggregatedItem show) {
+    if (show.type != 'Series') return null;
+    final key = show.name.toLowerCase();
+    if (_found.containsKey(key)) return _found[key];
+    if (_asked.length < 200 && _asked.add(key)) unawaited(_fetch(show, key));
+    return null;
+  }
+
+  static Future<void> _fetch(AggregatedItem show, String key) async {
+    try {
+      final imdb = show.imdbId;
+      final res = imdb != null
+          ? await _dio.get<dynamic>(
+              '/lookup/shows',
+              queryParameters: {'imdb': imdb},
+            )
+          : await _dio.get<dynamic>(
+              '/singlesearch/shows',
+              queryParameters: {'q': show.name},
+            );
+      final id = res.data is Map ? (res.data as Map)['id'] : null;
+      if (id is! num) {
+        _found[key] = null;
+        return;
+      }
+      final next = await _dio.get<dynamic>(
+        '/shows/${id.toInt()}',
+        queryParameters: {'embed': 'nextepisode'},
+      );
+      final ep = next.data is Map
+          ? ((next.data as Map)['_embedded'] as Map?)?['nextepisode']
+          : null;
+      final date = ep is Map ? DateTime.tryParse('${ep['airdate'] ?? ''}') : null;
+      _found[key] = date == null
+          ? null
+          : (
+              date: date,
+              season: (ep['season'] as num?)?.toInt(),
+              episode: (ep['number'] as num?)?.toInt(),
+            );
+      if (date != null) changed.value++;
+    } catch (e) {
+      debugPrint('[PlusTvmazeNext] ${show.name}: $e');
+    }
+  }
 }

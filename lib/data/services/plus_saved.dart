@@ -19,6 +19,7 @@ class PlusSavedTitle {
     this.poster,
     this.service,
     this.savedAt,
+    this.year,
   });
 
   /// The page that plays it, or the title's name for a service.
@@ -30,6 +31,7 @@ class PlusSavedTitle {
   /// The streaming service's name, or null for a website.
   final String? service;
   final DateTime? savedAt;
+  final int? year;
 
   bool get fromWebsite => service == null;
 
@@ -40,6 +42,7 @@ class PlusSavedTitle {
     'p': poster,
     's': service,
     'at': savedAt?.millisecondsSinceEpoch,
+    'y': year,
   };
 
   static PlusSavedTitle? fromJson(Object? j) {
@@ -58,6 +61,7 @@ class PlusSavedTitle {
       savedAt: j['at'] is num
           ? DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt())
           : null,
+      year: (j['y'] as num?)?.toInt(),
     );
   }
 
@@ -73,6 +77,7 @@ class PlusSavedTitle {
       'Type': kind == PlusSavedKind.show ? 'Series' : 'Movie',
       'LennySavedUrl': url,
       'LennyPoster': ?poster,
+      'ProductionYear': ?year,
       'LennyService': ?service,
       'LennyWeb': service == null,
     },

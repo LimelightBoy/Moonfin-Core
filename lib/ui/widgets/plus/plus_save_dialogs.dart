@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../data/services/plus_saved.dart';
 import '../../../data/services/plus_startup.dart';
+import '../../../data/services/plus_title_match.dart';
 
 /// Lenny: the remote's coloured buttons. Green saves, red removes.
 bool plusIsGreenKey(KeyEvent event) =>
@@ -184,6 +185,7 @@ Future<bool> plusAskToSave(
   String? service,
   bool allowChannel = false,
   PlusSavedKind? onlyKind,
+  List<String> otherTitles = const [],
 }) async {
   final existing = await PlusSaved.find(url);
   if (!context.mounted) return false;
@@ -191,10 +193,24 @@ Future<bool> plusAskToSave(
     _notice('Already saved to ${_where(existing.kind)}');
     return false;
   }
+  // Lenny: the proper cover, title and year, so the tile matches the rest
+  // of the library. Live streams keep the page's own details.
+  PlusTitleMatch? match;
+  if (onlyKind != PlusSavedKind.channel) {
+    _notice('Looking up "$title"…');
+    for (final candidate in [title, ...otherTitles]) {
+      match = await PlusTitleMatcher.find(candidate);
+      if (match != null) break;
+    }
+    if (!context.mounted) return false;
+  }
+  final shownTitle = match?.label ?? title;
   final kind = await _choose<PlusSavedKind?>(
     context,
-    title: 'Save "$title"?',
-    message: 'Choose where it goes in Lenny.',
+    title: 'Save "$shownTitle"?',
+    message: match != null
+        ? 'Found it with its cover and year. Choose where it goes in Lenny.'
+        : 'Choose where it goes in Lenny.',
     choices: [
       const _Choice('No', null, icon: Icons.close_rounded),
       if (onlyKind == null || onlyKind == PlusSavedKind.film)
@@ -216,14 +232,20 @@ Future<bool> plusAskToSave(
   await PlusSaved.save(
     PlusSavedTitle(
       url: url,
-      title: title,
+      title: kind == PlusSavedKind.channel ? title : (match?.title ?? title),
       kind: kind,
-      poster: poster,
+      poster: kind == PlusSavedKind.channel
+          ? poster
+          : (match?.poster ?? poster),
       service: service,
       savedAt: DateTime.now(),
+      year: kind == PlusSavedKind.channel ? null : match?.year,
     ),
   );
-  _notice('Added "$title" to ${_where(kind)}');
+  _notice(
+    'Added "${kind == PlusSavedKind.channel ? title : shownTitle}" '
+    'to ${_where(kind)}',
+  );
   return true;
 }
 
