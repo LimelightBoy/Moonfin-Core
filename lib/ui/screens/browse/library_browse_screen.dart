@@ -200,8 +200,14 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     if (mounted) setState(() {});
   }
 
+  /// A title renamed, saved or removed: the list is read again.
+  void _lennySavedChanged() {
+    if (mounted) unawaited(_vm.load());
+  }
+
   void initState() {
     PlusTvmazeNext.changed.addListener(_lennyRedraw);
+    PlusSaved.changed.addListener(_lennySavedChanged);
     super.initState();
     final client = GetIt.instance<MediaServerClientFactory>()
         .clientForServerOrActive(widget.serverId);
@@ -271,6 +277,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   @override
   void dispose() {
     PlusTvmazeNext.changed.removeListener(_lennyRedraw);
+    PlusSaved.changed.removeListener(_lennySavedChanged);
     if (_observedRoute != null) {
       routeLifecycleObserver.unsubscribe(this);
       _observedRoute = null;

@@ -232,7 +232,9 @@ Future<bool> plusAskToSave(
   await PlusSaved.save(
     PlusSavedTitle(
       url: url,
-      title: kind == PlusSavedKind.channel ? title : (match?.title ?? title),
+      title: kind == PlusSavedKind.channel
+          ? _streamName(title, otherTitles)
+          : (match?.title ?? title),
       kind: kind,
       poster: kind == PlusSavedKind.channel
           ? poster
@@ -243,7 +245,7 @@ Future<bool> plusAskToSave(
     ),
   );
   _notice(
-    'Added "${kind == PlusSavedKind.channel ? title : shownTitle}" '
+    'Added "${kind == PlusSavedKind.channel ? _streamName(title, otherTitles) : shownTitle}" '
     'to ${_where(kind)}',
   );
   return true;
@@ -459,4 +461,89 @@ class PlusSavedTick extends StatelessWidget {
           : const SizedBox.shrink(),
     );
   }
+}
+
+/// Lenny: renames a saved title, then looks the new name up so the cover
+/// and year follow it. Keeps the old details when nothing matches.
+Future<void> plusRenameSaved(BuildContext context, {required String url}) async {
+  final existing = await PlusSaved.find(url);
+  if (existing == null || !context.mounted) return;
+  final controller = TextEditingController(text: existing.title);
+  final name = await showDialog<String>(
+    context: context,
+    useRootNavigator: true,
+    builder: (context) => AlertDialog(
+      backgroundColor: const Color(0xFF15121C),
+      title: const Text('Rename', style: TextStyle(color: Colors.white)),
+      content: SizedBox(
+        width: 520,
+        child: TextField(
+          controller: controller,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white, fontSize: 20),
+          decoration: const InputDecoration(
+            hintText: 'Title, and the year if you know it',
+            hintStyle: TextStyle(color: Colors.white38),
+          ),
+          textInputAction: TextInputAction.done,
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(controller.text),
+          child: const Text('Save and find details'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  final typed = name?.trim() ?? '';
+  if (typed.isEmpty) {
+    _notice('Cancelled');
+    return;
+  }
+  _notice('Looking up "$typed"…');
+  final match = existing.kind == PlusSavedKind.channel
+      ? null
+      : await PlusTitleMatcher.find(typed);
+  await PlusSaved.save(
+    PlusSavedTitle(
+      url: existing.url,
+      title: match?.title ?? typed,
+      kind: existing.kind,
+      poster: match?.poster ?? existing.poster,
+      service: existing.service,
+      savedAt: existing.savedAt,
+      year: match?.year ?? PlusTitleMatcher.clean(typed).$2 ?? existing.year,
+    ),
+  );
+  _notice(
+    match != null
+        ? 'Renamed to "${match.label}" with its cover'
+        : 'Renamed to "$typed" (no details found)',
+  );
+}
+
+/// Lenny: a live stream's own name (the page's heading, say "Sky Sports
+/// News"), not the website's, with the site's name trimmed off.
+String _streamName(String title, List<String> otherTitles) {
+  String trim(String t) => t
+      .split(RegExp(r'\s[|–—]\s|\s-\s'))
+      .first
+      .replaceAll(
+        RegExp(r'\b(watch|live stream|stream|live|online|free|hd)\b',
+            caseSensitive: false),
+        ' ',
+      )
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  final heading = otherTitles.isNotEmpty ? trim(otherTitles.first) : '';
+  if (heading.length >= 2 && heading.length <= 60) return heading;
+  final own = trim(title);
+  return own.isEmpty ? title : own;
 }

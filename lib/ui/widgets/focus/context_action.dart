@@ -33,6 +33,8 @@ import '../change_artwork_dialog.dart';
 import '../identify_dialog.dart';
 import '../merged_copy_picker.dart';
 import '../overlay_sheet.dart';
+import '../plus/plus_save_dialogs.dart';
+import '../../../data/services/plus_saved.dart';
 
 class ItemContextAction {
   final IconData icon;
@@ -207,6 +209,31 @@ List<ItemContextAction> contextActionsFor(
     if (!ofThisServer) return null;
     final api = client.itemsApi;
     return api is HomeDismissalsApi ? api as HomeDismissalsApi : null;
+  }
+  // Lenny: a title saved from a website or service isn't on the Plex
+  // server, so Plex's actions (Identify and the rest) can't work on it.
+  if (item.serverId == 'lenny') {
+    final url = PlusSaved.urlOfItem(item);
+    if (url == null) return const [];
+    return [
+      ItemContextAction(
+        icon: Icons.edit_outlined,
+        label: 'Rename and find details',
+        onSelect: () async {
+          if (!context.mounted) return;
+          await plusRenameSaved(context, url: url);
+          onChanged?.call();
+        },
+      ),
+      ItemContextAction(
+        icon: Icons.delete_outline_rounded,
+        label: 'Remove from Lenny',
+        onSelect: () async {
+          if (!context.mounted) return;
+          if (await plusAskToRemove(context, url: url)) onChanged?.call();
+        },
+      ),
+    ];
   }
   final actions = <ItemContextAction>[];
   final type = item.type;

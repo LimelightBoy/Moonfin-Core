@@ -3917,7 +3917,7 @@ class _ContentRowsState extends State<_ContentRows>
     // Lenny: green adds the highlighted title to Films or TV shows, red
     // takes it out. Titles already in the Plex library stay as they are.
     if (plusIsGreenKey(event) || plusIsRedKey(event)) {
-      final item = _selectedItemNotifier.value;
+      final item = widget.selectedItemNotifier.value;
       if (item == null) return KeyEventResult.ignored;
       final type = item.type ?? '';
       if (type == 'Episode' || type == 'Season' || type == 'PlusTile') {
