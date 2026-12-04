@@ -321,15 +321,6 @@ class PlusTmdb {
     );
   }
 
-  /// Films and shows matching [name], best first.
-  Future<List<Map>> searchMulti(String name) async {
-    final data = await _get('/search/multi', {'query': name});
-    return [
-      for (final r in data?['results'] as List? ?? const [])
-        if (r is Map) r,
-    ];
-  }
-
   /// Searches TMDB for a show by name, for rows of shows not in the library.
   Future<int?> searchTv(String name, {int? year}) async {
     final data = await _get('/search/tv', {
@@ -427,9 +418,9 @@ class PlusTvmazeNext {
         '/shows/${id.toInt()}',
         queryParameters: {'embed': 'nextepisode'},
       );
-      final ep = next.data is Map
-          ? ((next.data as Map)['_embedded'] as Map?)?['nextepisode']
-          : null;
+      final body = next.data;
+      final embedded = body is Map ? body['_embedded'] : null;
+      final ep = embedded is Map ? embedded['nextepisode'] : null;
       final date = ep is Map ? DateTime.tryParse('${ep['airdate'] ?? ''}') : null;
       _found[key] = date == null
           ? null

@@ -78,7 +78,11 @@ class PlusTitleMatcher {
   }
 
   static Future<PlusTitleMatch?> _fromTmdb(String name, int? year) async {
-    final results = await PlusTmdb.instance.searchMulti(name);
+    final data = await PlusTmdb.instance.searchMulti(name);
+    final results = [
+      for (final r in data?['results'] as List? ?? const [])
+        if (r is Map) r,
+    ];
     Map? best;
     for (final r in results) {
       final type = r['media_type'];
