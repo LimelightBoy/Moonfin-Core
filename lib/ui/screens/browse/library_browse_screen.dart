@@ -49,6 +49,11 @@ import '../../widgets/local_search_field.dart';
 import '../../widgets/skeleton/skeleton_library_grid.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
+import '../../../data/services/plus_saved.dart';
+import '../../../data/services/plus_streaming.dart';
+import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../widgets/plus/plus_service_logo.dart';
+import '../plus/plus_web_screen.dart';
 
 Color get _navyBackground => AppColorScheme.background;
 Color get _jellyfinBlue => AppColorScheme.accent;
@@ -547,7 +552,53 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     });
   }
 
+  /// Lenny: a saved title's corner badge, or the usual server counts.
+  List<Widget> _lennyOverlays(BuildContext context, AggregatedItem item) {
+    if (item.serverId != 'lenny') {
+      return mergedServerCountOverlays(context, item);
+    }
+    return [
+      Positioned(
+        right: 6,
+        bottom: 6,
+        child: PlusCornerBadge(
+          serviceName: item.rawData['LennyService'] as String?,
+          web: item.rawData['LennyWeb'] == true,
+        ),
+      ),
+    ];
+  }
+
+  /// Lenny: green saves nothing here (it's in the library already); red
+  /// removes a saved title.
+  KeyEventResult _lennyGridKey(AggregatedItem item, KeyEvent event) {
+    if (item.serverId == 'lenny' && plusIsRedKey(event)) {
+      final url = PlusSaved.urlOfItem(item);
+      if (url != null) {
+        unawaited(() async {
+          if (await plusAskToRemove(context, url: url) && mounted) {
+            unawaited(_vm.load());
+          }
+        }());
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _onItemTap(AggregatedItem item) {
+    if (item.serverId == 'lenny') {
+      final url = PlusSaved.urlOfItem(item) ?? '';
+      final service = plusStreamingServiceNamed(
+        item.rawData['LennyService'] as String?,
+      );
+      if (service != null) {
+        unawaited(openPlusStreamingApp(service, item.name));
+      } else if (url.isNotEmpty) {
+        unawaited(PlusWebScreen.open(context, url: url, title: item.name));
+      }
+      return;
+    }
     if (_vm.isNavigableFolder(item)) {
       context.push(Destinations.folder(item.id, serverId: item.serverId));
       return;
@@ -676,6 +727,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       );
 
   String? _imageUrl(AggregatedItem item, {double? cellWidth}) {
+    if (item.serverId == 'lenny') return item.rawData['LennyPoster'] as String?;
     final api = _vm.imageApiFor(item);
     final width = cellWidth ?? _cardWidth();
     final posterMaxW = _requestWidthFor(width, ArtworkShape.poster);
@@ -1846,7 +1898,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         animeMarkerItemId: item.id,
         posterBadgeItemId: item.id,
         recordingItemId: item.id,
-        imageOverlays: mergedServerCountOverlays(context, item),
+        imageOverlays: _lennyOverlays(context, item),
         title: item.name,
         subtitle: _cardSubtitle(item),
         showLabel: _showCardTitles,
@@ -1887,6 +1939,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         onHoverStart: isMobile ? null : () => _onItemFocused(item),
         onHoverEnd: isMobile ? null : () => _vm.setFocusedItem(null),
         onKeyEvent: (_, event) {
+          if (_lennyGridKey(item, event) == KeyEventResult.handled) {
+            return KeyEventResult.handled;
+          }
           if (event.isActionable &&
               event.logicalKey.isLeftKey &&
               positionInSection % crossAxisCount == 0 &&
@@ -2119,7 +2174,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                       return MediaCard(
                         posterBadgeItemId: item.id,
                         recordingItemId: item.id,
-                        imageOverlays: mergedServerCountOverlays(context, item),
+                        imageOverlays: _lennyOverlays(context, item),
                         title: item.name,
                         subtitle: _cardSubtitle(item),
                         showLabel: _showCardTitles,
@@ -2144,6 +2199,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                         onHoverStart: () => _onItemFocused(item),
                         onHoverEnd: () => _vm.setFocusedItem(null),
                         onKeyEvent: (_, event) {
+                          if (_lennyGridKey(item, event) == KeyEventResult.handled) {
+                            return KeyEventResult.handled;
+                          }
                           if (event.isActionable &&
                               event.logicalKey.isLeftKey &&
                               index < rowCount &&

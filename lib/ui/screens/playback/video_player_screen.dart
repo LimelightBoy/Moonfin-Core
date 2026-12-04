@@ -6675,6 +6675,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               extent: secondaryExtent,
               tooltip: l10n.audio,
             ),
+          if (_lennyVersions().length > 1 && shows(OsdButton.version))
+            OsdButton.version: _controlButton(
+              Icons.layers_outlined,
+              onPressed: () {
+                unawaited(_lennyPickVersion());
+              },
+              size: secondaryIconSize,
+              extent: secondaryExtent,
+              tooltip: 'Version',
+            ),
           if (hasCast && shows(OsdButton.castAndCrew))
             OsdButton.castAndCrew: _controlButton(
               Icons.people_outline_rounded,
@@ -9065,6 +9075,84 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       };
       _showThrottledCastError(l10n.castActionFailed(label, describeError(e, l10n)));
     }
+  }
+
+  /// Lenny: the versions of the playing item, best first.
+  List<Map<String, dynamic>> _lennyVersions() {
+    final item = _queue.currentItem;
+    if (item is! AggregatedItem) return const [];
+    return [
+      for (final s in item.mediaSources)
+        if (s['Id'] != null) Map<String, dynamic>.from(s),
+    ];
+  }
+
+  Future<void> _lennyPickVersion() async {
+    final versions = _lennyVersions();
+    if (versions.length < 2) return;
+    final current = _manager.currentResolution?.mediaSourceId ??
+        versions.first['Id']?.toString();
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Version'),
+        children: [
+          for (final (i, v) in versions.indexed)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop('${v['Id']}'),
+              child: Focus(
+                autofocus: '${v['Id']}' == current,
+                child: Builder(
+                  builder: (context) {
+                    final focused = Focus.of(context).hasFocus;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: focused
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.06),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            '${v['Id']}' == current
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                            color: focused ? Colors.black : Colors.white70,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${v['Name'] ?? 'Version ${i + 1}'}'
+                            '${i == 0 ? '  (best)' : ''}',
+                            style: TextStyle(
+                              color: focused ? Colors.black : Colors.white,
+                              fontSize: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == current || !mounted) return;
+    final position = _manager.currentPlaybackPosition;
+    await _manager.playItems(
+      _queue.items,
+      startIndex: _queue.currentIndex,
+      startPosition: position,
+      mediaSourceId: picked,
+      carryTrackSelections: true,
+    );
   }
 
   void _showStreamInfo() {

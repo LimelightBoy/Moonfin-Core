@@ -170,3 +170,36 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
     );
   }
 }
+
+
+/// Lenny: the small square in a card's bottom-right corner that says where a
+/// title plays from, like Game Pass on an Xbox. A service's logo, or a globe
+/// for a website.
+class PlusCornerBadge extends StatelessWidget {
+  const PlusCornerBadge({super.key, this.serviceName, this.web = false});
+
+  final String? serviceName;
+  final bool web;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: 36,
+        height: 36,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xE6101418),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: Colors.white24),
+          boxShadow: const [
+            BoxShadow(color: Colors.black54, blurRadius: 6),
+          ],
+        ),
+        child: web || serviceName == null
+            ? const Icon(Icons.public_rounded, color: Colors.white, size: 22)
+            : PlusServiceLogo(serviceName: serviceName!),
+      ),
+    );
+  }
+}

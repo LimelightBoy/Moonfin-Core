@@ -25,8 +25,12 @@ class SimpleInfoRow extends StatelessWidget {
           .split(' • ')
           .map((part) => part.trim())
           .where((part) => part.isNotEmpty);
+      final left = lennyTimeLeft(item);
       for (final part in parts) {
         children.add(_text(part));
+        if (left != null && RegExp(r'^\d{4}$').hasMatch(part)) {
+          children.add(_text(left));
+        }
       }
     } else {
       // The season and episode lead the line, since the title band shows the
@@ -39,6 +43,9 @@ class SimpleInfoRow extends StatelessWidget {
       if (item.productionYear != null) {
         children.add(_text(item.productionYear.toString()));
       }
+
+      // Lenny: time left on something part-watched sits beside the year.
+      if (lennyTimeLeft(item) case final left?) children.add(_text(left));
 
       if (item.officialRating != null) {
         children.add(_pill(item.officialRating!));
@@ -80,6 +87,20 @@ class SimpleInfoRow extends StatelessWidget {
         children: separated,
       ),
     );
+  }
+
+  /// "3m left" for something part-watched, or null.
+  static String? lennyTimeLeft(AggregatedItem item) {
+    final position = item.playbackPosition;
+    final runtime = item.runTimeTicks;
+    if (position == null || position.inSeconds <= 30 || runtime == null) {
+      return null;
+    }
+    final left = Duration(microseconds: runtime ~/ 10) - position;
+    if (left.inMinutes < 1) return null;
+    final h = left.inHours;
+    final m = left.inMinutes % 60;
+    return h > 0 ? '${h}h ${m}m left' : '${m}m left';
   }
 
   /// "S2:E5 - Episode Name", or whichever half the item has.

@@ -1,3 +1,4 @@
+import '../services/plus_saved.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -1279,9 +1280,31 @@ class LibraryBrowseViewModel extends ChangeNotifier {
     }
 
     if (startIndex == 0) {
-      _items = filtered;
+      // Lenny: films and shows saved from websites and streaming services
+      // sit in the library beside the Plex titles, at the front.
+      final saved = await _lennySavedItems();
+      _items = [...saved, ...filtered];
+      _totalCount += saved.length;
+      if (_totalCountKnown) {
+        _hasMoreFromPageSize = _items.length < _totalCount;
+      }
     } else {
       _items = [..._items, ...filtered];
+    }
+  }
+
+  Future<List<AggregatedItem>> _lennySavedItems() async {
+    if (_searchQuery.trim().isNotEmpty) return const [];
+    final kind = switch (_collectionType) {
+      'movies' => PlusSavedKind.film,
+      'tvshows' => PlusSavedKind.show,
+      _ => null,
+    };
+    if (kind == null) return const [];
+    try {
+      return [for (final t in await PlusSaved.ofKind(kind)) t.toItem()];
+    } catch (_) {
+      return const [];
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:server_plex/server_plex.dart' show plexIptvKeyFromChannelId;
+import '../plus/plus_web_screen.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_fix_guide_dialog.dart';
 import 'dart:async';
@@ -2674,6 +2675,17 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   }
 
   Future<void> _watchChannel(String channelId) async {
+    // Lenny: a stream saved from a website plays in Lenny's browser.
+    if (channelId.startsWith('lennyweb:')) {
+      final channel = _vm.filteredChannels
+          .where((c) => c.id == channelId)
+          .firstOrNull;
+      final url = channel?.rawData['LennyWebUrl'] as String?;
+      if (url != null) {
+        await PlusWebScreen.open(context, url: url, title: channel!.name);
+      }
+      return;
+    }
     unawaited(_prefs.set(UserPreferences.liveTvLastChannelId, channelId));
     if (widget.embedded && widget.onChannelSelected != null) {
       widget.onChannelSelected!(channelId);

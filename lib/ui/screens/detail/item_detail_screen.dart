@@ -7594,7 +7594,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
           item.seriesId != null &&
           shows(DetailButton.goToSeries))
         DetailButton.goToSeries: _DetailActionButton(
-          label: l10n.goToSeries,
+          label: 'Go to Season',
           icon: Icons.tv,
           onPressed: () => context.push(
             Destinations.item(item.seriesId!, serverId: item.serverId),

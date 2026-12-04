@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
+import '../../widgets/plus/plus_save_dialogs.dart';
 
 /// Lenny: a website inside the app, driven with the TV remote. The arrows
 /// move a pointer, OK clicks, the pointer scrolls the page at the edges, and
@@ -173,8 +175,67 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     );
   }
 
+  /// Lenny: what's on screen now, for saving it: the page's address, its
+  /// title and its poster image.
+  Future<(String, String, String?)> _pageInfo() async {
+    final web = _web;
+    final url = (await web?.getUrl())?.toString() ?? widget.url;
+    String title = widget.title;
+    String? poster;
+    try {
+      final r = await web?.evaluateJavascript(
+        source: '''
+(function(){
+  function m(n){var e=document.querySelector('meta[property="'+n+'"],meta[name="'+n+'"]');return e?e.content:'';}
+  var t=m('og:title')||document.title||'';
+  var i=m('og:image')||m('twitter:image')||'';
+  return JSON.stringify({t:t,i:i});
+})();
+''',
+      );
+      final data = r is String ? jsonDecode(r) : r;
+      if (data is Map) {
+        final t = '${data['t'] ?? ''}'.trim();
+        final i = '${data['i'] ?? ''}'.trim();
+        if (t.isNotEmpty) title = t;
+        if (i.isNotEmpty) poster = i;
+      }
+    } catch (_) {}
+    // Site names tacked on the end ("Film | Site") are dropped.
+    title = title.split(RegExp(r'\s[|–—-]\s')).first.trim();
+    return (url, title.isEmpty ? widget.title : title, poster);
+  }
+
+  Future<void> _saveThis() async {
+    final (url, title, poster) = await _pageInfo();
+    if (!mounted) return;
+    await plusAskToSave(
+      context,
+      url: url,
+      title: title,
+      poster: poster,
+      allowChannel: true,
+    );
+    if (mounted) _focus.requestFocus();
+  }
+
+  Future<void> _removeThis() async {
+    final (url, _, _) = await _pageInfo();
+    if (!mounted) return;
+    await plusAskToRemove(context, url: url);
+    if (mounted) _focus.requestFocus();
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (plusIsGreenKey(event)) {
+      unawaited(_saveThis());
+      return KeyEventResult.handled;
+    }
+    if (plusIsRedKey(event)) {
+      unawaited(_removeThis());
+      return KeyEventResult.handled;
+    }
     final key = event.logicalKey;
     final size = MediaQuery.sizeOf(context);
     // Held arrows speed up, so crossing the screen doesn't take forever.
@@ -361,7 +422,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                           ),
                           child: Text(
                             '${widget.title}  ·  Arrows move, OK clicks, '
-                            'Channel up/down scrolls, Back goes back',
+                            'Channel up/down scrolls, Back goes back  ·  '
+                            'Green saves to Lenny, Red removes',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,

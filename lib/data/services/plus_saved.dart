@@ -1,0 +1,149 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/aggregated_item.dart';
+
+/// Where a saved title goes in Lenny.
+enum PlusSavedKind { film, show, channel }
+
+/// Lenny: a film, show or live stream saved from a website or a streaming
+/// service, so it sits in the library beside the Plex titles.
+class PlusSavedTitle {
+  const PlusSavedTitle({
+    required this.url,
+    required this.title,
+    required this.kind,
+    this.poster,
+    this.service,
+    this.savedAt,
+  });
+
+  /// The page that plays it, or the title's name for a service.
+  final String url;
+  final String title;
+  final PlusSavedKind kind;
+  final String? poster;
+
+  /// The streaming service's name, or null for a website.
+  final String? service;
+  final DateTime? savedAt;
+
+  bool get fromWebsite => service == null;
+
+  Map<String, Object?> toJson() => {
+    'u': url,
+    't': title,
+    'k': kind.name,
+    'p': poster,
+    's': service,
+    'at': savedAt?.millisecondsSinceEpoch,
+  };
+
+  static PlusSavedTitle? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final kind = PlusSavedKind.values
+        .where((k) => k.name == j['k'])
+        .firstOrNull;
+    final url = j['u'];
+    if (kind == null || url is! String || url.isEmpty) return null;
+    return PlusSavedTitle(
+      url: url,
+      title: '${j['t'] ?? url}',
+      kind: kind,
+      poster: j['p'] as String?,
+      service: j['s'] as String?,
+      savedAt: j['at'] is num
+          ? DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt())
+          : null,
+    );
+  }
+
+  /// As a library card. Its id starts `lennysaved:` so taps can tell it
+  /// apart from a Plex title.
+  AggregatedItem toItem() => AggregatedItem(
+    id: 'lennysaved:${base64Url.encode(utf8.encode(url))}',
+    serverId: 'lenny',
+    rawData: {
+      'Id': 'lennysaved:${base64Url.encode(utf8.encode(url))}',
+      'Name': title,
+      'SortName': title,
+      'Type': kind == PlusSavedKind.show ? 'Series' : 'Movie',
+      'LennySavedUrl': url,
+      'LennyPoster': ?poster,
+      'LennyService': ?service,
+      'LennyWeb': service == null,
+    },
+  );
+}
+
+class PlusSaved {
+  PlusSaved._();
+
+  static const _key = 'lenny_saved_titles';
+
+  /// Bumped on every change, so open libraries and rows redraw.
+  static final ValueNotifier<int> changed = ValueNotifier<int>(0);
+
+  static List<PlusSavedTitle>? _cache;
+
+  static Future<List<PlusSavedTitle>> all() async {
+    final cached = _cache;
+    if (cached != null) return cached;
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_key);
+    var list = <PlusSavedTitle>[];
+    if (raw != null) {
+      try {
+        list = [
+          for (final j in jsonDecode(raw) as List)
+            ?PlusSavedTitle.fromJson(j),
+        ];
+      } catch (e) {
+        debugPrint('[PlusSaved] unreadable: $e');
+      }
+    }
+    return _cache = list;
+  }
+
+  static Future<List<PlusSavedTitle>> ofKind(PlusSavedKind kind) async => [
+    for (final t in await all())
+      if (t.kind == kind) t,
+  ];
+
+  static Future<PlusSavedTitle?> find(String url) async =>
+      (await all()).where((t) => t.url == url).firstOrNull;
+
+  static Future<void> _write(List<PlusSavedTitle> list) async {
+    _cache = list;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_key, jsonEncode([for (final t in list) t.toJson()]));
+    changed.value++;
+  }
+
+  static Future<void> save(PlusSavedTitle title) async {
+    final list = [
+      for (final t in await all())
+        if (t.url != title.url) t,
+      title,
+    ];
+    await _write(list);
+  }
+
+  static Future<bool> remove(String url) async {
+    final before = await all();
+    final list = [
+      for (final t in before)
+        if (t.url != url) t,
+    ];
+    if (list.length == before.length) return false;
+    await _write(list);
+    return true;
+  }
+
+  /// The saved title behind a `lennysaved:` card.
+  static String? urlOfItem(AggregatedItem item) =>
+      item.rawData['LennySavedUrl'] as String?;
+}

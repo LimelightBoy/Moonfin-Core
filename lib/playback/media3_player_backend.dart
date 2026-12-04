@@ -7,6 +7,7 @@ import 'package:playback_core/playback_core.dart';
 
 import '../data/services/client_certificate_service.dart';
 import '../data/services/log_service.dart';
+import '../data/services/plus_startup.dart';
 import '../preference/preference_constants.dart';
 import '../preference/user_preferences.dart';
 import '../util/platform_detection.dart';
@@ -231,6 +232,8 @@ class Media3PlayerBackend extends PlayerBackend
   /// correction waits for it, otherwise null. Never disposed: a screen can
   /// still be listening for a frame after the backend is replaced.
   final ValueNotifier<double?> displayMatchFps = ValueNotifier(null);
+  // Lenny: the rate last announced, so each switch is told once.
+  double? _lennyNoticedFps;
 
   final _positionStream = StreamController<Duration>.broadcast();
   final _durationStream = StreamController<Duration>.broadcast();
@@ -338,7 +341,18 @@ class Media3PlayerBackend extends PlayerBackend
           _playbackSpeed = reportedSpeed;
         }
         final liveEdgeMs = (map['liveEdgeMs'] as num?)?.toInt();
-        displayMatchFps.value = (map['displayMatchFps'] as num?)?.toDouble();
+        final matchFps = (map['displayMatchFps'] as num?)?.toDouble();
+        if (matchFps != null && matchFps > 0 && matchFps != _lennyNoticedFps) {
+          _lennyNoticedFps = matchFps;
+          final hz = matchFps == matchFps.roundToDouble()
+              ? matchFps.toStringAsFixed(0)
+              : matchFps.toStringAsFixed(3);
+          PlusStartup.showNotice(
+            'Display set to $hz Hz to match this video',
+            hideAfter: const Duration(seconds: 4),
+          );
+        }
+        displayMatchFps.value = matchFps;
         _liveEdge = liveEdgeMs == null
             ? null
             : Duration(milliseconds: liveEdgeMs);
@@ -1533,10 +1547,24 @@ class Media3PlayerBackend extends PlayerBackend
   }
 
   @override
-  Future<void> stop() => _teardown('stop');
+  Future<void> stop() {
+    _lennyDisplayBack();
+    return _teardown('stop');
+  }
 
-  Future<void> release({bool previewOnly = false}) =>
-      _teardown('release', previewOnly ? const {'previewOnly': true} : null);
+  void _lennyDisplayBack() {
+    if (_lennyNoticedFps == null) return;
+    _lennyNoticedFps = null;
+    PlusStartup.showNotice(
+      'Display back to its normal refresh rate',
+      hideAfter: const Duration(seconds: 3),
+    );
+  }
+
+  Future<void> release({bool previewOnly = false}) {
+    if (!previewOnly) _lennyDisplayBack();
+    return _teardown('release', previewOnly ? const {'previewOnly': true} : null);
+  }
 
   Future<void> appPaused() async {
     await _invoke<void>('appPaused');

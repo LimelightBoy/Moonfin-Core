@@ -148,9 +148,13 @@ Map<String, dynamic> plexItemToJellyfin(Map<String, dynamic> m) {
   final art = m['art'] as String?;
   final logo = images['clearLogo'];
   final medias = (m['Media'] as List? ?? const []).whereType<Map>().toList();
+  // Lenny: the best version leads, so a small optimized copy Plex made for
+  // phones never plays ahead of the original file. Ids keep Plex's order.
+  final order = [for (var i = 0; i < medias.length; i++) i]
+    ..sort((a, b) => plexMediaScore(medias[b]).compareTo(plexMediaScore(medias[a])));
   final sources = [
-    for (final (index, media) in medias.indexed)
-      _mediaSource('$id-$index', id, media, _parts(media).firstOrNull),
+    for (final index in order)
+      _mediaSource('$id-$index', id, medias[index], _parts(medias[index]).firstOrNull),
   ];
   // The most files any version has, so a split version that isn't the first
   // still gets its other files queued.
@@ -332,6 +336,32 @@ Map<String, String> _providerIds(Object? guids, [Object? legacy]) {
   return ids;
 }
 
+/// How good a Plex version is: optimized copies last, then by picture size,
+/// then by bitrate.
+int plexMediaScore(Map media) {
+  final optimized = media['optimizedForStreaming'] == 1 ||
+      media['optimizedForStreaming'] == true ||
+      _parts(media).any((p) => '${p['file']}'.contains('Plex Versions'));
+  final width = (media['width'] as num?)?.toInt() ?? 0;
+  final height = (media['height'] as num?)?.toInt() ?? 0;
+  final bitrate = (media['bitrate'] as num?)?.toInt() ?? 0;
+  return (optimized ? 0 : 1 << 50) +
+      width * height * 1000 +
+      min(max(bitrate, 0), 999);
+}
+
+/// The index of the best version among [medias].
+int plexBestMediaIndex(List medias) {
+  var best = 0;
+  for (var i = 1; i < medias.length; i++) {
+    if (medias[i] is Map && medias[best] is Map &&
+        plexMediaScore(medias[i] as Map) > plexMediaScore(medias[best] as Map)) {
+      best = i;
+    }
+  }
+  return best;
+}
+
 List<Map> _parts(Map? media) =>
     (media?['Part'] as List? ?? const []).whereType<Map>().toList();
 
@@ -377,9 +407,18 @@ Map<String, dynamic> _mediaSource(
   Map media,
   Map? part,
 ) {
+  final res = '${media['videoResolution'] ?? ''}';
+  final codec = '${media['videoCodec'] ?? ''}'.toUpperCase();
+  final kbps = media['bitrate'];
+  final label = [
+    if (res.isNotEmpty) RegExp(r'^\d+$').hasMatch(res) ? '${res}p' : res.toUpperCase(),
+    if (codec.isNotEmpty) codec == 'HEVC' ? 'HEVC (x265)' : codec,
+    if (kbps is num) kbps >= 1000 ? '${(kbps / 1000).toStringAsFixed(1)} Mbps' : '$kbps Kbps',
+  ].join(' · ');
   return {
     'Id': id,
     'ItemId': itemId,
+    if (label.isNotEmpty) 'Name': label,
     if (media['container'] != null) 'Container': media['container'],
     if (media['bitrate'] case final int bitrate) 'Bitrate': bitrate * 1000,
     // A split movie's source plays one file, so it runs that file's length.

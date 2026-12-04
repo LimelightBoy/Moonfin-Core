@@ -5802,13 +5802,19 @@ class _ContentRowsState extends State<_ContentRows>
         ? v2FocusedWidth.clamp(v2PortraitWidth, v2ExtendedWidth).toDouble()
         : v2FocusedWidth;
 
+    // Lenny: every Home row keeps its cards wide all the time, the way
+    // Google TV draws them, rather than growing only the focused one.
+    final lennyWide = isRowsV2 &&
+        !row.isAudio &&
+        !isModernMyMediaStatic &&
+        !PlatformDetection.useMobileUi;
     double maxCardHeight = 0;
     double maxImageHeight = 0;
     double firstCardWidth = 0;
     if (isRowsV2) {
       maxImageHeight = v2ImageHeight;
       maxCardHeight = v2ImageHeight + (v2MetadataHeightBudget * metadataScale);
-      firstCardWidth = isModernMyMediaStatic
+      firstCardWidth = isModernMyMediaStatic || lennyWide
           ? v2FocusedWidthForCurrentViewport
           : v2PortraitWidth;
       if (!isModernMyMediaStatic) {
@@ -5884,6 +5890,7 @@ class _ContentRowsState extends State<_ContentRows>
     // A tap grows a card on touch screens, so the glide is for remotes and
     // keyboards only.
     final glide = isRowsV2 &&
+            !lennyWide &&
             !row.isAudio &&
             !isModernMyMediaStatic &&
             !PlatformDetection.useMobileUi
@@ -6038,8 +6045,11 @@ class _ContentRowsState extends State<_ContentRows>
               prefs.get(UserPreferences.delayCardExpansionOnRapidScroll);
           // How far the card has grown, from 0 to 1, and whether it shows as
           // focused. Without a glide a card is only ever all or nothing.
-          Widget buildCard(BuildContext ctx, double v2Open, bool v2Highlighted) {
-          final effectiveV2Focused = v2Open >= 0.5;
+          Widget buildCard(BuildContext ctx, double rawOpen, bool v2Highlighted) {
+          // Lenny: wide rows draw every card at full size; only the focused
+          // one gets the extra lines.
+          final v2Open = lennyWide ? 1.0 : rawOpen;
+          final effectiveV2Focused = rawOpen >= 0.5;
           late final double ar;
           late final double width;
           late final String? imageUrl;
@@ -6398,7 +6408,7 @@ class _ContentRowsState extends State<_ContentRows>
                       card: previewWrappedCard,
                       prefs: prefs,
                       open: glide != null ? v2Open : null,
-                      details: !isCarousel && v2Open >= modernDetailsStart
+                      details: !isCarousel && rawOpen >= modernDetailsStart
                           ? ModernHoverBuilder(
                               expansion: _v2Expansion,
                               cardKey: previewKey,
@@ -7010,16 +7020,7 @@ class _ContentRowsState extends State<_ContentRows>
         ),
       ];
     }
-    final position = item.playbackPosition;
-    final runtime = item.runTimeTicks;
-    if (position != null && position.inSeconds > 30 && runtime != null) {
-      final left = Duration(microseconds: runtime ~/ 10) - position;
-      if (left.inMinutes >= 1) {
-        final h = left.inHours;
-        final m = left.inMinutes % 60;
-        return [pill(h > 0 ? '${h}h ${m}m left' : '${m}m left')];
-      }
-    }
+    // Lenny: the time left sits beside the year under the title now.
     if (item.type == 'Series') {
       final next = PlusTmdb.instance.nextEpisode(item);
       if (next != null) {

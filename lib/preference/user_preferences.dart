@@ -2602,7 +2602,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final refreshRateSwitchingBehavior = EnumPreference(
     key: 'refresh_rate_switching_behavior',
-    defaultValue: RefreshRateSwitchingBehavior.disabled,
+    defaultValue: RefreshRateSwitchingBehavior.scaleOnTv,
     values: RefreshRateSwitchingBehavior.values,
   );
 

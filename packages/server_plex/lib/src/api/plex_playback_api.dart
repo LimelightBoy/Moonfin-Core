@@ -270,8 +270,13 @@ class PlexPlaybackApi implements PlaybackApi {
     if (item == null || medias.isEmpty) {
       throw StateError('Plex item $itemId has no media');
     }
+    // Lenny: with no version named, the best one plays, not Plex's first.
+    final sourceId = '${request['MediaSourceId'] ?? key}';
     final mediaIndex = min(
-      target?.$2 ?? plexSourceOf('${request['MediaSourceId'] ?? key}').$2,
+      target?.$2 ??
+          (sourceId.contains('-')
+              ? plexSourceOf(sourceId).$2
+              : plexBestMediaIndex(medias)),
       medias.length - 1,
     );
     final media = medias[mediaIndex];
@@ -395,7 +400,13 @@ class PlexPlaybackApi implements PlaybackApi {
 
     final source =
         (target == null
-                ? plexItemToJellyfin(item)['MediaSources'][mediaIndex]
+                // Lenny: sources are listed best first, so find this
+                // version by its id rather than its place.
+                ? ((plexItemToJellyfin(item)['MediaSources'] as List)
+                          .whereType<Map>()
+                          .where((m) => '${m['Id']}'.endsWith('-$mediaIndex'))
+                          .firstOrNull ??
+                      (plexItemToJellyfin(item)['MediaSources'] as List)[0])
                 : plexPartItem(item, mediaIndex, partIndex)['MediaSources'][0])
             as Map<String, dynamic>;
     return {

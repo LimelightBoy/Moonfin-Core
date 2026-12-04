@@ -10,6 +10,7 @@ import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
 import '../repositories/item_mutation_repository.dart';
 import '../services/user_data_sync.dart';
+import '../services/plus_saved.dart';
 import '../services/media_server_client_factory.dart' show plusIptvStore;
 import '../models/live_tv_recording_state.dart';
 import '../models/series_recording_episodes.dart';
@@ -1081,6 +1082,9 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     } finally {
       _publishingFetchedUserData = false;
     }
+    // Lenny: live streams saved from websites, under "Web channels".
+    final web = await PlusSaved.ofKind(PlusSavedKind.channel)
+        .catchError((_) => <PlusSavedTitle>[]);
     _channels =
         items
             .cast<Map<String, dynamic>>()
@@ -1088,6 +1092,23 @@ class LiveTvGuideViewModel extends ChangeNotifier {
             .map((channel) => channel.withSyncedUserData())
             .toList()
           ..sort(comparatorFor(_sortBy));
+    if (web.isNotEmpty) {
+      _channels = [
+        ..._channels,
+        for (final t in web)
+          GuideChannel(
+            id: 'lennyweb:${t.url.hashCode}',
+            name: t.title,
+            rawData: {
+              'Id': 'lennyweb:${t.url.hashCode}',
+              'Name': t.title,
+              'PlusGenre': 'Web channels',
+              'LennyWebUrl': t.url,
+              'LennyPoster': ?t.poster,
+            },
+          ),
+      ];
+    }
     return true;
   }
 
@@ -1512,7 +1533,24 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     required DateTime from,
     required DateTime to,
     GuideFilter? category,
-  }) => _client.liveTvApi.getGuide(
+  }) {
+    // Lenny: web channels have no guide on the server.
+    final ids = [
+      for (final id in channelIds)
+        if (!id.startsWith('lennyweb:')) id,
+    ];
+    if (ids.isEmpty && channelIds.isNotEmpty) {
+      return Future.value(<String, dynamic>{'Items': <dynamic>[]});
+    }
+    return _fetchGuideFrom(ids, from, to, category);
+  }
+
+  Future<Map<String, dynamic>> _fetchGuideFrom(
+    List<String> channelIds,
+    DateTime from,
+    DateTime to,
+    GuideFilter? category,
+  ) => _client.liveTvApi.getGuide(
     startDate: from,
     endDate: to,
     channelIds: channelIds,

@@ -98,6 +98,12 @@ import '../../../widgets/seerr/seerr_stats_card.dart';
 import '../../../widgets/seerr/seerr_streaming_row.dart';
 import '../../../widgets/detail_reviews.dart';
 import '../../../widgets/seerr_icons.dart';
+import '../../../../data/services/plus_streaming.dart';
+import '../../../../data/services/plus_tmdb.dart';
+import '../../../../data/services/plus_trending.dart';
+import '../../../widgets/plus/plus_service_logo.dart';
+import '../../../widgets/plus/plus_save_dialogs.dart';
+import '../../../../data/services/plus_saved.dart';
 
 double _desktopUiScale({UserPreferences? prefs}) {
   final effectivePrefs = prefs ?? GetIt.instance<UserPreferences>();
@@ -204,6 +210,30 @@ class ModernDetailContent extends StatefulWidget {
 }
 
 class _ModernDetailContentState extends State<ModernDetailContent> {
+  // Lenny: titles like this one on the viewer's streaming services.
+  List<AggregatedItem> _lennyStreamSimilar = const [];
+  String? _lennyStreamFor;
+
+  void _lennyLoadStreamSimilar(AggregatedItem item) {
+    if (_lennyStreamFor == item.id) return;
+    _lennyStreamFor = item.id;
+    _lennyStreamSimilar = const [];
+    unawaited(() async {
+      final off = await PlusTrending.off();
+      final found = await PlusTmdb.instance.streamingSimilar(item, off: off);
+      if (!mounted || _lennyStreamFor != item.id) return;
+      final have = {
+        for (final s in _vm.similar) s.name.toLowerCase(),
+      };
+      setState(() {
+        _lennyStreamSimilar = [
+          for (final f in found)
+            if (!have.contains(f.name.toLowerCase())) f,
+        ];
+      });
+    }());
+  }
+
   int _selectedTab = 0;
   String? _selectedTabId;
   String? _lastItemId;
@@ -1021,8 +1051,10 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         sections.shows(DetailSection.studios) && item.studios.isNotEmpty;
     final hasChapters =
         sections.shows(DetailSection.chapters) && item.chapters.isNotEmpty;
+    _lennyLoadStreamSimilar(item);
+    final lennySimilar = [..._vm.similar, ..._lennyStreamSimilar];
     final hasSimilar =
-        sections.shows(DetailSection.moreLikeThis) && _vm.similar.isNotEmpty;
+        sections.shows(DetailSection.moreLikeThis) && lennySimilar.isNotEmpty;
     final hasCollections = sections.shows(DetailSection.collections) &&
         _vm.parentCollections.isNotEmpty;
     final showDetails = sections.shows(DetailSection.mediaInfo);
@@ -1051,7 +1083,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final studios = _ModernTab('studios', l10n.studios, _studiosTab);
     final chapters = _ModernTab('chapters', l10n.chapters, _chaptersTab);
     final details = _ModernTab('details', l10n.details, _detailsTab);
-    final similar = _ModernTab('similar', l10n.similar, (_, _) => _similarTab(context, _vm.similar));
+    final similar = _ModernTab('similar', l10n.similar, (_, _) => _similarTab(context, lennySimilar));
 
     switch (item.type) {
       case 'Series':
@@ -3672,7 +3704,13 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                           ? WatchedIndicatorBehavior.never
                           : watchedBehavior,
                       imageOverlays: [
-                        if (isSeerrItem)
+                        if (entry.rawData['LennyService'] case final String svc)
+                          Positioned(
+                            right: 6,
+                            bottom: 6,
+                            child: PlusCornerBadge(serviceName: svc),
+                          )
+                        else if (isSeerrItem)
                           const Positioned(
                             top: 4,
                             right: 4,
@@ -3688,18 +3726,41 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOut,
                       ),
-                      onKeyEvent: topRow
-                          ? (node, event) {
-                              if (event is KeyDownEvent &&
-                                  event.logicalKey ==
-                                      LogicalKeyboardKey.arrowUp) {
-                                _focusSelectedTab();
-                                return KeyEventResult.handled;
-                              }
-                              return KeyEventResult.ignored;
-                            }
-                          : null,
+                      onKeyEvent: (node, event) {
+                        // Lenny: green saves a streaming title to Films or
+                        // TV shows.
+                        if (entry.rawData['LennyService'] case final String svc
+                            when plusIsGreenKey(event)) {
+                          unawaited(
+                            plusAskToSave(
+                              context,
+                              url: 'service:$svc:${entry.name}',
+                              title: entry.name,
+                              poster: _imageUrl(entry),
+                              service: svc,
+                              onlyKind: entry.type == 'Series'
+                                  ? PlusSavedKind.show
+                                  : PlusSavedKind.film,
+                            ),
+                          );
+                          return KeyEventResult.handled;
+                        }
+                        if (topRow &&
+                            event is KeyDownEvent &&
+                            event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                          _focusSelectedTab();
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
                       onTap: () {
+                        if (entry.rawData['LennyService'] case final String svc) {
+                          final service = plusStreamingServiceNamed(svc);
+                          if (service != null) {
+                            unawaited(openPlusStreamingApp(service, entry.name));
+                          }
+                          return;
+                        }
                         if (entry.serverId == 'seerr') {
                           final mediaType = entry.seerrMediaType ??
                               (entry.type == 'Series' ? 'tv' : 'movie');

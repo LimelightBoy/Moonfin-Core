@@ -25,6 +25,8 @@ enum DetailButton {
   seerrRequest4k('seerrRequest4k'),
   shuffle('shuffle'),
   restart('restart', canHide: false),
+  // Lenny: straight after Restart, ahead of the track buttons.
+  goToSeries('goToSeries'),
   audio('audio'),
   subtitles('subtitles'),
   version('version'),
@@ -37,7 +39,6 @@ enum DetailButton {
   playlist('playlist'),
   download('download'),
   deleteFiles('deleteFiles'),
-  goToSeries('goToSeries'),
   seerrWatchlist('seerrWatchlist'),
   seerrReportIssue('seerrReportIssue'),
   seerrManage('seerrManage'),

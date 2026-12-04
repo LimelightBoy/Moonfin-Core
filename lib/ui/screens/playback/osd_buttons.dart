@@ -25,6 +25,8 @@ enum OsdButton {
   markIntro('markIntro'),
   splitScreen('splitScreen'),
   audio('audio'),
+  // Lenny: picks another file of the same film, when Plex holds several.
+  version('version'),
   castAndCrew('castAndCrew'),
   cast('cast'),
   // Follows the cast switch and sits beside it in the row, so it gets no
@@ -76,6 +78,7 @@ enum OsdButton {
     OsdButton.markIntro => Icons.flag_outlined,
     OsdButton.splitScreen => Icons.vertical_split_outlined,
     OsdButton.audio => Icons.audiotrack_outlined,
+    OsdButton.version => Icons.layers_outlined,
     OsdButton.castAndCrew => Icons.people_outline_rounded,
     OsdButton.cast => Icons.cast,
     OsdButton.castControls => Icons.cast_connected,
@@ -100,6 +103,7 @@ enum OsdButton {
     OsdButton.markIntro => 'Mark intro',
     OsdButton.splitScreen => 'Split screen',
     OsdButton.audio => l10n.audio,
+    OsdButton.version => 'Version',
     OsdButton.castAndCrew => l10n.castAndCrew,
     OsdButton.cast => l10n.cast,
     OsdButton.castControls => l10n.playerTooltipCastControls,

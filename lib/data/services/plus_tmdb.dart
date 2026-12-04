@@ -6,6 +6,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../preference/user_preferences.dart';
 import '../models/aggregated_item.dart';
+import 'plus_streaming.dart';
 
 /// Lenny's own TMDB lookups, with the user's TMDB key: show status, studio
 /// and network logos, and air dates for the calendar. Answers are kept for
@@ -227,6 +228,78 @@ class PlusTmdb {
               seen.add((p['provider_id'] as num).toInt()))
             ((p['provider_id'] as num).toInt(), '${p['provider_name'] ?? ''}'),
     ];
+  }
+
+  /// Lenny: titles like [item] that stream on the viewer's services in the
+  /// UK, as cards for the Similar tab. Each card names its service in
+  /// `LennyService`; ones in the library already are left out by the caller.
+  Future<List<AggregatedItem>> streamingSimilar(
+    AggregatedItem item, {
+    Set<String> off = const {},
+  }) async {
+    if (!hasKey) return const [];
+    final isTv = item.type == 'Series';
+    if (!isTv && item.type != 'Movie') return const [];
+    var id = int.tryParse(item.tmdbId ?? '');
+    if (id == null && isTv) {
+      final details = await forItem(item);
+      id = (details?['id'] as num?)?.toInt();
+    }
+    if (id == null) return const [];
+    final kind = isTv ? 'tv' : 'movie';
+    final lists = await Future.wait([
+      _get('/$kind/$id/recommendations'),
+      _get('/$kind/$id/similar'),
+    ]);
+    final seen = <int>{};
+    final candidates = <Map>[];
+    for (final data in lists) {
+      for (final r in data?['results'] as List? ?? const []) {
+        if (r is Map && r['id'] is num && seen.add((r['id'] as num).toInt())) {
+          candidates.add(r);
+        }
+      }
+    }
+    final out = <AggregatedItem>[];
+    for (final r in candidates.take(24)) {
+      final tmdb = (r['id'] as num).toInt();
+      final providers = await _get('/$kind/$tmdb/watch/providers');
+      final region = (providers?['results'] as Map?)?['GB'];
+      if (region is! Map) continue;
+      PlusStreamingService? service;
+      for (final k in const ['flatrate', 'free', 'ads']) {
+        for (final p in region[k] as List? ?? const []) {
+          if (p is! Map) continue;
+          final s = plusServiceForProvider('${p['provider_name'] ?? ''}');
+          if (s != null && !off.contains(s.name)) {
+            service = s;
+            break;
+          }
+        }
+        if (service != null) break;
+      }
+      if (service == null) continue;
+      final name = '${r['title'] ?? r['name'] ?? ''}';
+      final date = '${r['release_date'] ?? r['first_air_date'] ?? ''}';
+      out.add(
+        AggregatedItem(
+          id: 'tmdb:lenny:$kind:$tmdb',
+          serverId: 'lenny',
+          rawData: {
+            'Id': 'tmdb:lenny:$kind:$tmdb',
+            'Name': name,
+            'Type': isTv ? 'Series' : 'Movie',
+            'PosterPath': r['poster_path'],
+            'BackdropPath': r['backdrop_path'],
+            'Overview': r['overview'],
+            if (date.length >= 4) 'ProductionYear': int.tryParse(date.substring(0, 4)),
+            'ProviderIds': {'Tmdb': '$tmdb'},
+            'LennyService': service.name,
+          },
+        ),
+      );
+    }
+    return out;
   }
 
   /// Next episode due for a show, as TMDB has it, when it's known already
