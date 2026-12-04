@@ -38,6 +38,9 @@ class PlusPhoneKeyboard {
   String? addUrl(String kind) =>
       url.value == null ? null : '${url.value}/add?kind=$kind';
 
+  /// Lenny: the phone page for the NAS details (address, login, folders).
+  String? get nasUrl => url.value == null ? null : '${url.value}/nas';
+
   Future<void> start() async {
     if (_server != null || kIsWeb) return;
     try {
@@ -107,6 +110,24 @@ class PlusPhoneKeyboard {
         response
           ..headers.contentType = ContentType.html
           ..write(_page);
+      } else if (path == '/$_token/nas' && request.method == 'GET') {
+        response
+          ..headers.contentType = ContentType.html
+          ..write(_nasPage);
+      } else if (path == '/$_token/nas' && request.method == 'POST') {
+        final body = await utf8.decodeStream(request).timeout(
+          const Duration(seconds: 5),
+        );
+        final json = body.length > 4000 ? null : jsonDecode(body);
+        if (json is! Map || '${json['host'] ?? ''}'.trim().isEmpty) {
+          response.statusCode = HttpStatus.badRequest;
+        } else {
+          added.add({
+            'kind': 'nas',
+            for (final k in const ['host', 'user', 'pass', 'share', 'folder'])
+              k: '${json[k] ?? ''}',
+          });
+        }
       } else if (path == '/$_token/add' && request.method == 'GET') {
         final kind = switch (request.uri.queryParameters['kind']) {
           'website' => 'website',
@@ -215,6 +236,32 @@ class PlusPhoneKeyboard {
     const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
     return List.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
   }
+
+  static const _nasPage = '''<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your NAS</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#14110f;color:#fff;padding:24px}
+h1{font-size:22px;margin:0 0 6px}p{color:#bfb8b2;margin:0 0 18px}
+label{display:block;font-size:14px;margin:14px 0 6px;color:#ece7e2}
+input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border-radius:10px;border:1px solid #4a403b;background:#28221f;color:#fff}
+button{margin-top:22px;width:100%;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:999px;background:#A06CF0;color:#14110f}
+#done{margin-top:16px;color:#7ed98f}
+</style></head><body>
+<h1>Your NAS</h1><p>Fill these in and press Save and test. Your TV saves them and checks it can reach the NAS.</p>
+<label for="host">NAS address, like 192.168.1.45</label><input id="host" inputmode="url" autocapitalize="off" autocomplete="off">
+<label for="user">NAS username</label><input id="user" autocapitalize="off" autocomplete="off">
+<label for="pass">NAS password</label><input id="pass" type="password" autocomplete="off">
+<label for="share">Shared folder name, like video</label><input id="share" autocapitalize="off" autocomplete="off">
+<label for="folder">Folder inside it for Lenny</label><input id="folder" autocapitalize="off" autocomplete="off" placeholder="Lenny">
+<button id="send">Save and test</button><div id="done"></div>
+<script>
+document.getElementById('send').onclick=async()=>{
+ const v=k=>document.getElementById(k).value;
+ const r=await fetch(location.pathname,{method:'POST',body:JSON.stringify({host:v('host'),user:v('user'),pass:v('pass'),share:v('share'),folder:v('folder')})});
+ document.getElementById('done').textContent=r.ok?'Sent. Your TV is saving and testing it now.':'Fill in the NAS address first.';
+};
+</script></body></html>''';
 
   static const _addPage = '''<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

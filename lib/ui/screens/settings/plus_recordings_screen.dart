@@ -2,8 +2,10 @@ import '../../widgets/plus/plus_tv_field.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../data/services/plus_recorder.dart';
+import '../../../data/services/plus_phone_keyboard.dart';
 import '../playback/plus_direct_player_screen.dart';
 
 /// Lenny: recordings on the NAS, the planner (reminders, recordings and
@@ -155,9 +157,24 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
     final folder = TextEditingController(text: _nas.folder);
     final user = TextEditingController(text: _nas.user);
     final pass = TextEditingController(text: _nas.password);
+    // Lenny: the same boxes on the phone. Save and test there fills these
+    // in and saves, just like the button here.
+    final phone = PlusPhoneKeyboard.instance;
+    final phoneLink = phone.nasUrl;
+    StreamSubscription<Map<String, String>>? fromPhone;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) {
+        fromPhone ??= phone.added.stream.listen((m) {
+          if (m['kind'] != 'nas') return;
+          host.text = m['host']!.trim();
+          user.text = m['user']!.trim();
+          pass.text = m['pass']!;
+          if (m['share']!.trim().isNotEmpty) share.text = m['share']!.trim();
+          if (m['folder']!.trim().isNotEmpty) folder.text = m['folder']!.trim();
+          if (context.mounted) Navigator.pop(context, true);
+        });
+        return AlertDialog(
         title: const Text('Your NAS'),
         content: SizedBox(
           width: 560,
@@ -174,6 +191,26 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
                   'code to type on your phone.',
                 ),
               ),
+              if (phoneLink != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(8),
+                        child: QrImageView(data: phoneLink, size: 140),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                        child: Text(
+                          'Scan to fill these in on your phone. Press Save '
+                          'and test there, or here with the remote.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               PlusTvField(
                 controller: host,
                 autofocus: true,
@@ -255,8 +292,10 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save and test')),
         ],
-      ),
+      );
+      },
     );
+    await fromPhone?.cancel();
     final nas = PlusNas(
       host: host.text.trim(),
       share: share.text.trim().replaceAll('/', ''),

@@ -1,8 +1,8 @@
-import 'package:custom_tv_text_field/custom_tv_text_field.dart';
-import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
+import 'dart:async';
 
-import '../../../preference/user_preferences.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../../../util/platform_detection.dart';
 
 /// Lenny: a text box that works with a TV remote. On a TV it's the app's TV
@@ -34,6 +34,50 @@ class PlusTvField extends StatefulWidget {
 
 class _PlusTvFieldState extends State<PlusTvField> {
   final _focus = FocusNode(debugLabel: 'PlusTvField');
+
+  /// A box to type in, with the TV's keyboard. OK on the keyboard (or
+  /// Done) keeps the text; Back leaves it as it was.
+  Future<void> _typeOnTv() async {
+    final edit = TextEditingController(text: widget.controller.text);
+    final result = await showDialog<String>(
+      context: context,
+      useRootNavigator: true,
+      builder: (context) => AlertDialog(
+        title: Text(widget.label),
+        content: SizedBox(
+          width: 560,
+          child: TextField(
+            controller: edit,
+            autofocus: true,
+            obscureText: widget.password,
+            keyboardType: widget.url
+                ? TextInputType.url
+                : widget.number
+                ? TextInputType.number
+                : TextInputType.text,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (v) => Navigator.of(context).pop(v),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(edit.text),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+    edit.dispose();
+    if (result != null) {
+      widget.controller.text = result;
+      widget.onSubmitted?.call(result);
+    }
+    if (mounted) _focus.requestFocus();
+  }
 
   @override
   void dispose() {
@@ -71,51 +115,66 @@ class _PlusTvFieldState extends State<PlusTvField> {
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
           ),
+          // Lenny: OK opens a typing box with the TV's own keyboard (and
+          // the phone code). The old in-place box didn't always take OK.
           Focus(
             focusNode: _focus,
             autofocus: widget.autofocus,
-            child: ListenableBuilder(
-              listenable: _focus,
-              builder: (context, _) {
-                final focused = _focus.hasFocus;
-                return CustomTVTextField(
-                  controller: widget.controller,
-                  isFocused: focused,
-                  hint: widget.label,
-                  filled: true,
-                  fillColor: focused
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.08),
-                  borderRadius: 10,
-                  borderColor: Colors.white24,
-                  focusedBorderColor: accent,
-                  hintStyle: TextStyle(
-                    color: focused ? Colors.black45 : Colors.white54,
-                  ),
-                  textStyle: TextStyle(
-                    color: focused ? Colors.black : Colors.white,
-                  ),
-                  textFieldType: widget.password
-                      ? TextFieldType.password
-                      : widget.url
-                      ? TextFieldType.url
-                      : widget.number
-                      ? TextFieldType.number
-                      : TextFieldType.other,
-                  inputPurpose: widget.password
-                      ? InputPurpose.password
-                      : widget.url
-                      ? InputPurpose.url
-                      : widget.number
-                      ? InputPurpose.numeric
-                      : InputPurpose.text,
-                  keyboardStyle: GetIt.instance<UserPreferences>().get(
-                    UserPreferences.keyboardStyle,
-                  ),
-                  popParentOnKeyboardClose: false,
-                  onFieldSubmitted: widget.onSubmitted,
-                );
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent &&
+                  (event.logicalKey == LogicalKeyboardKey.select ||
+                      event.logicalKey == LogicalKeyboardKey.enter ||
+                      event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                      event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+                unawaited(_typeOnTv());
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: GestureDetector(
+              onTap: () {
+                _focus.requestFocus();
+                unawaited(_typeOnTv());
               },
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_focus, widget.controller]),
+                builder: (context, _) {
+                  final focused = _focus.hasFocus;
+                  final text = widget.controller.text;
+                  final shown = text.isEmpty
+                      ? widget.label
+                      : widget.password
+                      ? '•' * text.length
+                      : text;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: focused
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: focused ? accent : Colors.white24,
+                        width: focused ? 3 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      shown,
+                      style: TextStyle(
+                        fontSize: 17,
+                        color: text.isEmpty
+                            ? (focused ? Colors.black45 : Colors.white54)
+                            : (focused ? Colors.black : Colors.white),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ],
