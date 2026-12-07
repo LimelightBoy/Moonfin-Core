@@ -10,6 +10,7 @@ import 'package:jellyfin_preference/jellyfin_preference.dart';
 import '../../preference/user_preferences.dart';
 import 'plugin_sync_service.dart';
 import 'plus_saved.dart';
+import 'plus_quiet.dart';
 
 /// Lenny: keeps the settings of the TVs at home in step, straight over the
 /// home network with no server in between. Each TV says hello on the network
@@ -111,6 +112,8 @@ class PlusSettingsSync {
   void _announce() {
     final socket = _socket;
     if (socket == null || _separate) return;
+    // Lenny: quiet while split screen is on; the next one after catches up.
+    if (PlusQuiet.active.value) return;
     final message = utf8.encode(
       jsonEncode({'lenny': 1, 'id': _id, 'changedAt': _changedAt}),
     );

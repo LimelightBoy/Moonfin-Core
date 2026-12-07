@@ -218,6 +218,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   final _tvAudioFocus = FocusNode(debugLabel: 'LiveTvAudio');
   final _tvSubtitleFocus = FocusNode(debugLabel: 'LiveTvSubtitle');
   final _tvRecordFocus = FocusNode(debugLabel: 'LiveTvRecord');
+  // Lenny: recording what's on now to the NAS, with the blue button.
+  final _tvNasRecordFocus = FocusNode(debugLabel: 'LiveTvNasRecord');
+  String? _lennyRecId;
+  bool _lennyRecBusy = false;
   final _tvBitrateFocus = FocusNode(debugLabel: 'LiveTvBitrate');
   final _tvFavoriteFocus = FocusNode(debugLabel: 'LiveTvFavorite');
   final _tvPlaybackInfoFocus = FocusNode(debugLabel: 'LiveTvPlaybackInfo');
@@ -297,6 +301,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvAudioFocus.addListener(_onControlFocusChanged);
     _tvSubtitleFocus.addListener(_onControlFocusChanged);
     _tvRecordFocus.addListener(_onControlFocusChanged);
+    _tvNasRecordFocus.addListener(_onControlFocusChanged);
     _tvBitrateFocus.addListener(_onControlFocusChanged);
     _tvFavoriteFocus.addListener(_onControlFocusChanged);
     _tvPlaybackInfoFocus.addListener(_onControlFocusChanged);
@@ -390,6 +395,11 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvAudioFocus.removeListener(_onControlFocusChanged);
     _tvSubtitleFocus.removeListener(_onControlFocusChanged);
     _tvRecordFocus.removeListener(_onControlFocusChanged);
+    _tvNasRecordFocus.removeListener(_onControlFocusChanged);
+    _tvNasRecordFocus.dispose();
+    // Leaving the player ends a recording started here, keeping what's on
+    // the NAS so far.
+    if (_lennyRecId case final id?) unawaited(PlusRecorder.instance.cancel(id));
     _tvBitrateFocus.removeListener(_onControlFocusChanged);
     _tvFavoriteFocus.removeListener(_onControlFocusChanged);
     _tvPlaybackInfoFocus.removeListener(_onControlFocusChanged);
@@ -879,6 +889,50 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     }
   }
 
+  /// Lenny: starts recording the channel to the NAS recordings folder, or
+  /// stops the recording that's running and keeps what was recorded.
+  Future<void> _lennyToggleNasRecord() async {
+    if (_lennyRecBusy) return;
+    _lennyRecBusy = true;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void tell(String text, {Duration? time}) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: time ?? const Duration(seconds: 4),
+        ),
+      );
+    try {
+      final running = _lennyRecId;
+      if (running != null) {
+        await PlusRecorder.instance.cancel(running);
+        if (mounted) setState(() => _lennyRecId = null);
+        tell('Recording saved to your NAS recordings folder.');
+        return;
+      }
+      final channel = _currentChannel;
+      final (id, problem) = await PlusRecorder.instance.recordNow(
+        channelId: channel.id,
+        channelName: channel.name,
+        title: _currentProgram?.name ?? '',
+        streamUrl: _manager.currentResolution?.streamUrl,
+      );
+      if (!mounted) return;
+      if (id == null) {
+        tell(problem ?? "Lenny couldn't start the recording.");
+        return;
+      }
+      setState(() => _lennyRecId = id);
+      tell(
+        '🔴 Recording ${channel.name}. Press blue again to stop.',
+        time: const Duration(seconds: 6),
+      );
+    } finally {
+      _lennyRecBusy = false;
+    }
+  }
+
   Future<bool> _playCurrentChannel() async {
     // A channel change starts a new stream, so whatever caption choice is
     // remembered has to be put back once this one reports its own captions.
@@ -898,8 +952,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
       rawData: channel.rawData,
     );
     final allowDirect = _prefs.get(UserPreferences.liveTvDirectPlayEnabled);
-    final terminalState = await observeChannelTune(
-      channelId: channel.id,
+    Future<PlaybackBringupState?> tune(AggregatedItem item) => observeChannelTune(
+      channelId: item.id,
       states: _manager.bringupStateStream,
       timeout: channelTuneTimeout,
       start: () => _manager.playItems(
@@ -917,8 +971,38 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         enableTranscoding: true,
       ),
     );
+    var terminalState = await tune(item);
     if (!mounted || _isStopping || _currentChannel.id != channel.id) {
       return false;
+    }
+    // Lenny: when a stream fails, the other copies of the same channel from
+    // Plex or your playlists are tried before giving up.
+    if (terminalState?.phase != PlaybackBringupPhase.ready) {
+      final spares = channel.rawData['LennySpares'];
+      for (final spare in spares is List ? spares : const []) {
+        if (spare is! Map || spare['Id'] == null) continue;
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Trying another source…'),
+                duration: Duration(seconds: 3),
+              ),
+            );
+        }
+        terminalState = await tune(
+          AggregatedItem(
+            id: '${spare['Id']}',
+            serverId: _client.baseUrl,
+            rawData: spare.cast<String, dynamic>(),
+          ),
+        );
+        if (!mounted || _isStopping || _currentChannel.id != channel.id) {
+          return false;
+        }
+        if (terminalState?.phase == PlaybackBringupPhase.ready) break;
+      }
     }
     final succeeded = terminalState?.phase == PlaybackBringupPhase.ready;
     _channelIsUp = succeeded;
@@ -1289,7 +1373,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_canRewind) ...[_tvSkipForwardFocus, _tvJumpToLiveFocus],
     _tvChannelsFocus,
     _tvGuideFocus,
-    if (_lennyTvButtons) ...[_tvSplitFocus, _tvPipFocus],
+    if (_lennyTvButtons) ...[_tvSplitFocus, _tvPipFocus, _tvNasRecordFocus],
     if (_streamsOfType('Audio').length > 1) _tvAudioFocus,
     if (_hasSubtitleChoices) _tvSubtitleFocus,
     _tvBitrateFocus,
@@ -1991,6 +2075,16 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         unawaited(_openRecordings());
       }
       return KeyEventResult.handled;
+    }
+
+    // Lenny: blue starts or stops recording this channel to the NAS.
+    if (event.logicalKey == LogicalKeyboardKey.colorF3Blue ||
+        event.logicalKey == LogicalKeyboardKey.f4 ||
+        event.physicalKey == PhysicalKeyboardKey.f4) {
+      if (event is KeyDownEvent && !_isGuidePickerOpen && !_isCarouselOpen) {
+        unawaited(_lennyToggleNasRecord());
+        return KeyEventResult.handled;
+      }
     }
 
     // Stop leaves the player even with the guide or channel list open.
@@ -2777,6 +2871,18 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
               icon: Icons.picture_in_picture_alt_rounded,
               tooltip: 'Picture in picture',
               onPressed: () => unawaited(_pipService.enterNow()),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            _buildOverlayControlButton(
+              focusNode: _tvNasRecordFocus,
+              icon: _lennyRecId == null
+                  ? Icons.fiber_manual_record_outlined
+                  : Icons.stop_circle_rounded,
+              iconColor: _lennyRecId == null ? Colors.white : Colors.redAccent,
+              tooltip: _lennyRecId == null
+                  ? 'Record to your NAS'
+                  : 'Stop recording',
+              onPressed: () => unawaited(_lennyToggleNasRecord()),
             ),
           ],
           if (PlatformDetection.isMobile) ...[

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
+import 'package:server_plex/server_plex.dart' show plexIptvPlexOnly;
 
 import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
@@ -425,6 +426,9 @@ class LiveTvGuideViewModel extends ChangeNotifier {
   Object? get error => _error;
 
   List<GuideChannel> _channels = const [];
+
+  /// Lenny: every channel, before any filter, for the On now counts.
+  List<GuideChannel> get allChannels => _channels;
 
   final Map<String, List<GuideProgram>> _programsByChannel = {};
 
@@ -1083,8 +1087,10 @@ class LiveTvGuideViewModel extends ChangeNotifier {
       _publishingFetchedUserData = false;
     }
     // Lenny: live streams saved from websites, under "Web channels".
-    final web = await PlusSaved.ofKind(PlusSavedKind.channel)
-        .catchError((_) => <PlusSavedTitle>[]);
+    final web = plexIptvPlexOnly
+        ? const <PlusSavedTitle>[]
+        : await PlusSaved.ofKind(PlusSavedKind.channel)
+              .catchError((_) => <PlusSavedTitle>[]);
     _channels =
         items
             .cast<Map<String, dynamic>>()

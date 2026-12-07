@@ -15,7 +15,8 @@ export '../../util/image_fetch_priority.dart' show ImageFetchPriority;
 /// instead of server URLs. These helpers let network-image widgets render
 /// either one transparently.
 bool isLocalImagePath(String url) =>
-    !kIsWeb && url.isNotEmpty && !url.startsWith('http');
+    url.startsWith('asset:') ||
+    (!kIsWeb && url.isNotEmpty && !url.startsWith('http'));
 
 /// Drop-in replacement for [CachedNetworkImageProvider] construction that
 /// resolves local file paths to a [FileImage].
@@ -27,6 +28,14 @@ ImageProvider offlineAwareImageProvider(
   Map<String, String>? headers,
   BaseCacheManager? cacheManager,
 }) {
+  // Lenny: a picture built into the app, such as a show logo.
+  if (url.startsWith('asset:')) {
+    final asset = AssetImage(url.substring(6));
+    if (maxWidth != null || maxHeight != null) {
+      return ResizeImage.resizeIfNeeded(maxWidth, maxHeight, asset);
+    }
+    return asset;
+  }
   if (isLocalImagePath(url)) {
     final file = FileImage(File(url));
     if (maxWidth != null || maxHeight != null) {

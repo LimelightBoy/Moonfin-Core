@@ -51,10 +51,9 @@ import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
 import '../../../data/services/plus_saved.dart';
 import '../../../data/services/plus_tmdb.dart';
-import '../../../data/services/plus_streaming.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../widgets/plus/plus_service_logo.dart';
-import '../plus/plus_web_screen.dart';
+import '../plus/plus_saved_details_screen.dart';
 
 Color get _navyBackground => AppColorScheme.background;
 Color get _jellyfinBlue => AppColorScheme.accent;
@@ -601,15 +600,15 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   }
 
   void _onItemTap(AggregatedItem item) {
+    // Lenny: a saved title opens its own details page, with Play there.
     if (item.serverId == 'lenny') {
       final url = PlusSaved.urlOfItem(item) ?? '';
-      final service = plusStreamingServiceNamed(
-        item.rawData['LennyService'] as String?,
-      );
-      if (service != null) {
-        unawaited(openPlusStreamingApp(service, item.name));
-      } else if (url.isNotEmpty) {
-        unawaited(PlusWebScreen.open(context, url: url, title: item.name));
+      if (url.isNotEmpty) {
+        unawaited(
+          PlusSavedDetailsScreen.open(context, url).then((_) {
+            if (mounted) unawaited(_vm.load());
+          }),
+        );
       }
       return;
     }

@@ -73,3 +73,15 @@ for manifest in root.glob("checkouts/*/Package.swift"):
     manifest.chmod(0o644)
     manifest.write_text(text)
     print("Patched", manifest, "to Swift 5 language mode")
+
+# Lenny: the held-picture wait is a plain calculation, but it sits on a
+# main-actor type and is used as a default argument outside the main actor,
+# which newer Xcode refuses. Marking it (and the constants it reads)
+# nonisolated says what it is.
+for path in root.glob("checkouts/*/Sources/AetherEngine/AetherEngine+HeldPicture.swift"):
+    text = path.read_text()
+    new = re.sub(r"(?m)^(\s*)static func heldPictureFrameWait\(", r"\1nonisolated static func heldPictureFrameWait(", text)
+    new = re.sub(r"(?m)^(\s*)static let (heldPicture\w+|defaultHeldPicture\w+)", r"\1nonisolated static let \2", new)
+    if new != text:
+        path.write_text(new)
+        print("Patched", path.name, "(nonisolated held-picture wait)")

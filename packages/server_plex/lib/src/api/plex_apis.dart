@@ -35,6 +35,8 @@ class PlexImageApi implements ImageApi {
   /// cast photos, which are served from plex.tv.
   String _image(String? tag, String fallback, {int? width, int? height}) {
     if (tag != null && tag.startsWith('http')) return tag;
+    // Lenny: a logo built into the app.
+    if (tag != null && tag.startsWith('asset:')) return tag;
     final path = tag != null && tag.startsWith('/') ? tag : fallback;
     final token = _accessToken();
     final auth = token == null ? '' : 'X-Plex-Token=$token';

@@ -364,6 +364,35 @@ class PlusTmdb {
       _get('/genre/$type/list', {'language': 'en-GB'});
 
   /// Films and shows matching a search, for the search screen.
+  /// Lenny: the closest film or show to [name], for saved titles' details.
+  Future<Map<String, dynamic>?> searchOne(
+    String name, {
+    required bool show,
+    int? year,
+  }) async {
+    final data = await _get('/search/${show ? 'tv' : 'movie'}', {
+      'query': name,
+      'language': 'en-GB',
+      if (year != null) (show ? 'first_air_date_year' : 'year'): '$year',
+    });
+    final results = data?['results'];
+    if (results is List && results.isNotEmpty && results.first is Map) {
+      return (results.first as Map).cast<String, dynamic>();
+    }
+    // A year that's out by one finds nothing, so try again without it.
+    if (year != null) return searchOne(name, show: show);
+    return null;
+  }
+
+  /// Lenny: everything a saved title's details page shows, in one call.
+  Future<Map<String, dynamic>?> fullDetails(int id, {required bool show}) =>
+      _get('/${show ? 'tv' : 'movie'}/$id', {
+        'language': 'en-GB',
+        'append_to_response': show
+            ? 'credits,external_ids,recommendations,content_ratings'
+            : 'credits,external_ids,recommendations,release_dates',
+      });
+
   Future<Map<String, dynamic>?> searchMulti(String query) =>
       _get('/search/multi', {'query': query, 'language': 'en-GB'});
 }

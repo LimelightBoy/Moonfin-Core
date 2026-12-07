@@ -39,6 +39,7 @@ class AppThemeController extends ChangeNotifier {
       VisualThemeId.eightbitHero => ThemeRegistry.eightbitHeroId,
       VisualThemeId.lennyCinema => ThemeRegistry.lennyCinemaId,
       VisualThemeId.lennyHub => ThemeRegistry.lennyHubId,
+      VisualThemeId.lennyGlass => ThemeRegistry.lennyGlassId,
     };
   }
 
@@ -50,6 +51,7 @@ class AppThemeController extends ChangeNotifier {
       ThemeRegistry.eightbitHeroId => VisualThemeId.eightbitHero,
       ThemeRegistry.lennyCinemaId => VisualThemeId.lennyCinema,
       ThemeRegistry.lennyHubId => VisualThemeId.lennyHub,
+      ThemeRegistry.lennyGlassId => VisualThemeId.lennyGlass,
       _ => null,
     };
   }
@@ -62,6 +64,7 @@ class AppThemeController extends ChangeNotifier {
       VisualThemeId.eightbitHero => AppTheme.eightBitGold,
       VisualThemeId.lennyCinema => AppTheme.lennyOrange,
       VisualThemeId.lennyHub => AppTheme.lennyOrange,
+      VisualThemeId.lennyGlass => AppTheme.white,
     };
   }
 

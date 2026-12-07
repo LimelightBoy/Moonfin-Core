@@ -4,11 +4,12 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:server_plex/server_plex.dart'
-    show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead;
+    show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead, plexIptvPlexOnly;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_plex.dart';
 import 'plus_startup.dart';
+import 'plus_quiet.dart';
 
 /// Lenny: "Check channels". Tries the first few seconds of every playlist
 /// channel's stream from the TV (so through the VPN, if it's on) and hides
@@ -19,6 +20,7 @@ class PlusChannelCheck {
 
   static const _deadKey = 'lenny_dead_channels';
   static const _showKey = 'lenny_show_dead_channels';
+  static const _plexOnlyKey = 'lenny_plex_channels_only';
   static const _atKey = 'lenny_channel_check_at';
 
   /// Progress of a running check: (checked, total), or null when idle.
@@ -46,12 +48,16 @@ class PlusChannelCheck {
       final p = await SharedPreferences.getInstance();
       plexIptvDeadChannels = (p.getStringList(_deadKey) ?? const []).toSet();
       plexIptvShowDead = p.getBool(_showKey) ?? false;
+      plexIptvPlexOnly = p.getBool(_plexOnlyKey) ?? false;
       final at = p.getInt(_atKey) ?? 0;
       final due = DateTime.now().millisecondsSinceEpoch - at >
           const Duration(days: 7).inMilliseconds;
       // Weekly, well after start-up so it never slows the app opening.
       if (due) {
-        unawaited(Future<void>.delayed(const Duration(minutes: 5), run));
+        unawaited(Future<void>.delayed(const Duration(minutes: 5), () {
+          if (PlusQuiet.hold('check', () => unawaited(run()))) return;
+          unawaited(run());
+        }));
       }
     } catch (_) {}
   }
@@ -60,6 +66,13 @@ class PlusChannelCheck {
     plexIptvShowDead = show;
     final p = await SharedPreferences.getInstance();
     await p.setBool(_showKey, show);
+  }
+
+  /// Lenny: Live TV with only Plex's own channels, like the original Moonfin.
+  static Future<void> setPlexOnly(bool on) async {
+    plexIptvPlexOnly = on;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_plexOnlyKey, on);
   }
 
   static Future<DateTime?> lastRun() async {

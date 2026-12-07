@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_recorder.dart';
+import 'plus_quiet.dart';
 
 /// Lenny: keeps a copy of Lenny's own settings on the NAS (the TMDB key,
 /// streaming favourites, playlists, starred channels, websites, Trending
@@ -68,7 +69,11 @@ class PlusBackup {
       await _keyFromFile();
     }));
     unawaited(Future<void>.delayed(const Duration(minutes: 2), backup));
-    _timer ??= Timer.periodic(const Duration(minutes: 30), (_) => backup());
+    _timer ??= Timer.periodic(const Duration(minutes: 30), (_) {
+      // Lenny: waits while split screen is on.
+      if (PlusQuiet.hold('backup', () => unawaited(backup()))) return;
+      unawaited(backup());
+    });
   }
 
   /// A TMDB key in a text file called lenny-tmdb-key.txt in the NAS's Lenny

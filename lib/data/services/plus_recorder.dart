@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../preference/user_preferences.dart';
 import 'plus_calendar.dart';
 import 'plus_plex.dart';
+import 'plus_quiet.dart';
 
 /// Lenny's NAS, where recordings go: an SMB share on the Synology.
 class PlusNas {
@@ -318,6 +319,54 @@ class PlusRecorder {
     }
   }
 
+  /// Lenny: starts recording the channel being watched straight away, for up
+  /// to four hours or until [cancel] is called with the id. Playlist channels
+  /// record from their own link; Plex's channels from the stream playing now.
+  /// Returns the recording's id, or a message when it can't record.
+  Future<(String?, String?)> recordNow({
+    required String channelId,
+    required String channelName,
+    required String title,
+    String? streamUrl,
+  }) async {
+    if (!_android) return (null, 'Recording works on the TV only.');
+    final settings = await nas();
+    if (!settings.isSet) {
+      return (null, 'Set up your NAS first in Settings > Lenny > Recordings.');
+    }
+    final key = plexIptvKeyFromChannelId(channelId);
+    final channel = key == null ? null : await _iptv?.channel(key);
+    final url = channel?.url ?? streamUrl;
+    if (url == null || url.isEmpty) {
+      return (null, "Lenny couldn't find this channel's stream to record.");
+    }
+    final now = DateTime.now();
+    final id = 'now-${channelId.hashCode}-${now.millisecondsSinceEpoch}';
+    final stamp =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} '
+        '${now.hour.toString().padLeft(2, '0')}.${now.minute.toString().padLeft(2, '0')}';
+    final name = _safe(title.isEmpty ? channelName : title);
+    final folder =
+        '${settings.folder.isEmpty ? 'Lenny' : settings.folder}/Recordings/$name';
+    try {
+      await _channel.invokeMethod<void>('schedule', {
+        'id': id,
+        'kind': 'record',
+        'title': '$name $stamp',
+        'channel': channelName,
+        'url': url,
+        'startAt': now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch,
+        'endAt': now.add(const Duration(hours: 4)).millisecondsSinceEpoch,
+        'nas': settings.toJson(),
+        'folder': folder,
+      });
+      changed.value++;
+      return (id, null);
+    } catch (e) {
+      return (null, 'Lenny could not start the recording: $e');
+    }
+  }
+
   /// Records every showing of [title] on the channel from now on.
   Future<String?> recordSeries({
     required String channelId,
@@ -392,6 +441,8 @@ class PlusRecorder {
 
   /// Schedules the next day and a half of showings for every series rule.
   Future<void> refreshSeries() async {
+    // Lenny: waits while split screen is on.
+    if (PlusQuiet.hold('series', () => unawaited(refreshSeries()))) return;
     final rules = await seriesRules();
     final iptv = _iptv;
     if (rules.isEmpty || iptv == null) return;

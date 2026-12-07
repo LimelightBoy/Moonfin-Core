@@ -304,6 +304,8 @@ flutter:
     - assets/images/
     # Lenny: what the channel list check found on the last update.
     - assets/plus/
+    # Lenny: title logos for shows Plex has none for.
+    - assets/lenny_logos/
     - assets/icons/
     - assets/icons/ratings/
     # Country flags for poster labels, from flag-icons (MIT, see the LICENSE beside them).
@@ -359,6 +361,19 @@ flutter:
     - family: Jersey10
       fonts:
         - asset: assets/fonts/Jersey10-Regular.ttf
+    # Lenny Glass's face (SIL OFL, see DMSans-LICENSE.txt).
+    - family: DMSans
+      fonts:
+        - asset: assets/fonts/DMSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/DMSans-ExtraBold.ttf
+          weight: 800
 
 # The identity has to match Partner Center's Product identity page or the Store
 # rejects the upload.

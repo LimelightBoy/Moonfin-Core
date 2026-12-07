@@ -113,6 +113,10 @@ Set<String> plexIptvDeadChannels = {};
 /// Lenny: show channels that failed "Check channels" anyway.
 bool plexIptvShowDead = false;
 
+/// Lenny: only Plex's own channels and an aerial, as the original Moonfin
+/// had, with every playlist left out.
+bool plexIptvPlexOnly = false;
+
 /// Lenny: only playlist channels from these countries (lower-case codes,
 /// "gb" and "uk" both mean the UK). Null shows every country. Set by the app.
 Set<String>? plexIptvCountries = const {'gb', 'uk', 'us'};

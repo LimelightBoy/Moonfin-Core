@@ -6,8 +6,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
+import 'package:playback_core/playback_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import 'plus_loading_splash.dart';
+import '../../../data/services/plus_quiet.dart';
 
 /// Lenny: split screen with one of the TV's HDMI inputs, such as a console
 /// or PC. Lenny keeps one side and the remote; the input fills the other.
@@ -24,8 +28,10 @@ class PlusSplitScreen extends ChangeNotifier {
   /// How much of the screen the input gets.
   double _share = 0.5;
 
-  /// Whether the input's sound plays alongside Lenny's.
-  bool _inputSound = true;
+  /// Lenny: whose sound plays, and how loud each side is.
+  PlusSplitSound _sound = PlusSplitSound.both;
+  static const _soundKey = 'lenny_split_sound';
+  StreamSubscription<PlaybackBringupState>? _soundWatch;
 
   /// Whether the input sits on the left instead of the right.
   bool _inputOnLeft = false;
@@ -36,7 +42,8 @@ class PlusSplitScreen extends ChangeNotifier {
   String? get inputId => _inputId;
   String? get label => _label;
   double get share => _share;
-  bool get inputSound => _inputSound;
+  PlusSplitSound get sound => _sound;
+  double get inputVolume => _sound.inputVolume;
   bool get inputOnLeft => _inputOnLeft;
 
   /// The TV's HDMI inputs that apps may show.
@@ -56,13 +63,27 @@ class PlusSplitScreen extends ChangeNotifier {
     _inputId = inputId;
     _label = label;
     _setTextureMode(true);
+    unawaited(_loadSound());
+    // Every video that starts in Lenny gets the chosen level, not just the
+    // one playing now.
+    _soundWatch ??= _manager?.bringupStateStream.listen((state) {
+      if (state.phase == PlaybackBringupPhase.ready) _applyLennyVolume();
+    });
+    PlusQuiet.set(true);
     notifyListeners();
   }
 
   void stop() {
     _inputId = null;
     _viewId = null;
+    unawaited(_soundWatch?.cancel());
+    _soundWatch = null;
+    // Lenny's sound goes back to full once the console has gone.
+    if (_sound.lennyVolume < 100) {
+      unawaited(_manager?.backend?.setVolume(100));
+    }
     _setTextureMode(false);
+    PlusQuiet.set(false);
     notifyListeners();
   }
 
@@ -89,17 +110,51 @@ class PlusSplitScreen extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleSound() {
-    _inputSound = !_inputSound;
+  static PlaybackManager? get _manager => GetIt.instance.isRegistered<PlaybackManager>()
+      ? GetIt.instance<PlaybackManager>()
+      : null;
+
+  Future<void> _loadSound() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final saved = p.getString(_soundKey);
+      _sound = PlusSplitSound.values.firstWhere(
+        (s) => s.name == saved,
+        orElse: () => PlusSplitSound.both,
+      );
+    } catch (_) {}
+    _applySound();
+    notifyListeners();
+  }
+
+  void setSound(PlusSplitSound sound) {
+    _sound = sound;
+    _applySound();
+    notifyListeners();
+    unawaited(
+      SharedPreferences.getInstance()
+          .then((p) => p.setString(_soundKey, sound.name))
+          .catchError((Object _) => false),
+    );
+  }
+
+  void _applySound() {
     final id = _viewId;
     if (id != null) {
       unawaited(
         MethodChannel('lenny/hdmi/$id').invokeMethod<void>('setVolume', {
-          'volume': _inputSound ? 1.0 : 0.0,
+          'volume': _sound.inputVolume,
         }).catchError((Object _) {}),
       );
     }
-    notifyListeners();
+    _applyLennyVolume();
+  }
+
+  void _applyLennyVolume() {
+    if (!active) return;
+    final backend = _manager?.backend;
+    if (backend == null) return;
+    unawaited(backend.setVolume(_sound.lennyVolume).catchError((Object _) {}));
   }
 
   void _attached(int viewId) => _viewId = viewId;
@@ -156,7 +211,7 @@ class PlusSplitScreenHost extends StatelessWidget {
                 child: PlusHdmiView(
                   key: ValueKey(inputId),
                   inputId: inputId,
-                  volume: split.inputSound ? 1 : 0,
+                  volume: split.inputVolume,
                   onCreated: split._attached,
                 ),
               ),
@@ -277,15 +332,14 @@ Future<void> showPlusSplitScreenMenu(BuildContext context) async {
             title: const Text('Swap sides'),
           ),
           ListTile(
-            onTap: split.toggleSound,
+            onTap: () => _pickSplitSound(context, split),
             leading: Icon(
-              split.inputSound ? Icons.volume_up : Icons.volume_off,
+              split.sound == PlusSplitSound.lenny
+                  ? Icons.volume_off
+                  : Icons.volume_up,
             ),
-            title: Text(
-              split.inputSound
-                  ? '${split.label} sound on'
-                  : '${split.label} sound off',
-            ),
+            title: const Text('Sound'),
+            subtitle: Text(split.sound.label(split.label ?? 'HDMI')),
           ),
           ListTile(
             onTap: () {
@@ -299,4 +353,60 @@ Future<void> showPlusSplitScreenMenu(BuildContext context) async {
       ),
     ),
   );
+}
+
+
+/// Lenny: whose sound plays in split screen.
+enum PlusSplitSound {
+  both,
+  lenny,
+  input,
+  lennyQuiet,
+  inputQuiet;
+
+  String label(String input) => switch (this) {
+    both => 'Both',
+    lenny => 'Lenny only',
+    input => '$input only',
+    lennyQuiet => '$input louder, Lenny quieter',
+    inputQuiet => 'Lenny louder, $input quieter',
+  };
+
+  /// The console's level, from 0 to 1.
+  double get inputVolume => switch (this) {
+    lenny => 0,
+    inputQuiet => 0.3,
+    _ => 1,
+  };
+
+  /// Lenny's level, from 0 to 100.
+  double get lennyVolume => switch (this) {
+    input => 0,
+    lennyQuiet => 30,
+    _ => 100,
+  };
+}
+
+Future<void> _pickSplitSound(BuildContext context, PlusSplitScreen split) async {
+  final input = split.label ?? 'HDMI';
+  final picked = await showDialog<PlusSplitSound>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Sound'),
+      children: [
+        for (final sound in PlusSplitSound.values)
+          ListTile(
+            autofocus: sound == split.sound,
+            onTap: () => Navigator.of(context).pop(sound),
+            leading: Icon(
+              sound == split.sound
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
+            title: Text(sound.label(input)),
+          ),
+      ],
+    ),
+  );
+  if (picked != null) split.setSound(picked);
 }

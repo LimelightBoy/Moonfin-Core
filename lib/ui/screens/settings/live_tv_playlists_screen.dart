@@ -487,6 +487,28 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.blur_on_rounded),
+              title: const Text('Use the Lenny Glass look'),
+              subtitle: const Text(
+                'Deep teal with frosted pill buttons and white highlights, '
+                'your services on Home, and the "On now" Live TV guide.',
+              ),
+              onTap: () async {
+                await PlusLook.applyGlassLayout(_prefs);
+                if (!mounted) return;
+                try {
+                  await AppThemeScope.of(context).applyThemeSelection(
+                    _prefs,
+                    VisualThemeId.lennyGlass,
+                  );
+                } catch (_) {}
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Lenny Glass is on.')),
+                );
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.dashboard_customize_outlined),
               title: const Text('Use the Lenny Hub look'),
               subtitle: const Text(
@@ -660,6 +682,20 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               },
             ),
             _header('Live TV channels'),
+            SwitchListTile(
+              secondary: const Icon(Icons.live_tv_rounded),
+              title: const Text('Plex channels only'),
+              subtitle: const Text(
+                "Just Plex's own free channels and your aerial, like the "
+                'original Moonfin. Your playlists and web channels are left '
+                'out until you switch this off.',
+              ),
+              value: plexIptvPlexOnly,
+              onChanged: (on) async {
+                await PlusChannelCheck.setPlexOnly(on);
+                if (mounted) setState(() {});
+              },
+            ),
             for (final mode in PlusChannelCountries.values)
               RadioListTile<PlusChannelCountries>(
                 value: mode,

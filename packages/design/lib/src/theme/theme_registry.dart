@@ -7,6 +7,7 @@ import 'themes/glass_theme_spec.dart';
 import 'themes/eightbit_hero_theme_spec.dart';
 import 'themes/lenny_cinema_theme_spec.dart';
 import 'themes/lenny_hub_theme_spec.dart';
+import 'themes/lenny_glass_theme_spec.dart';
 
 class ThemeRegistry {
   const ThemeRegistry._();
@@ -17,6 +18,7 @@ class ThemeRegistry {
   static const String eightbitHeroId = '8bit_hero';
   static const String lennyCinemaId = 'lenny_cinema';
   static const String lennyHubId = 'lenny_hub';
+  static const String lennyGlassId = 'lenny_glass';
 
   /// IDs that are bundled with the app and cannot be removed.
   static const Set<String> builtInIds = {
@@ -26,6 +28,7 @@ class ThemeRegistry {
     eightbitHeroId,
     lennyCinemaId,
     lennyHubId,
+    lennyGlassId,
   };
 
   static const Map<String, ThemeSpec> _builtIns = {
@@ -35,6 +38,7 @@ class ThemeRegistry {
     eightbitHeroId: eightbitHeroThemeSpec,
     lennyCinemaId: lennyCinemaThemeSpec,
     lennyHubId: lennyHubThemeSpec,
+    lennyGlassId: lennyGlassThemeSpec,
   };
 
   static final Map<String, ThemeSpec> _custom = {};

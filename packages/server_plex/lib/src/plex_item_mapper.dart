@@ -146,7 +146,17 @@ Map<String, dynamic> plexItemToJellyfin(Map<String, dynamic> m) {
       !isChild || path.startsWith('/library/metadata/$id/');
 
   final art = m['art'] as String?;
-  final logo = images['clearLogo'];
+  // Lenny: a few shows get a logo built into the app.
+  final logo = lennyBuiltInLogo(
+        switch (type) {
+          'episode' => m['grandparentTitle'],
+          'season' => m['parentTitle'],
+          'show' => m['title'],
+          _ => null,
+        },
+        isChild ? seriesId : id,
+      ) ??
+      images['clearLogo'];
   final medias = (m['Media'] as List? ?? const []).whereType<Map>().toList();
   // Lenny: the best version leads, so a small optimized copy Plex made for
   // phones never plays ahead of the original file. Ids keep Plex's order.
@@ -258,14 +268,15 @@ Map<String, dynamic> plexItemToJellyfin(Map<String, dynamic> m) {
       // A playlist has no poster, only Plex's tiles of what's in it.
       if (m['thumb'] ?? m['composite'] case final String thumb)
         'Primary': thumb,
-      if (logo != null && owns(logo)) 'Logo': logo,
+      if (logo != null && (owns(logo) || (!isChild && logo.startsWith('asset:'))))
+        'Logo': logo,
     },
     'BackdropImageTags': [if (art != null && owns(art)) art],
     if (art != null && !owns(art)) ...{
       'ParentBackdropItemId': seriesId,
       'ParentBackdropImageTags': [art],
     },
-    if (logo != null && !owns(logo)) ...{
+    if (logo != null && isChild && !owns(logo)) ...{
       'ParentLogoItemId': seriesId,
       'ParentLogoImageTag': logo,
     },
@@ -544,3 +555,27 @@ String _epoch(int seconds) => DateTime.fromMillisecondsSinceEpoch(
   seconds * 1000,
   isUtc: true,
 ).toIso8601String();
+
+
+/// Lenny: logos built into the app, by show name. Only shows count, so a
+/// film that happens to share a name keeps its own.
+const _lennyLogos = {
+  'eve': 'eve',
+  'titans': 'titans',
+  'the secret world of alex mack': 'the-secret-world-of-alex-mack',
+  'the scooby doo show': 'the-scooby-doo-show',
+  'maxies world': 'maxies-world',
+  'maxie s world': 'maxies-world',
+};
+
+String? lennyBuiltInLogo(Object? title, String showId) {
+  if (title is! String) return null;
+  final key = title
+      .toLowerCase()
+      .replaceAll(RegExp(r'\(\d{4}\)'), '')
+      .replaceAll(RegExp("['\u2019]"), '')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim();
+  final file = _lennyLogos[key];
+  return file == null ? null : 'asset:assets/lenny_logos/$file.png';
+}

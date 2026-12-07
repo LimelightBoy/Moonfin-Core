@@ -53,6 +53,13 @@ class PlusLook {
   static Future<void> applyHubLayout(UserPreferences prefs) =>
       applyCinemaLayout(prefs, theme: VisualThemeId.lennyHub);
 
+  /// Lenny Glass: deep teal, frosted pills and white focus, the services
+  /// panel on Home and the "On now" Live TV guide.
+  static Future<void> applyGlassLayout(UserPreferences prefs) async {
+    await applyCinemaLayout(prefs, theme: VisualThemeId.lennyGlass);
+    await prefs.set(UserPreferences.focusColor, AppTheme.white);
+  }
+
   /// Frame-rate matching: films switch the TV to 24Hz and UK channels to
   /// 50Hz while they play.
   static Future<void> applyFrameRateMatching(UserPreferences prefs) async {

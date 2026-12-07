@@ -161,45 +161,73 @@ class ThemeMusicService implements AudioOwnable {
         return;
       }
 
-      _targetVolume = _prefs.get(UserPreferences.themeMusicVolume) / 100.0;
-
-      // Ask the arbiter for permission to play. This will revoke existing previews if any.
-      await _audioArbiter.acquire(AudioProducer.themeMusic);
-      if (generation != _playGeneration ||
-          _activeDetailScreens.isEmpty ||
-          _externalAudioActive) {
-        return;
-      }
-
-      localPlayer = ThemeAudioPlayer.create();
-      _player = localPlayer;
-
-      await localPlayer.setVolume(0);
-      if (generation != _playGeneration || _activeDetailScreens.isEmpty) {
-        await _safeDispose(localPlayer);
-        return;
-      }
-
-      await localPlayer.open(url);
-      if (generation != _playGeneration || _activeDetailScreens.isEmpty) {
-        await _safeDispose(localPlayer);
-        return;
-      }
-
-      if (_prefs.get(UserPreferences.themeMusicLoop)) {
-        await localPlayer.setLoop();
-        if (generation != _playGeneration || _activeDetailScreens.isEmpty) {
-          await _safeDispose(localPlayer);
-          return;
-        }
-      }
-
-      _fadeIn(generation);
+      localPlayer = await _playFromUrl(url, generation);
     } catch (_) {
       if (localPlayer != null &&
           (generation != _playGeneration || _player != localPlayer || _activeDetailScreens.isEmpty)) {
         await _safeDispose(localPlayer);
       }
+    }
+  }
+
+  /// Plays [url] as the theme once the arbiter allows it. Returns the player,
+  /// so a caller dropped partway can still dispose of it.
+  Future<ThemeAudioPlayer?> _playFromUrl(String url, int generation) async {
+    ThemeAudioPlayer? localPlayer;
+    _targetVolume = _prefs.get(UserPreferences.themeMusicVolume) / 100.0;
+
+    // Ask the arbiter for permission to play. This will revoke existing previews if any.
+    await _audioArbiter.acquire(AudioProducer.themeMusic);
+    if (generation != _playGeneration ||
+        _activeDetailScreens.isEmpty ||
+        _externalAudioActive) {
+      return localPlayer;
+    }
+
+    localPlayer = ThemeAudioPlayer.create();
+    _player = localPlayer;
+
+    await localPlayer.setVolume(0);
+    if (generation != _playGeneration || _activeDetailScreens.isEmpty) {
+      await _safeDispose(localPlayer);
+      return localPlayer;
+    }
+
+    await localPlayer.open(url);
+    if (generation != _playGeneration || _activeDetailScreens.isEmpty) {
+      await _safeDispose(localPlayer);
+      return localPlayer;
+    }
+
+    if (_prefs.get(UserPreferences.themeMusicLoop)) {
+      await localPlayer.setLoop();
+      if (generation != _playGeneration || _activeDetailScreens.isEmpty) {
+        await _safeDispose(localPlayer);
+        return localPlayer;
+      }
+    }
+
+    _fadeIn(generation);
+    return localPlayer;
+  }
+
+  /// Lenny: a theme tune from a link, for saved titles from streaming apps and
+  /// websites, which have no server to ask. [key] says which title it's for,
+  /// so the same one isn't started twice.
+  Future<void> playForUrl(String key, String url) async {
+    if (!_prefs.get(UserPreferences.themeMusicEnabled)) return;
+    if (_playbackManager.queueService.currentItem != null) return;
+    if (_playbackManager.state.isPlaying) return;
+    if (_externalAudioActive || _playSuppressed) return;
+    if (_currentThemeSourceId == key && _player != null) return;
+    stop();
+    final generation = ++_playGeneration;
+    _currentThemeSourceId = key;
+    ThemeAudioPlayer? localPlayer;
+    try {
+      localPlayer = await _playFromUrl(url, generation);
+    } catch (_) {
+      if (localPlayer != null) await _safeDispose(localPlayer);
     }
   }
 

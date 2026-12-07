@@ -2110,7 +2110,10 @@ class HomeViewModel extends ChangeNotifier {
       );
     }
     final sites = await PlusWebsites.load();
-    final hub = _prefs.get(UserPreferences.visualTheme) == VisualThemeId.lennyHub;
+    final hub = switch (_prefs.get(UserPreferences.visualTheme)) {
+      VisualThemeId.lennyHub || VisualThemeId.lennyGlass => true,
+      _ => false,
+    };
     final topItems = await top;
     final before = <HomeRow>[
       HomeRow(

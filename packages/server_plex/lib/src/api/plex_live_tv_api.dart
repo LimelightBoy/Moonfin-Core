@@ -210,13 +210,16 @@ class PlexLiveTvApi implements LiveTvApi {
   };
 
   /// One source failing, like plex.tv being unreachable, still leaves the
-  /// other's channels. The user's playlists come first, as they're the ones
-  /// they chose.
+  /// other's channels. Lenny: Plex's own copies come first, so when a channel
+  /// is in both Plex's lineup and a playlist, Plex's reliable stream is the
+  /// one kept. The guide sorts the channels afterwards, so this order only
+  /// decides which copy wins.
   Future<List<Map<String, dynamic>>> _allChannels() async {
     final results = await Future.wait([
-      _iptvChannels().catchError((_) => <Map<String, dynamic>>[]),
       _dvrChannels().catchError((_) => <Map<String, dynamic>>[]),
       _freeChannels().catchError((_) => <Map<String, dynamic>>[]),
+      if (!plexIptvPlexOnly)
+        _iptvChannels().catchError((_) => <Map<String, dynamic>>[]),
     ]);
     final store = _iptv?.store;
     final favorites = store?.favoriteChannels() ?? const <String>{};
@@ -249,15 +252,36 @@ class PlexLiveTvApi implements LiveTvApi {
       );
     }
 
+    // Lenny: the copies left out are kept aside, so a channel whose stream
+    // fails can try another copy of itself.
+    String sameKey(Map<String, dynamic> channel) =>
+        plexIptvSameChannelKey('${channel['Name'] ?? channel['Id']}');
+    final spares = <String, List<Map<String, dynamic>>>{};
+    final kept = <Map<String, dynamic>>[];
+    for (final channels in results) {
+      for (final channel in channels) {
+        if (hidden.containsKey(channel['Id']) ||
+            !(favorites.contains(channel['Id']) ||
+                plexIptvLooksEnglish(channel))) {
+          continue;
+        }
+        if (keep(channel)) {
+          kept.add(channel);
+        } else {
+          (spares[sameKey(channel)] ??= []).add(channel);
+        }
+      }
+    }
     return [
-      for (final channels in results)
-        for (final channel in channels)
-          if (!hidden.containsKey(channel['Id']) &&
-              (favorites.contains(channel['Id']) ||
-                  plexIptvLooksEnglish(channel)) &&
-              keep(channel))
+      for (final channel in kept)
             {
               ...channel,
+              if (spares[sameKey(channel)] case final others?)
+                'LennySpares': [
+                  for (final other in others.take(4))
+                    if (other['Id'] != channel['Id'])
+                      {...other, 'UserData': channel['UserData']},
+                ],
               'UserData': {
                 'IsFavorite': favorites.contains(channel['Id']),
                 // Newest first, a minute apart, so a row can sort on it.

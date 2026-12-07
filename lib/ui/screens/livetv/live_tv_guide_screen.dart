@@ -50,6 +50,8 @@ import 'guide/guide_selection.dart';
 import 'guide/guide_window.dart';
 import 'live_tv_channel_player_loader.dart';
 import '../../../data/services/plus_country.dart';
+import '../../../data/services/plus_quiet.dart';
+import 'plus_on_now_view.dart';
 
 // Start fetching the next batch of channel programs this many rows before the
 // lazily-loaded edge, so rows are usually populated by the time they're visible.
@@ -217,6 +219,15 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   /// Whether the current layout actually renders the hero band, the only
   /// widget that consumes per-program artwork.
   bool _heroVisible = false;
+
+  /// Lenny Glass: the "On now" list shows first; the timeline is a button
+  /// away, and Back from the timeline comes back to it.
+  bool get _glassOn =>
+      _prefs.get(UserPreferences.visualTheme) == VisualThemeId.lennyGlass &&
+      !widget.embedded &&
+      !widget.miniPlayerMode &&
+      (PlatformDetection.isTV || PlatformDetection.useDesktopUi);
+  late bool _plusOnNow = _glassOn;
 
   /// The grid's selection model. Vertical navigation resolves against its
   /// anchor time instead of focus geometry. Seeded on the first cell focus.
@@ -464,6 +475,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   void _queueArtworkPrefetch() {
     // The hero band is the only consumer of per-program artwork.
     if (!_heroVisible) return;
+    // Lenny: none ahead of time while split screen is on.
+    if (PlusQuiet.active.value) return;
     final channels = _vm.filteredChannels;
     if (channels.isEmpty) {
       // A filter matching nothing must still drop work queued for the
@@ -1092,6 +1105,10 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_consumeBackIfExploring()) return;
+        if (!_plusOnNow && _glassOn) {
+          setState(() => _plusOnNow = true);
+          return;
+        }
         Navigator.of(context).pop();
       },
       child: content,
@@ -1099,6 +1116,28 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   }
 
   Widget _buildContent(BuildContext context) {
+    if (_plusOnNow && _glassOn) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0B1C24),
+        body: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(top: _contentTopInset(landscape: true)),
+            child: PlusOnNowView(
+              vm: _vm,
+              onWatch: (id) => unawaited(_watchChannel(id)),
+              onTimeline: () {
+                setState(() => _plusOnNow = false);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && _vm.filteredChannels.isNotEmpty) {
+                    _focusChannelRow(0, animate: false);
+                  }
+                });
+              },
+            ),
+          ),
+        ),
+      );
+    }
     final body = LayoutBuilder(
       builder: (context, constraints) {
         final landscape = _isLandscapeConstraints(constraints);
