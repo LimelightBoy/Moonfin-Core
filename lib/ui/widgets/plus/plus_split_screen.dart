@@ -364,25 +364,25 @@ enum PlusSplitSound {
   lennyQuiet,
   inputQuiet;
 
-  String label(String input) => switch (this) {
-    both => 'Both',
-    lenny => 'Lenny only',
-    input => '$input only',
-    lennyQuiet => '$input louder, Lenny quieter',
-    inputQuiet => 'Lenny louder, $input quieter',
+  String label(String inputName) => switch (this) {
+    PlusSplitSound.both => 'Both',
+    PlusSplitSound.lenny => 'Lenny only',
+    PlusSplitSound.input => '$inputName only',
+    PlusSplitSound.lennyQuiet => '$inputName louder, Lenny quieter',
+    PlusSplitSound.inputQuiet => 'Lenny louder, $inputName quieter',
   };
 
   /// The console's level, from 0 to 1.
   double get inputVolume => switch (this) {
-    lenny => 0,
-    inputQuiet => 0.3,
+    PlusSplitSound.lenny => 0,
+    PlusSplitSound.inputQuiet => 0.3,
     _ => 1,
   };
 
   /// Lenny's level, from 0 to 100.
   double get lennyVolume => switch (this) {
-    input => 0,
-    lennyQuiet => 30,
+    PlusSplitSound.input => 0,
+    PlusSplitSound.lennyQuiet => 30,
     _ => 100,
   };
 }
