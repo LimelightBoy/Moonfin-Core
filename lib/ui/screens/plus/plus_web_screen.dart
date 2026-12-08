@@ -18,10 +18,15 @@ class PlusWebScreen extends StatefulWidget {
     required this.url,
     required this.title,
     this.showVpnChip = false,
+    this.findEpisode,
   });
 
   final String url;
   final String title;
+
+  /// Lenny: an episode to look for on the page and open, by its number, name
+  /// or air date.
+  final PlusEpisodeHint? findEpisode;
 
   /// For US-only sites like CBS: shows whether the VPN looks to be on.
   final bool showVpnChip;
@@ -31,13 +36,18 @@ class PlusWebScreen extends StatefulWidget {
     required String url,
     required String title,
     bool showVpnChip = false,
+    PlusEpisodeHint? findEpisode,
   }) {
     // Lenny: over everything (the top bar and menus too), full screen.
     return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) =>
-            PlusWebScreen(url: url, title: title, showVpnChip: showVpnChip),
+        builder: (_) => PlusWebScreen(
+          url: url,
+          title: title,
+          showVpnChip: showVpnChip,
+          findEpisode: findEpisode,
+        ),
       ),
     );
   }
@@ -46,7 +56,100 @@ class PlusWebScreen extends StatefulWidget {
   State<PlusWebScreen> createState() => _PlusWebScreenState();
 }
 
+/// Lenny: what to look for when opening one episode of a saved show.
+class PlusEpisodeHint {
+  const PlusEpisodeHint({this.season, this.number, this.name, this.aired});
+  final int? season;
+  final int? number;
+  final String? name;
+  final DateTime? aired;
+}
+
 class _PlusWebScreenState extends State<PlusWebScreen> {
+  bool _lennyEpisodeTried = false;
+
+  static const _months = [
+    'january', 'february', 'march', 'april', 'may', 'june', 'july',
+    'august', 'september', 'october', 'november', 'december',
+  ];
+
+  /// Looks through the page's links for the episode, scoring each on its
+  /// name, its number and its air date, and opens the best one. Pages that
+  /// load more as you scroll get a second look further down.
+  Future<void> _lennyFindEpisode() async {
+    final hint = widget.findEpisode;
+    if (hint == null || _lennyEpisodeTried) return;
+    _lennyEpisodeTried = true;
+    final d = hint.aired;
+    final dates = <String>[
+      if (d != null) ...[
+        '${_months[d.month - 1]} ${d.day}, ${d.year}',
+        '${_months[d.month - 1].substring(0, 3)} ${d.day}, ${d.year}',
+        '${d.day} ${_months[d.month - 1]} ${d.year}',
+        '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}',
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+        '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}',
+        '${d.month}/${d.day}/${d.year}',
+        '${_months[d.month - 1]}-${d.day}-${d.year}',
+      ],
+    ];
+    final s = hint.season;
+    final n = hint.number;
+    final numbers = <String>[
+      if (s != null && n != null) ...[
+        's${s}e$n',
+        's${s.toString().padLeft(2, '0')}e${n.toString().padLeft(2, '0')}',
+        'season $s episode $n',
+        'season-$s-episode-$n',
+        '${s}x${n.toString().padLeft(2, '0')}',
+      ],
+    ];
+    final looseNumbers = <String>[
+      if (n != null) ...['episode $n', 'episode-$n', 'ep $n', 'ep. $n', 'ep$n'],
+    ];
+    final name = (hint.name ?? '').toLowerCase().trim();
+    final js = '''
+(function(){
+  var dates=${jsonEncode(dates)}, nums=${jsonEncode(numbers)}, loose=${jsonEncode(looseNumbers)};
+  var name=${jsonEncode(name.length > 3 ? name : '')};
+  var best=null, bestScore=0;
+  var links=document.querySelectorAll('a[href]');
+  for (var i=0;i<links.length;i++){
+    var a=links[i];
+    var text=((a.innerText||'')+' '+(a.getAttribute('aria-label')||'')+' '+(a.title||'')+' '+(function(h){try{return decodeURIComponent(h);}catch(e){return h;}})(a.getAttribute('href')||'')).toLowerCase().replace(/\\s+/g,' ');
+    var score=0;
+    if (name && text.indexOf(name)>=0) score+=3;
+    for (var j=0;j<nums.length;j++){ if (text.indexOf(nums[j])>=0){ score+=3; break; } }
+    for (var j=0;j<loose.length;j++){ var k=text.indexOf(loose[j]); if (k>=0 && !/[0-9]/.test(text.charAt(k+loose[j].length))){ score+=2; break; } }
+    for (var j=0;j<dates.length;j++){ if (text.indexOf(dates[j])>=0){ score+=3; break; } }
+    if (score>bestScore){ bestScore=score; best=a.href; }
+  }
+  if (best && bestScore>=2){ window.location.href=best; return best; }
+  return '';
+})();
+''';
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await Future<void>.delayed(Duration(milliseconds: attempt == 0 ? 1500 : 2500));
+      if (!mounted) return;
+      try {
+        final found = await _web?.evaluateJavascript(source: js);
+        if (found is String && found.isNotEmpty) return;
+        if (attempt == 0) {
+          await _web?.evaluateJavascript(
+            source: 'window.scrollTo(0, document.body.scrollHeight);',
+          );
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text("Couldn't find that episode here. Pick it from the page."),
+        duration: Duration(seconds: 5),
+      ),
+    );
+  }
+
   static const _desktopAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -369,6 +472,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                         action: PermissionResponseAction.GRANT,
                       ),
                   onWebViewCreated: (c) => _web = c,
+                  onLoadStop: (_, _) => unawaited(_lennyFindEpisode()),
                   onProgressChanged: (_, p) {
                     if (mounted) setState(() => _progress = p / 100);
                   },

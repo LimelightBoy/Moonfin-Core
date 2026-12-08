@@ -49,11 +49,22 @@ class PlusSavedDetailsScreen extends StatefulWidget {
 }
 
 class _Episode {
-  const _Episode(this.label, this.name, this.about, this.date);
+  const _Episode(
+    this.label,
+    this.name,
+    this.about,
+    this.date, {
+    this.season,
+    this.number,
+    this.aired,
+  });
   final String label;
   final String name;
   final String about;
   final String date;
+  final int? season;
+  final int? number;
+  final DateTime? aired;
 }
 
 class _Person {
@@ -329,12 +340,16 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         final d = await PlusTmdb.instance.tvSeason(_tmdbId!, number);
         for (final e in d?['episodes'] as List? ?? const []) {
           if (e is! Map) continue;
+          final aired = DateTime.tryParse('${e['air_date'] ?? ''}');
           episodes.add(
             _Episode(
               'S$number E${e['episode_number'] ?? ''}',
               '${e['name'] ?? ''}',
               '${e['overview'] ?? ''}',
-              _date(DateTime.tryParse('${e['air_date'] ?? ''}')),
+              _date(aired),
+              season: number,
+              number: (e['episode_number'] as num?)?.toInt(),
+              aired: aired,
             ),
           );
         }
@@ -342,12 +357,16 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         final res = await _tvmaze.get<dynamic>('/shows/$_tvmazeId/episodes');
         for (final e in res.data is List ? res.data as List : const []) {
           if (e is! Map || e['season'] != number) continue;
+          final aired = DateTime.tryParse('${e['airdate'] ?? ''}');
           episodes.add(
             _Episode(
               'S$number E${e['number'] ?? ''}',
               '${e['name'] ?? ''}',
               '${e['summary'] ?? ''}'.replaceAll(RegExp('<[^>]*>'), ''),
-              _date(DateTime.tryParse('${e['airdate'] ?? ''}')),
+              _date(aired),
+              season: number,
+              number: (e['number'] as num?)?.toInt(),
+              aired: aired,
             ),
           );
         }
@@ -653,9 +672,33 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
       for (final e in _episodes) _episodeTile(e),
   ];
 
+  /// Lenny: a show saved from a website opens the episode on the site, when
+  /// the page links to it; one from an app opens the app.
+  void _playEpisode(_Episode e) {
+    final saved = _saved;
+    if (saved == null) return;
+    if (saved.service == null && saved.url.startsWith('http')) {
+      unawaited(
+        PlusWebScreen.open(
+          context,
+          url: saved.url,
+          title: '${saved.title} ${e.label}',
+          findEpisode: PlusEpisodeHint(
+            season: e.season,
+            number: e.number,
+            name: e.name,
+            aired: e.aired,
+          ),
+        ),
+      );
+    } else {
+      unawaited(plusPlaySaved(context, saved));
+    }
+  }
+
   Widget _episodeTile(_Episode e) => _Focusable(
     radius: 14,
-    onPressed: () {},
+    onPressed: () => _playEpisode(e),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       child: Row(

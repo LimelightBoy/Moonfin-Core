@@ -222,6 +222,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   final _tvNasRecordFocus = FocusNode(debugLabel: 'LiveTvNasRecord');
   String? _lennyRecId;
   bool _lennyRecBusy = false;
+  // Lenny: the About panel with the programme's synopsis.
+  final _tvAboutFocus = FocusNode(debugLabel: 'LiveTvAbout');
+  ({String name, DateTime start})? _lennyNext;
+  bool _lennyAboutOpen = false;
   final _tvBitrateFocus = FocusNode(debugLabel: 'LiveTvBitrate');
   final _tvFavoriteFocus = FocusNode(debugLabel: 'LiveTvFavorite');
   final _tvPlaybackInfoFocus = FocusNode(debugLabel: 'LiveTvPlaybackInfo');
@@ -302,6 +306,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvSubtitleFocus.addListener(_onControlFocusChanged);
     _tvRecordFocus.addListener(_onControlFocusChanged);
     _tvNasRecordFocus.addListener(_onControlFocusChanged);
+    _tvAboutFocus.addListener(_onControlFocusChanged);
     _tvBitrateFocus.addListener(_onControlFocusChanged);
     _tvFavoriteFocus.addListener(_onControlFocusChanged);
     _tvPlaybackInfoFocus.addListener(_onControlFocusChanged);
@@ -397,6 +402,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvRecordFocus.removeListener(_onControlFocusChanged);
     _tvNasRecordFocus.removeListener(_onControlFocusChanged);
     _tvNasRecordFocus.dispose();
+    _tvAboutFocus.removeListener(_onControlFocusChanged);
+    _tvAboutFocus.dispose();
     // Leaving the player ends a recording started here, keeping what's on
     // the NAS so far.
     if (_lennyRecId case final id?) unawaited(PlusRecorder.instance.cancel(id));
@@ -889,6 +896,129 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     }
   }
 
+  static String _lennyClock(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// Lenny: the programme's title, episode, time slot, synopsis and what's on
+  /// next, over the video while it keeps playing. Back closes it.
+  Future<void> _lennyShowAbout() async {
+    if (_lennyAboutOpen || !mounted) return;
+    _lennyAboutOpen = true;
+    _hideTimer?.cancel();
+    try {
+      final p = _currentProgram;
+      final channel = _currentChannel;
+      final next = _lennyNext;
+      final now = DateTime.now();
+      String? episode;
+      if (p != null) {
+        final season = p.rawData['ParentIndexNumber'];
+        final number = p.rawData['IndexNumber'];
+        final code = season is num && number is num
+            ? 'S${season.toInt()} E${number.toInt()}'
+            : null;
+        episode = [?code, if ((p.episodeTitle ?? '').isNotEmpty) p.episodeTitle!]
+            .join('  ·  ');
+      }
+      String? slot;
+      if (p != null) {
+        final left = p.endDate.difference(now);
+        final mins = left.inMinutes + 1;
+        final leftText = left.isNegative
+            ? ''
+            : '  ·  ${mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m'} left';
+        slot = '${_lennyClock(p.startDate)}–${_lennyClock(p.endDate)}$leftText';
+      }
+      await showDialog<void>(
+        context: context,
+        barrierColor: const Color(0x8C000000),
+        builder: (context) => Dialog(
+          backgroundColor: const Color(0xF213252E),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 120, vertical: 60),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Focus(
+              autofocus: true,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(40, 34, 40, 34),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      channel.name.toUpperCase(),
+                      style: const TextStyle(
+                        color: Color(0xFF9AA6AC),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      p?.name ?? channel.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if ((episode ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        episode!,
+                        style: const TextStyle(color: Color(0xFFDFE7EC), fontSize: 18),
+                      ),
+                    ],
+                    if (slot != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        slot,
+                        style: const TextStyle(color: Color(0xFFB8C4CA), fontSize: 16),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    Text(
+                      p == null
+                          ? "There's no guide information for this channel."
+                          : (p.overview ?? '').trim().isEmpty
+                          ? "The guide has no description for this programme."
+                          : p.overview!.trim(),
+                      style: const TextStyle(
+                        color: Color(0xFFEEF2F4),
+                        fontSize: 19,
+                        height: 1.5,
+                      ),
+                    ),
+                    if (next != null && next.name.isNotEmpty) ...[
+                      const SizedBox(height: 22),
+                      Text(
+                        'Next: ${_lennyClock(next.start)}  ${next.name}',
+                        style: const TextStyle(
+                          color: Color(0xFFF0B46A),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Back to close',
+                      style: TextStyle(color: Colors.white38, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _lennyAboutOpen = false;
+    }
+  }
+
   /// Lenny: starts recording the channel to the NAS recordings folder, or
   /// stops the recording that's running and keeps what was recorded.
   Future<void> _lennyToggleNasRecord() async {
@@ -1210,6 +1340,17 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
       final selectedMap = selected;
       final selectedProgramStart = selectedStart;
       final selectedProgramEnd = selectedEnd;
+      // Lenny: what comes on next, for the About panel.
+      ({String name, DateTime start})? next;
+      for (final item in items) {
+        final raw = item as Map<String, dynamic>;
+        final start = parseServerDate(raw['StartDate'])?.toLocal();
+        if (start == null || start.isBefore(selectedProgramEnd)) continue;
+        if (next == null || start.isBefore(next.start)) {
+          next = (name: raw['Name']?.toString() ?? '', start: start);
+        }
+      }
+      _lennyNext = next;
 
       setState(() {
         if (_currentProgram?.id != selectedMap['Id']?.toString()) {
@@ -1380,7 +1521,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_canRewind) ...[_tvSkipForwardFocus, _tvJumpToLiveFocus],
     _tvChannelsFocus,
     _tvGuideFocus,
-    if (_lennyTvButtons) ...[_tvSplitFocus, _tvPipFocus, _tvNasRecordFocus],
+    if (_lennyTvButtons) ...[_tvSplitFocus, _tvPipFocus, _tvNasRecordFocus, _tvAboutFocus],
     if (_streamsOfType('Audio').length > 1) _tvAudioFocus,
     if (_hasSubtitleChoices) _tvSubtitleFocus,
     _tvBitrateFocus,
@@ -2081,6 +2222,14 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         if (_isCarouselOpen) _dismissChannelCarousel();
         unawaited(_openRecordings());
       }
+      return KeyEventResult.handled;
+    }
+
+    // Lenny: Info opens the About panel with the programme's synopsis.
+    if (event.logicalKey == LogicalKeyboardKey.info &&
+        event is KeyDownEvent &&
+        !_isGuidePickerOpen) {
+      unawaited(_lennyShowAbout());
       return KeyEventResult.handled;
     }
 
@@ -2890,6 +3039,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                   ? 'Record to your NAS'
                   : 'Stop recording',
               onPressed: () => unawaited(_lennyToggleNasRecord()),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            _buildOverlayControlButton(
+              focusNode: _tvAboutFocus,
+              icon: Icons.info_outline_rounded,
+              tooltip: 'About this programme',
+              onPressed: () => unawaited(_lennyShowAbout()),
             ),
           ],
           if (PlatformDetection.isMobile) ...[
