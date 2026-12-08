@@ -170,6 +170,11 @@ class PlusChannelCheck {
         // Waits while split screen is on or anything is playing, so it never
         // competes with what you're watching.
         while (PlusQuiet.active.value || _somethingPlaying() || _inUse()) {
+          // Paused: the banner goes, and comes back when it carries on.
+          if (PlusStartup.notice.value?.$1.startsWith('Checking channels') ??
+              false) {
+            PlusStartup.notice.value = null;
+          }
           await Future<void>.delayed(const Duration(seconds: 10));
         }
         final channel = todo[next++];
