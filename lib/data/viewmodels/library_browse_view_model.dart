@@ -1379,34 +1379,44 @@ class LibraryBrowseViewModel extends ChangeNotifier {
   /// or saved, so suggested collections can leave out franchises you've
   /// started on.
   Future<({Set<int> tmdb, Set<String> titles})> lennyOwnedFilms() async {
-    final tmdb = <int>{};
-    final titles = <String>{};
-    try {
-      final res = await _getFilteredItems(
-        parentId: _effectiveParentId,
-        includeItemTypes: const ['Movie'],
-        recursive: true,
-        fields: 'ProviderIds',
-        startIndex: 0,
-        limit: 20000,
-        enableTotalRecordCount: false,
-        enableUserData: false,
-      );
-      for (final raw in res['Items'] as List? ?? const []) {
-        if (raw is! Map) continue;
-        final ids = raw['ProviderIds'];
-        final id = ids is Map ? int.tryParse('${ids['Tmdb'] ?? ''}') : null;
-        if (id != null) tmdb.add(id);
-        titles.add(PlusCollections.normTitle('${raw['Name'] ?? ''}'));
-      }
-    } catch (_) {}
+    // Asking Plex for every film's outside IDs is heavy work for a small NAS
+    // and slowed everything else down, so this goes by title only, and Plex
+    // is asked at most once every 12 hours per library.
+    final key = '${_client.baseUrl}|$_effectiveParentId';
+    final cached = _lennyOwnedCache[key];
+    var plexTitles = <String>{};
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < const Duration(hours: 12)) {
+      plexTitles = cached.titles;
+    } else {
+      try {
+        final res = await _getFilteredItems(
+          parentId: _effectiveParentId,
+          includeItemTypes: const ['Movie'],
+          recursive: true,
+          startIndex: 0,
+          limit: 20000,
+          enableTotalRecordCount: false,
+          enableUserData: false,
+        );
+        for (final raw in res['Items'] as List? ?? const []) {
+          if (raw is! Map) continue;
+          plexTitles.add(PlusCollections.normTitle('${raw['Name'] ?? ''}'));
+        }
+        _lennyOwnedCache[key] = (at: DateTime.now(), titles: plexTitles);
+      } catch (_) {}
+    }
+    final titles = {...plexTitles};
     try {
       for (final t in await PlusSaved.ofKind(PlusSavedKind.film)) {
         titles.add(PlusCollections.normTitle(t.title));
       }
     } catch (_) {}
-    return (tmdb: tmdb, titles: titles);
+    return (tmdb: <int>{}, titles: titles);
   }
+
+  static final _lennyOwnedCache =
+      <String, ({DateTime at, Set<String> titles})>{};
 
   Future<List<AggregatedItem>> _lennySavedItems() async {
     if (_searchQuery.trim().isNotEmpty) return const [];

@@ -227,6 +227,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
 
   Future<void> _lennyLoadCollections() async {
     if (!_vm.lennyIsFilms) return;
+    // Lets your films load first; the suggestions are only extras.
+    await Future<void>.delayed(const Duration(seconds: 4));
+    if (!mounted) return;
     try {
       final all = await PlusCollections.load();
       if (all.isEmpty || !mounted) return;
