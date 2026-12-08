@@ -45,6 +45,11 @@ Future<void> plusPlaySaved(
   }
   if (service != null) {
     final how = await openPlusStreamingApp(service, saved.title);
+    if (how == 'missing' && website && context.mounted) {
+      // No app for it on this TV, so the website it came from instead.
+      await PlusWebScreen.open(context, url: saved.url, title: saved.title);
+      return;
+    }
     if (how == 'missing') {
       tell("${service.name} isn't installed on this TV, or Lenny couldn't open it.");
     } else if (episode != null) {
@@ -722,7 +727,8 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
   void _playEpisode(_Episode e) {
     final saved = _saved;
     if (saved == null) return;
-    if (saved.service == null && saved.url.startsWith('http')) {
+    // Saved from a website: the site, even when it's also a service's site.
+    if (saved.url.startsWith('http')) {
       unawaited(
         PlusWebScreen.open(
           context,
