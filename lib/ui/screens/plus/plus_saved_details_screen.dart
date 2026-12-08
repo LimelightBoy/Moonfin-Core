@@ -26,16 +26,23 @@ Future<void> plusPlaySaved(BuildContext context, PlusSavedTitle saved) async {
 /// Lenny: a details page for a film or show saved from a streaming app or a
 /// website, filled in from TMDB, or TVmaze for shows TMDB doesn't have.
 class PlusSavedDetailsScreen extends StatefulWidget {
-  const PlusSavedDetailsScreen({super.key, required this.url});
+  const PlusSavedDetailsScreen({super.key, required this.url, this.preview});
 
   final String url;
 
-  static Future<void> open(BuildContext context, String url) =>
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PlusSavedDetailsScreen(url: url),
-        ),
-      );
+  /// Lenny: a title that isn't saved yet, such as one from the Trending tab.
+  /// The page shows it with a Save to Lenny button instead of Remove.
+  final PlusSavedTitle? preview;
+
+  static Future<void> open(
+    BuildContext context,
+    String url, {
+    PlusSavedTitle? preview,
+  }) => Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PlusSavedDetailsScreen(url: url, preview: preview),
+    ),
+  );
 
   @override
   State<PlusSavedDetailsScreen> createState() => _PlusSavedDetailsScreenState();
@@ -75,6 +82,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
   );
 
   PlusSavedTitle? _saved;
+  bool _isSaved = false;
   bool _loading = true;
   final _scroll = ScrollController();
 
@@ -121,8 +129,10 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
   }
 
   Future<void> _load() async {
-    final saved = await PlusSaved.find(widget.url);
+    final found0 = await PlusSaved.find(widget.url);
+    final saved = found0 ?? widget.preview;
     if (!mounted) return;
+    _isSaved = found0 != null;
     if (saved == null) {
       Navigator.of(context).maybePop();
       return;
@@ -379,7 +389,26 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
 
   Future<void> _remove() async {
     final gone = await plusAskToRemove(context, url: widget.url);
-    if (gone && mounted) Navigator.of(context).maybePop();
+    if (!gone || !mounted) return;
+    // A trending title stays open, now with Save again.
+    if (widget.preview != null) {
+      setState(() => _isSaved = false);
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _save(PlusSavedTitle saved) async {
+    await PlusQuickSave.add(
+      context,
+      name: saved.title,
+      type: saved.kind == PlusSavedKind.show ? 'Series' : 'Movie',
+      poster: saved.poster,
+      year: saved.year,
+      service: saved.service,
+    );
+    final now = await PlusSaved.find(widget.url);
+    if (mounted) setState(() => _isSaved = now != null);
   }
 
   String get _wherePlays {
@@ -576,18 +605,27 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         onFocus: _toTop,
         onPressed: () => unawaited(plusPlaySaved(context, saved)),
       ),
-      _PillButton(
-        icon: Icons.edit_outlined,
-        label: 'Rename and find details',
-        onFocus: _toTop,
-        onPressed: () => unawaited(_rename()),
-      ),
-      _PillButton(
-        icon: Icons.delete_outline,
-        label: 'Remove from Lenny',
-        onFocus: _toTop,
-        onPressed: () => unawaited(_remove()),
-      ),
+      if (!_isSaved)
+        _PillButton(
+          icon: Icons.add_rounded,
+          label: 'Save to Lenny',
+          onFocus: _toTop,
+          onPressed: () => unawaited(_save(saved)),
+        ),
+      if (_isSaved) ...[
+        _PillButton(
+          icon: Icons.edit_outlined,
+          label: 'Rename and find details',
+          onFocus: _toTop,
+          onPressed: () => unawaited(_rename()),
+        ),
+        _PillButton(
+          icon: Icons.delete_outline,
+          label: 'Remove from Lenny',
+          onFocus: _toTop,
+          onPressed: () => unawaited(_remove()),
+        ),
+      ],
     ],
   );
 

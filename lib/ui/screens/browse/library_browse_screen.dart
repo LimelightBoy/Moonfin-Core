@@ -54,6 +54,8 @@ import '../../../data/services/plus_tmdb.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../widgets/plus/plus_service_logo.dart';
 import '../plus/plus_saved_details_screen.dart';
+import '../plus/plus_collections_row.dart';
+import '../../../data/services/plus_collections.dart';
 
 Color get _navyBackground => AppColorScheme.background;
 Color get _jellyfinBlue => AppColorScheme.accent;
@@ -202,12 +204,60 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   /// A title renamed, saved or removed: the list is read again.
   void _lennySavedChanged() {
     if (mounted) unawaited(_vm.load());
+    unawaited(_lennyLoadCollections());
+  }
+
+  /// Lenny: franchises to discover at the top of Films, leaving out any you
+  /// have a film from already.
+  List<PlusCollection> _lennyCollections = const [];
+  final _lennyCollectionsFocus = FocusNode(debugLabel: 'LennyCollections');
+
+  bool get _lennyShowsCollections =>
+      _lennyCollections.isNotEmpty &&
+      _vm.lennyIsFilms &&
+      !_vm.isPlaylistBrowse &&
+      !_vm.isGrouping &&
+      _vm.scrollDirection != LibraryScrollDirection.horizontal;
+
+  void _lennyWhenTypeKnown() {
+    if (!_vm.lennyTypeKnown) return;
+    _vm.removeListener(_lennyWhenTypeKnown);
+    if (mounted) unawaited(_lennyLoadCollections());
+  }
+
+  Future<void> _lennyLoadCollections() async {
+    if (!_vm.lennyIsFilms) return;
+    try {
+      final all = await PlusCollections.load();
+      if (all.isEmpty || !mounted) return;
+      final owned = await _vm.lennyOwnedFilms();
+      final fresh = [
+        for (final c in all)
+          if (!c.films.any(
+            (f) =>
+                owned.tmdb.contains(f.tmdbId) ||
+                owned.titles.contains(PlusCollections.normTitle(f.title)),
+          ))
+            c,
+      ];
+      if (mounted) setState(() => _lennyCollections = fresh.take(20).toList());
+    } catch (e) {
+      debugPrint('[Lenny] collections: $e');
+    }
   }
 
   void initState() {
     PlusTvmazeNext.changed.addListener(_lennyRedraw);
     PlusSaved.changed.addListener(_lennySavedChanged);
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_vm.lennyTypeKnown) {
+        unawaited(_lennyLoadCollections());
+      } else {
+        _vm.addListener(_lennyWhenTypeKnown);
+      }
+    });
     final client = GetIt.instance<MediaServerClientFactory>()
         .clientForServerOrActive(widget.serverId);
     final mergedType = mergedLibraryType(widget.libraryId);
@@ -277,6 +327,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   void dispose() {
     PlusTvmazeNext.changed.removeListener(_lennyRedraw);
     PlusSaved.changed.removeListener(_lennySavedChanged);
+    _lennyCollectionsFocus.dispose();
     if (_observedRoute != null) {
       routeLifecycleObserver.unsubscribe(this);
       _observedRoute = null;
@@ -1653,7 +1704,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
           perLine: crossAxisCount,
           lineExtent: cellHeight,
           lineSpacing: rowSpacing,
-          leadingPad: topPadding,
+          leadingPad:
+              topPadding +
+              (_lennyShowsCollections ? PlusCollectionsRow.height : 0),
         );
 
         final focusColor = _vm.isFilterBrowse
@@ -1803,6 +1856,20 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             spacing: rowSpacing,
           ),
           slivers: [
+            if (_lennyShowsCollections)
+              SliverToBoxAdapter(
+                child: PlusCollectionsRow(
+                  collections: _lennyCollections,
+                  focusNode: _lennyCollectionsFocus,
+                  padding: gridPadding,
+                  onUp: _lennyFocusAboveRow,
+                  onDown: () {
+                    if (_vm.items.isNotEmpty) {
+                      getGridItemFocusNode(0).requestFocus();
+                    }
+                  },
+                ),
+              ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 gridPadding,
@@ -1870,6 +1937,15 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   /// top row, and the header button covers a page that shows no bar. Nothing
   /// sits above the grid in Docked, so the panel takes it there.
   void _focusAboveGrid() {
+    // Lenny: the suggested collections sit between the grid and the bar.
+    if (_lennyShowsCollections) {
+      _lennyCollectionsFocus.requestFocus();
+      return;
+    }
+    _lennyFocusAboveRow();
+  }
+
+  void _lennyFocusAboveRow() {
     if (_usesDockedPanel) {
       _focusDockedPanel();
     } else if (_alphabetBarShown) {

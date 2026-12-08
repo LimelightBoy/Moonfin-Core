@@ -25,6 +25,7 @@ import '../utils/bounded_concurrency.dart';
 import '../utils/genre_browse_utils.dart';
 import '../utils/merged_copies.dart';
 import '../utils/playlist_utils.dart';
+import '../services/plus_collections.dart';
 
 enum LibraryBrowseState { loading, ready, error }
 
@@ -1281,16 +1282,130 @@ class LibraryBrowseViewModel extends ChangeNotifier {
 
     if (startIndex == 0) {
       // Lenny: films and shows saved from websites and streaming services
-      // sit in the library beside the Plex titles, at the front.
+      // sit in the library among the Plex titles, in the same order.
       final saved = await _lennySavedItems();
-      _items = [...saved, ...filtered];
+      if (generation != _listGeneration) return;
+      saved.sort(_lennyCompare);
+      _lennyWaiting = saved;
       _totalCount += saved.length;
-      if (_totalCountKnown) {
-        _hasMoreFromPageSize = _items.length < _totalCount;
-      }
-    } else {
-      _items = [..._items, ...filtered];
     }
+    // The server's own end, not the total, which counts the saved titles.
+    final lastPage = rawItems.isEmpty ||
+        (_totalCountKnown
+            ? _fetchedCount >= (_serverTotalCount ?? 0)
+            : rawItems.length < pageSize);
+    filtered = _lennyMerge(filtered, lastPage: lastPage);
+    _items = startIndex == 0 ? filtered : [..._items, ...filtered];
+    if (_totalCountKnown) {
+      _hasMoreFromPageSize = _items.length < _totalCount;
+    }
+  }
+
+  /// Lenny: saved titles still to be placed, in sort order.
+  List<AggregatedItem> _lennyWaiting = const [];
+
+  /// Whether saved titles can sit among the Plex ones for this sort; for any
+  /// other they go at the end.
+  bool get _lennySortable => switch (_sortBy) {
+    LibrarySortBy.name ||
+    LibrarySortBy.dateAdded ||
+    LibrarySortBy.premiereDate ||
+    LibrarySortBy.foldersFirst => true,
+    _ => false,
+  };
+
+  static String _lennyName(AggregatedItem item) {
+    final raw = '${item.rawData['SortName'] ?? item.name}'.toLowerCase().trim();
+    return raw.replaceFirst(RegExp(r'^(the|a|an)\s+'), '');
+  }
+
+  /// The key a title sorts on: its name, or a date or year in front of it.
+  String _lennyKey(AggregatedItem item) {
+    final name = _lennyName(item);
+    switch (_sortBy) {
+      case LibrarySortBy.dateAdded:
+        final saved = item.rawData['LennySavedAt'];
+        final added = '${item.rawData['DateCreated'] ?? saved ?? ''}';
+        return '$added|$name';
+      case LibrarySortBy.premiereDate:
+        final date =
+            '${item.rawData['PremiereDate'] ?? item.rawData['ProductionYear'] ?? ''}';
+        return '${date.length >= 4 ? date.substring(0, 4) : '0000'}|$name';
+      default:
+        return name;
+    }
+  }
+
+  int _lennyCompare(AggregatedItem a, AggregatedItem b) {
+    final c = _lennyKey(a).compareTo(_lennyKey(b));
+    return _sortDirection == SortDirection.ascending ? c : -c;
+  }
+
+  /// Slots the waiting saved titles into a page of Plex titles. Ones that
+  /// sort after the page's last title wait for the next page; the last page
+  /// takes the rest.
+  List<AggregatedItem> _lennyMerge(
+    List<AggregatedItem> page, {
+    required bool lastPage,
+  }) {
+    if (_lennyWaiting.isEmpty) return page;
+    if (!_lennySortable) {
+      if (!lastPage) return page;
+      final rest = _lennyWaiting;
+      _lennyWaiting = const [];
+      return [...page, ...rest];
+    }
+    final waiting = [..._lennyWaiting];
+    final out = <AggregatedItem>[];
+    for (final item in page) {
+      while (waiting.isNotEmpty && _lennyCompare(waiting.first, item) < 0) {
+        out.add(waiting.removeAt(0));
+      }
+      out.add(item);
+    }
+    if (lastPage) {
+      out.addAll(waiting);
+      waiting.clear();
+    }
+    _lennyWaiting = waiting;
+    return out;
+  }
+
+  /// Lenny: whether this is a Films library, for the suggested collections.
+  bool get lennyIsFilms => _collectionType == 'movies';
+  bool get lennyTypeKnown => _collectionType != null;
+
+  /// Lenny: the TMDB numbers and titles of the films you have here, in Plex
+  /// or saved, so suggested collections can leave out franchises you've
+  /// started on.
+  Future<({Set<int> tmdb, Set<String> titles})> lennyOwnedFilms() async {
+    final tmdb = <int>{};
+    final titles = <String>{};
+    try {
+      final res = await _getFilteredItems(
+        parentId: _effectiveParentId,
+        includeItemTypes: const ['Movie'],
+        recursive: true,
+        fields: 'ProviderIds',
+        startIndex: 0,
+        limit: 20000,
+        enableTotalRecordCount: false,
+        enableUserData: false,
+      );
+      for (final raw in res['Items'] as List? ?? const []) {
+        if (raw is! Map) continue;
+        final ids = raw['ProviderIds'];
+        final id = ids is Map ? int.tryParse('${ids['Tmdb'] ?? ''}') : null;
+        if (id != null) tmdb.add(id);
+        titles.add(PlusCollections.normTitle('${raw['Name'] ?? ''}'));
+      }
+    } catch (_) {}
+    try {
+      for (final t in await PlusSaved.ofKind(PlusSavedKind.film)) {
+        titles.add(PlusCollections.normTitle(t.title));
+      }
+    } catch (_) {}
+    return (tmdb: tmdb, titles: titles);
   }
 
   Future<List<AggregatedItem>> _lennySavedItems() async {
@@ -1301,8 +1416,29 @@ class LibraryBrowseViewModel extends ChangeNotifier {
       _ => null,
     };
     if (kind == null) return const [];
+    // They've no genres, quality or watched history to match a filter on;
+    // they're unwatched, so that filter keeps them.
+    if (_genreFilters.isNotEmpty ||
+        _favoriteFilter ||
+        _featureFilters.isNotEmpty ||
+        _videoQualityFilters.isNotEmpty ||
+        _videoSourceFilters.isNotEmpty ||
+        (_playedFilter != PlayedStatusFilter.all &&
+            _playedFilter != PlayedStatusFilter.unwatched)) {
+      return const [];
+    }
     try {
-      return [for (final t in await PlusSaved.ofKind(kind)) t.toItem()];
+      return [
+        for (final t in await PlusSaved.ofKind(kind))
+          AggregatedItem(
+            id: t.toItem().id,
+            serverId: 'lenny',
+            rawData: {
+              ...t.toItem().rawData,
+              if (t.savedAt case final at?) 'LennySavedAt': at.toUtc().toIso8601String(),
+            },
+          ),
+      ];
     } catch (_) {
       return const [];
     }

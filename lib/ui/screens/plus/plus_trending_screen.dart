@@ -14,6 +14,8 @@ import '../../../data/services/plus_trending.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/plus/plus_service_logo.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../../data/services/plus_saved.dart';
+import 'plus_saved_details_screen.dart';
 
 /// Lenny: the Trending tab. One row per streaming service of what's new and
 /// popular there, saved on the TV and refreshed weekly. OK opens the title
@@ -209,7 +211,32 @@ class _PlusTrendingScreenState extends State<PlusTrendingScreen> {
                                 itemBuilder: (context, i) => _TrendingCard(
                                   title: titles[i],
                                   autofocus: r == 0 && i == 0,
-                                  onTap: () => _open(service, titles[i]),
+                                  // Lenny: OK opens its details page,
+                                  // with Play there.
+                                  onTap: () => unawaited(
+                                    PlusSavedDetailsScreen.open(
+                                      context,
+                                      PlusQuickSave.keyFor(
+                                        name: titles[i].name,
+                                        type: titles[i].type,
+                                        service: service.name,
+                                      ),
+                                      preview: PlusSavedTitle(
+                                        url: PlusQuickSave.keyFor(
+                                          name: titles[i].name,
+                                          type: titles[i].type,
+                                          service: service.name,
+                                        ),
+                                        title: titles[i].name,
+                                        kind: titles[i].type == 'Series'
+                                            ? PlusSavedKind.show
+                                            : PlusSavedKind.film,
+                                        poster: titles[i].poster,
+                                        year: titles[i].year,
+                                        service: service.name,
+                                      ),
+                                    ),
+                                  ),
                                   // Lenny: a held OK offers Add, Remove
                                   // or Cancel (the Fire Stick has no
                                   // coloured buttons).

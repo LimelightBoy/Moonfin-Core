@@ -38,6 +38,12 @@ class PlusTmdb {
 
   bool get hasKey => _key.isNotEmpty;
 
+  /// Lenny: any TMDB call, for features with their own lookups.
+  Future<Map<String, dynamic>?> fetch(
+    String path, [
+    Map<String, dynamic>? query,
+  ]) => _get(path, query);
+
   Future<Map<String, dynamic>?> _get(
     String path, [
     Map<String, dynamic>? query,
