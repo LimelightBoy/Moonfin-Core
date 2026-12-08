@@ -53,6 +53,7 @@ import 'live_tv_channel_player_loader.dart';
 import '../../../data/services/plus_country.dart';
 import '../../../data/services/plus_quiet.dart';
 import 'plus_on_now_view.dart';
+import '../../widgets/plus/plus_record_label.dart';
 
 // Start fetching the next batch of channel programs this many rows before the
 // lazily-loaded edge, so rows are usually populated by the time they're visible.
@@ -2939,13 +2940,11 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                     ),
                   );
                 },
-                child: Text(
-                  _lennyRecordingIds.contains(
-                        _lennyRecId(program.channelId, program.startDate),
-                      )
-                      ? 'Cancel recording'
-                      : 'Record',
-                ),
+                child: _lennyRecordingIds.contains(
+                      _lennyRecId(program.channelId, program.startDate),
+                    )
+                    ? const PlusRecordLabel('Cancel recording', stop: true)
+                    : const PlusRecordLabel('Record'),
               ),
             if (lennyIptv && !isEnded)
               adaptiveDialogAction(
@@ -2968,7 +2967,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                     ),
                   );
                 },
-                child: const Text('Record series'),
+                child: const PlusRecordLabel('Record series'),
               ),
             if (lennyIptv && program.startDate.isAfter(DateTime.now()))
               adaptiveDialogAction(

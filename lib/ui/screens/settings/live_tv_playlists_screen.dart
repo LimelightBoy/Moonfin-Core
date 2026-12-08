@@ -874,7 +874,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
             ),
             _header('Recordings'),
             ListTile(
-              leading: const Icon(Icons.fiber_manual_record_outlined),
+              leading: const Icon(Icons.fiber_manual_record, color: Color(0xFFFF3B3B)),
               title: const Text('Recordings, planner and NAS'),
               subtitle: const Text(
                 'Recordings on your NAS, reminders and recordings to come, '

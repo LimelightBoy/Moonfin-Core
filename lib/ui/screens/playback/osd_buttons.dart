@@ -239,6 +239,8 @@ Widget osdButtonRow({
         height: extent,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          // Lenny: lets a focused button's name show above the row.
+          clipBehavior: Clip.none,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [

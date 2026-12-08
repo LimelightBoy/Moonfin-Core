@@ -57,6 +57,7 @@ import '../../widgets/live_tv/live_tv_recording_icon.dart';
 import 'channel_tune_observer.dart';
 import 'live_tv_guide_screen.dart';
 import '../../screensaver/screensaver_controller.dart';
+import '../../widgets/plus/plus_record_label.dart';
 
 const _kGuideResizeDuration = Duration(milliseconds: 250);
 
@@ -3032,9 +3033,9 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
             _buildOverlayControlButton(
               focusNode: _tvNasRecordFocus,
               icon: _lennyRecId == null
-                  ? Icons.fiber_manual_record_outlined
+                  ? Icons.fiber_manual_record
                   : Icons.stop_circle_rounded,
-              iconColor: _lennyRecId == null ? Colors.white : Colors.redAccent,
+              iconColor: plusRecordRed,
               tooltip: _lennyRecId == null
                   ? 'Record to your NAS'
                   : 'Stop recording',
@@ -3096,9 +3097,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                   ? (_recordingState?.timerId != null
                         ? Colors.red
                         : LiveTvRecordingIcon.skippedColor)
-                  : (_recordingState?.isRecording == true
-                        ? Colors.red
-                        : Colors.white),
+                  : plusRecordRed,
               tooltip: _recordingState?.timerId != null
                   ? l10n.cancelRecordingAction
                   : l10n.record,
@@ -3447,6 +3446,42 @@ class _LiveTvRoundControlButtonState extends State<_LiveTvRoundControlButton> {
 
   @override
   Widget build(BuildContext context) {
+    final button = _buildButton(context);
+    if (!_focused || widget.tooltip.isEmpty) return button;
+    // Lenny: the focused button's name, just above it.
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        button,
+        Positioned(
+          bottom: 52 + 10,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+              ),
+              child: Text(
+                widget.tooltip,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildButton(BuildContext context) {
     final focusColor = ThemeRegistry.active.borders.focusBorder.color;
     return Focus(
       focusNode: _effectiveFocusNode,

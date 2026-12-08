@@ -8,6 +8,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../../data/services/plus_startup.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lenny: a website inside the app, driven with the TV remote. The arrows
 /// move a pointer, OK clicks, the pointer scrolls the page at the edges, and
@@ -65,8 +67,105 @@ class PlusEpisodeHint {
   final DateTime? aired;
 }
 
+/// Lenny: moves a white outline between the things on a page that can be
+/// selected, like a TV app: arrows go to the nearest one that way, OK presses
+/// it. While a video plays, OK pauses and left and right skip 10 seconds.
+const _lennyNavJs = r'''
+if(!window.__lenny){window.__lenny=(function(){
+ var cur=null;
+ var st=document.createElement('style');
+ st.textContent='.__lennyf{outline:4px solid #fff !important;outline-offset:3px !important;box-shadow:0 0 0 8px rgba(0,0,0,.5),0 0 24px rgba(255,255,255,.65) !important;border-radius:6px;}';
+ (document.head||document.documentElement).appendChild(st);
+ function vis(e){var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&s.opacity!='0';}
+ function items(){var q='a[href],button,input,select,textarea,video,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"])';
+  var all=[].slice.call(document.querySelectorAll(q)).filter(vis);
+  return all.filter(function(e){for(var p=e.parentElement;p;p=p.parentElement){if(all.indexOf(p)>=0&&p.tagName!='BODY')return false;}return true;});}
+ function set(e){if(cur)cur.classList.remove('__lennyf');cur=e;if(!e)return;e.classList.add('__lennyf');e.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});}
+ function ok(){return cur&&document.contains(cur)&&vis(cur);}
+ function first(){var vh=innerHeight,best=null,bd=1e12;items().forEach(function(e){var r=e.getBoundingClientRect();if(r.bottom<0||r.top>vh)return;var d=Math.max(0,r.top)*3+r.left;if(d<bd){bd=d;best=e;}});return best||items()[0]||null;}
+ function move(dir){if(!ok()){set(first());return cur?'ok':'none';}
+  var c=cur.getBoundingClientRect(),cx=c.left+c.width/2,cy=c.top+c.height/2,best=null,bs=1e12;
+  items().forEach(function(e){if(e===cur||cur.contains(e)||e.contains(cur))return;
+   var r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,main,cross;
+   if(dir=='right'){if(r.left<c.right-4&&x<=cx+4)return;main=Math.max(0,r.left-c.right);cross=Math.abs(y-cy);}
+   if(dir=='left'){if(r.right>c.left+4&&x>=cx-4)return;main=Math.max(0,c.left-r.right);cross=Math.abs(y-cy);}
+   if(dir=='down'){if(r.top<c.bottom-4&&y<=cy+4)return;main=Math.max(0,r.top-c.bottom);cross=Math.abs(x-cx);}
+   if(dir=='up'){if(r.bottom>c.top+4&&y>=cy-4)return;main=Math.max(0,c.top-r.bottom);cross=Math.abs(x-cx);}
+   var sc=main+cross*2.5;if(sc<bs){bs=sc;best=e;}});
+  if(best){set(best);return 'ok';}return 'edge';}
+ function video(){var v=[].slice.call(document.querySelectorAll('video')).filter(function(v){var r=v.getBoundingClientRect();return !v.paused&&r.width*r.height>innerWidth*innerHeight*0.35;});return v[0]||null;}
+ function key(k){var v=video();
+  if(v){if(k=='left'){v.currentTime=Math.max(0,v.currentTime-10);return 'seek';}
+   if(k=='right'){v.currentTime=v.currentTime+10;return 'seek';}
+   if(k=='ok'){v.pause();return 'pause';}}
+  if(k=='ok'){if(!ok()){set(first());return 'none';}var e=cur;
+   if(e.tagName=='VIDEO'){if(e.paused)e.play();else e.pause();return 'video';}
+   if(e.tagName=='INPUT'||e.tagName=='TEXTAREA'||e.tagName=='SELECT'){e.focus();if(e.tagName!='SELECT')return 'input';}
+   if(e.focus)e.focus();e.click();return 'click';}
+  return move(k);}
+ return {key:key,clear:function(){set(null);}};
+})();}
+''';
+
 class _PlusWebScreenState extends State<PlusWebScreen> {
   bool _lennyEpisodeTried = false;
+
+  /// Lenny: app-style moving (true) or the free cursor, per site.
+  bool _appMode = true;
+  static const _cursorSitesKey = 'lenny_web_cursor_sites';
+  bool _appBusy = false;
+
+  String get _host =>
+      (Uri.tryParse(widget.url)?.host ?? '').replaceFirst('www.', '');
+
+  Future<void> _loadMode() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final cursor = p.getStringList(_cursorSitesKey) ?? const [];
+      if (mounted) setState(() => _appMode = !cursor.contains(_host));
+    } catch (_) {}
+  }
+
+  Future<void> _toggleMode() async {
+    setState(() => _appMode = !_appMode);
+    if (_appMode) {
+      _showBar = false;
+    } else {
+      unawaited(_web?.evaluateJavascript(source: '$_lennyNavJs window.__lenny.clear();'));
+    }
+    PlusStartup.showNotice(
+      _appMode
+          ? 'Moving like an app. Yellow for the cursor.'
+          : 'Cursor. Yellow to move like an app.',
+      hideAfter: const Duration(seconds: 3),
+    );
+    try {
+      final p = await SharedPreferences.getInstance();
+      final cursor = {...?p.getStringList(_cursorSitesKey)};
+      _appMode ? cursor.remove(_host) : cursor.add(_host);
+      await p.setStringList(_cursorSitesKey, cursor.toList());
+    } catch (_) {}
+  }
+
+  /// Sends a key to the page's own navigation; at the top or bottom of the
+  /// page with nothing further that way, the page scrolls instead.
+  Future<void> _appKey(String key) async {
+    if (_appBusy) return;
+    _appBusy = true;
+    try {
+      final r = await _web?.evaluateJavascript(
+        source: '$_lennyNavJs window.__lenny.key(${jsonEncode(key)});',
+      );
+      if (r == 'edge' || r == 'none') {
+        final h = MediaQuery.sizeOf(context).height;
+        if (key == 'down') await _scroll(0, h * 0.6);
+        if (key == 'up') await _scroll(0, -h * 0.6);
+      }
+    } catch (_) {
+    } finally {
+      _appBusy = false;
+    }
+  }
 
   static const _months = [
     'january', 'february', 'march', 'april', 'may', 'june', 'july',
@@ -271,6 +370,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     super.initState();
     _hideBarSoon();
     SystemUi.hold(this);
+    unawaited(_loadMode());
   }
 
   @override
@@ -393,6 +493,34 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       return KeyEventResult.handled;
     }
     final key = event.logicalKey;
+    // Lenny: yellow switches between moving like an app and the cursor.
+    if (key == LogicalKeyboardKey.colorF2Yellow ||
+        key == LogicalKeyboardKey.f3 ||
+        event.physicalKey == PhysicalKeyboardKey.f3) {
+      if (event is KeyDownEvent) unawaited(_toggleMode());
+      return KeyEventResult.handled;
+    }
+    if (_appMode) {
+      final dir = switch (key) {
+        LogicalKeyboardKey.arrowLeft => 'left',
+        LogicalKeyboardKey.arrowRight => 'right',
+        LogicalKeyboardKey.arrowUp => 'up',
+        LogicalKeyboardKey.arrowDown => 'down',
+        _ => null,
+      };
+      final isOk = key == LogicalKeyboardKey.select ||
+          key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter ||
+          key == LogicalKeyboardKey.gameButtonA;
+      if (isOk) {
+        if (event is KeyDownEvent) unawaited(_appKey('ok'));
+        return KeyEventResult.handled;
+      }
+      if (dir != null) {
+        unawaited(_appKey(dir));
+        return KeyEventResult.handled;
+      }
+    }
     final size = MediaQuery.sizeOf(context);
     // Held arrows speed up, so crossing the screen doesn't take forever.
     final now = DateTime.now();
@@ -533,7 +661,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                   },
                 ),
               ),
-              // The pointer.
+              // The pointer, in cursor mode.
+              if (!_appMode)
               Positioned(
                 left: _pointer.dx - 4,
                 top: _pointer.dy - 4,

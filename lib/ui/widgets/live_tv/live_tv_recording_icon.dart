@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// record, grey when the rule won't record it, such as a repeat or an
 /// episode already in the library.
 class LiveTvRecordingIcon extends StatelessWidget {
-  static const recordColor = Color(0xFFE0685C);
+  static const recordColor = Color(0xFFFF3B3B); // Lenny: the same red as every record button
   static const skippedColor = Color(0xFF9E9E9E);
 
   /// The airing has a timer of its own, so it will record.

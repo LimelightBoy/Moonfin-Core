@@ -11,6 +11,7 @@ import '../../../data/services/plus_tmdb.dart';
 import '../../../data/services/theme_music_service.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import 'plus_web_screen.dart';
+import '../../../data/services/plus_watching.dart';
 
 /// Lenny: opens a saved title where it plays: its streaming app, or the
 /// website in Lenny's browser.
@@ -30,6 +31,11 @@ Future<void> plusPlaySaved(
       SnackBar(content: Text(text), duration: const Duration(seconds: 5)),
     );
   final website = saved.url.startsWith('http');
+  // Lenny: counts as watching, for Continue watching. Only saved titles;
+  // a Trending title that isn't saved stays off the row.
+  if (await PlusSaved.find(saved.url) != null) {
+    unawaited(PlusWatching.opened(saved, episode: episode));
+  }
   var service = plusStreamingServiceNamed(saved.service);
   if (service == null && !website) {
     tell('Finding where ${saved.title} plays…');
@@ -144,6 +150,8 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
 
   PlusSavedTitle? _saved;
   bool _isSaved = false;
+  // Lenny: the episodes opened from here, for ticks, and the last one.
+  PlusWatchingEntry? _watching;
   bool _loading = true;
   final _scroll = ScrollController();
 
@@ -218,8 +226,15 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         debugPrint('[PlusSavedDetails] TVmaze: $e');
       }
     }
+    _watching = await PlusWatching.entryFor(widget.url);
     if (mounted) setState(() => _loading = false);
-    if (_seasons.isNotEmpty) unawaited(_pickSeason(_seasons.last.$1));
+    if (_seasons.isNotEmpty) {
+      // The season of the episode last opened, else the newest.
+      final last = RegExp(r'^S(\d+) ').firstMatch(_watching?.episode ?? '');
+      final wanted = int.tryParse(last?.group(1) ?? '');
+      final has = wanted != null && _seasons.any((x) => x.$1 == wanted);
+      unawaited(_pickSeason(has ? wanted! : _seasons.last.$1));
+    }
   }
 
   static String? _img(Object? path, String size) =>
@@ -729,6 +744,15 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     if (saved == null) return;
     // Saved from a website: the site, even when it's also a service's site.
     if (saved.url.startsWith('http')) {
+      if (_isSaved) {
+        unawaited(
+          PlusWatching.opened(saved, episode: e.label, episodeName: e.name)
+              .then((_) async {
+                final w = await PlusWatching.entryFor(widget.url);
+                if (mounted) setState(() => _watching = w);
+              }),
+        );
+      }
       unawaited(
         PlusWebScreen.open(
           context,
@@ -743,7 +767,12 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         ),
       );
     } else {
-      unawaited(plusPlaySaved(context, saved, episode: e.label));
+      unawaited(
+        plusPlaySaved(context, saved, episode: e.label).then((_) async {
+          final w = await PlusWatching.entryFor(widget.url);
+          if (mounted) setState(() => _watching = w);
+        }),
+      );
     }
   }
 
@@ -781,6 +810,23 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
             ),
           ),
           const SizedBox(width: 12),
+          if (_watching?.episode == e.label)
+            const Padding(
+              padding: EdgeInsets.only(right: 10),
+              child: Text(
+                'Last opened',
+                style: TextStyle(
+                  color: Color(0xFFF0B46A),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          else if (_watching?.opened.contains(e.label) ?? false)
+            const Padding(
+              padding: EdgeInsets.only(right: 10),
+              child: Icon(Icons.check_circle, color: Color(0xFF7ED98F), size: 20),
+            ),
           Text(e.date, style: const TextStyle(color: Colors.white54, fontSize: 14)),
         ],
       ),

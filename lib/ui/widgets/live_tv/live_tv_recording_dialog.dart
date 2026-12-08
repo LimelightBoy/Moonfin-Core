@@ -14,6 +14,7 @@ import '../emby_premiere_dialog.dart';
 import '../overlay_sheet.dart';
 import 'incomplete_recording.dart';
 import 'series_recording_dialog.dart';
+import '../plus/plus_record_label.dart';
 
 enum LiveTvRecordingAction {
   recordProgram,
@@ -112,12 +113,13 @@ Future<LiveTvRecordingAction?> showLiveTvRecordingDialog({
                   ? LiveTvRecordingAction.cancelProgram
                   : LiveTvRecordingAction.recordProgram,
             ),
-            child: Text(
+            child: PlusRecordLabel(
               canCancelProgram
                   ? l10n.cancelCurrentRecording
                   : (isSeries
                         ? l10n.recordCurrentEpisode
                         : l10n.recordCurrentProgram),
+              stop: canCancelProgram,
             ),
           ),
           if (canCancelSeries)
@@ -134,10 +136,11 @@ Future<LiveTvRecordingAction?> showLiveTvRecordingDialog({
                     ? LiveTvRecordingAction.cancelSeries
                     : LiveTvRecordingAction.recordSeries,
               ),
-              child: Text(
+              child: PlusRecordLabel(
                 canCancelSeries
                     ? l10n.cancelSeriesRecording
                     : l10n.recordSeries,
+                stop: canCancelSeries,
               ),
             ),
           adaptiveDialogAction(

@@ -63,6 +63,7 @@ import '../../../util/seerr_genre_art.dart';
 import '../../util/home_row_title_localizer.dart';
 import '../../navigation/app_router.dart' show PlayerRouteObserver;
 import '../../../data/services/plus_trending.dart';
+import '../../../data/services/plus_watching.dart';
 
 class HomeViewModel extends ChangeNotifier {
   /// Cards in a merged row, matching what a single library row shows.
@@ -325,7 +326,14 @@ class HomeViewModel extends ChangeNotifier {
        _mediaBarViewModel = mediaBarViewModel,
        _multiServerRepo = multiServerRepo,
        _cacheStore = cacheStore ?? HomeRowCacheStore(),
-       _ownerUserId = client.userId ?? '';
+       _ownerUserId = client.userId ?? '' {
+    // Lenny: Continue watching picks up saved titles as you play them.
+    PlusWatching.changed.addListener(_lennyWatchingChanged);
+  }
+
+  void _lennyWatchingChanged() {
+    if (!_lennyDisposed) unawaited(_refreshResumeRows());
+  }
 
   /// Whether a section whose load threw keeps what is already on screen.
   ///
@@ -3964,6 +3972,7 @@ class HomeViewModel extends ChangeNotifier {
   void dispose() {
     _watchingNowTimer?.cancel();
     _lennyDisposed = true;
+    PlusWatching.changed.removeListener(_lennyWatchingChanged);
     super.dispose();
   }
 

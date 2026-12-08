@@ -37,6 +37,7 @@ import '../viewmodels/seerr_discover_view_model.dart';
 import '../viewmodels/live_tv_guide_view_model.dart';
 import 'custom_external_lists_service.dart';
 import 'plugin_sync_service.dart';
+import 'plus_watching.dart';
 
 /// What a home row's See All card opens: the library a Latest row comes from,
 /// or a pinned collection. Null for any other row, merged ones included.
@@ -303,13 +304,41 @@ class RowDataSource {
       startIndex: startIndex,
       limit: _defaultLimit,
     );
-    return _buildRow(
+    final row = _buildRow(
       id: 'resume',
       title: _l10n.continueWatching,
       response: response,
       serverId: serverId,
       rowType: HomeRowType.resume,
     );
+    // Lenny: saved titles you've pressed Play on, at the front.
+    if ((startIndex ?? 0) > 0) return row;
+    try {
+      final watching = await PlusWatching.items();
+      if (watching.isEmpty) return row;
+      return row.copyWith(
+        items: [
+          for (final w in watching)
+            () {
+              final item = w.saved.toItem();
+              final ep = w.entry.episode;
+              return AggregatedItem(
+                id: item.id,
+                serverId: item.serverId,
+                rawData: {
+                  ...item.rawData,
+                  if (ep != null) 'Name': '${w.saved.title} · $ep',
+                  'LennyWatching': true,
+                  'LennyUrl': w.saved.url,
+                },
+              );
+            }(),
+          ...row.items,
+        ],
+      );
+    } catch (_) {
+      return row;
+    }
   }
 
   Future<HomeRow> loadResumeAudio(String serverId) async {

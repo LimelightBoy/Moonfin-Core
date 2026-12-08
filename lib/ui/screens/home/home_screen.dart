@@ -124,6 +124,9 @@ import '../../../preference/seerr_preferences.dart';
 import '../../widgets/plus/plus_service_logo.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../../data/services/plus_startup.dart';
+import '../plus/plus_saved_details_screen.dart';
+import '../../../data/services/plus_watching.dart';
+import '../../../data/services/plus_saved.dart';
 
 Color get _homeBackground => AppColorScheme.background;
 
@@ -3919,6 +3922,19 @@ class _ContentRowsState extends State<_ContentRows>
     if (plusIsGreenKey(event) || plusIsRedKey(event)) {
       final item = widget.selectedItemNotifier.value;
       if (item == null) return KeyEventResult.ignored;
+      // Lenny: red on a saved title in Continue watching takes it off the
+      // row; it stays saved.
+      if (item.rawData['LennyWatching'] == true) {
+        if (plusIsRedKey(event) && event is KeyDownEvent) {
+          final url = item.rawData['LennyUrl'] as String?;
+          if (url != null) unawaited(PlusWatching.remove(url));
+          PlusStartup.showNotice(
+            '"${item.name}" taken off Continue watching',
+            hideAfter: const Duration(seconds: 3),
+          );
+        }
+        return KeyEventResult.handled;
+      }
       final type = item.type ?? '';
       if (type == 'Episode' || type == 'Season' || type == 'PlusTile') {
         return KeyEventResult.ignored;
@@ -7211,6 +7227,7 @@ class _ContentRowsState extends State<_ContentRows>
   /// Plays a Continue Watching or Next Up card when the user set those rows
   /// to play on select, and says whether it did.
   bool _playedOnSelect(HomeRow row, AggregatedItem item) {
+    if (item.serverId == 'lenny') return false;
     if (!_isContinueWatchingOrNextUp(row) ||
         widget.prefs.get(UserPreferences.continueWatchingDefaultAction) !=
             ContinueWatchingDefaultAction.play) {
@@ -7223,7 +7240,17 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   /// Opens [item]'s details, first asking which server when several hold it.
-  void _openItem(AggregatedItem item) => openPickedCopy(
+  void _openItem(AggregatedItem item) {
+    // Lenny: a saved title opens its own details page.
+    if (item.serverId == 'lenny') {
+      final url = PlusSaved.urlOfItem(item) ?? item.rawData['LennyUrl'] as String?;
+      if (url != null) unawaited(PlusSavedDetailsScreen.open(context, url));
+      return;
+    }
+    _openPlexItem(item);
+  }
+
+  void _openPlexItem(AggregatedItem item) => openPickedCopy(
     context,
     item,
     (copy) => context.push(
