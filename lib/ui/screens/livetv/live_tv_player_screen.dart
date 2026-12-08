@@ -1,5 +1,5 @@
 import '../../../data/services/plus_plex.dart';
-import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId;
+import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_live_window.dart';
 import '../../widgets/plus/plus_loading_splash.dart';
@@ -1257,6 +1257,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   Future<void> _showRecordingDialog() async {
     if (_recordingActionInProgress || _isSwitching || _isStopping) return;
+    // Lenny: playlist channels and Plex's own free channels can't be
+    // recorded by the Plex server, so Record saves them to the NAS instead.
+    final id = _currentChannel.id;
+    if (plexIptvKeyFromChannelId(id) != null || plexIsCloudChannel(id)) {
+      await _lennyToggleNasRecord();
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     _recordingActionInProgress = true;
     _hideTimer?.cancel();

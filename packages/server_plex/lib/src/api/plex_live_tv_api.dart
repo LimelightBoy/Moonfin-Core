@@ -14,6 +14,15 @@ const plexCloudSource = 'plex';
 /// Where Plex's free channels and their guide live.
 const plexCloudEpg = 'https://epg.provider.plex.tv';
 
+/// Lenny: a stream address for one of Plex's own free channels that Lenny's
+/// NAS recorder can capture, or null for any other channel. Set by the Plex
+/// playback API, which holds the sign-in it needs.
+String? Function(String channelId)? plexLiveRecordUrl;
+
+/// Lenny: whether a channel is one of Plex's own free ones.
+bool plexIsCloudChannel(String channelId) =>
+    plexChannelOf(channelId)?.source == plexCloudSource;
+
 /// The source, a DVR key or [plexCloudSource], and the channel a channel id
 /// names.
 ({String source, String channel})? plexChannelOf(String id) {

@@ -115,7 +115,14 @@ class PlexPlaybackApi implements PlaybackApi {
   final Map<String, String> _identity;
   final PlexIptv? _iptv;
 
-  PlexPlaybackApi(this._dio, this._identity, {PlexIptv? iptv}) : _iptv = iptv;
+  PlexPlaybackApi(this._dio, this._identity, {PlexIptv? iptv}) : _iptv = iptv {
+    plexLiveRecordUrl = (channelId) {
+      final channel = plexChannelOf(channelId);
+      if (channel == null || channel.source != plexCloudSource) return null;
+      return '$plexCloudEpg/library/parts/${channel.channel}.m3u8'
+          '?${_query({'includeAllStreams': '1', ..._identity})}';
+    };
+  }
 
   static final _random = Random.secure();
 

@@ -285,6 +285,7 @@ class PlusRecorder {
     required DateTime start,
     required DateTime end,
     String? series,
+    String? channelName,
   }) async {
     if (!_android) return 'Recording works on the TV only.';
     final settings = await nas();
@@ -292,10 +293,17 @@ class PlusRecorder {
       return 'Set up your NAS first in Settings > Lenny > Recordings.';
     }
     final key = plexIptvKeyFromChannelId(channelId);
-    final channel = key == null ? null : await _iptv?.channel(key);
-    if (channel == null) {
-      return 'Only channels from your playlists can be recorded by Lenny.';
+    final playlist = key == null ? null : await _iptv?.channel(key);
+    // Lenny: Plex's own free channels record to the NAS too.
+    final cloud = playlist == null ? plexLiveRecordUrl?.call(channelId) : null;
+    if (playlist == null && cloud == null) {
+      return "Lenny can't record this channel.";
     }
+    final channel = (
+      key: key ?? _cloudKey(channelId),
+      name: playlist?.name ?? channelName ?? 'Plex',
+      url: playlist?.url ?? cloud!,
+    );
     final id = 'rec-${channel.key}-${start.millisecondsSinceEpoch}';
     final folder =
         '${settings.folder.isEmpty ? 'Lenny' : settings.folder}/Recordings/${_safe(series ?? title)}';
@@ -336,7 +344,8 @@ class PlusRecorder {
     }
     final key = plexIptvKeyFromChannelId(channelId);
     final channel = key == null ? null : await _iptv?.channel(key);
-    final url = channel?.url ?? streamUrl;
+    // Plex's own channels record from Plex's stream, not the player's copy.
+    final url = channel?.url ?? plexLiveRecordUrl?.call(channelId) ?? streamUrl;
     if (url == null || url.isEmpty) {
       return (null, "Lenny couldn't find this channel's stream to record.");
     }
@@ -503,10 +512,16 @@ class PlusRecorder {
   Future<List<Map<String, dynamic>>> running() => _list('running');
 
   /// Whether a recording is planned or running for this channel and start.
+  static String _cloudKey(String channelId) =>
+      channelId.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+
+  /// The id a recording of [channelId] starting at [start] goes by.
+  static String recordingId(String channelId, DateTime start) =>
+      'rec-${plexIptvKeyFromChannelId(channelId) ?? _cloudKey(channelId)}-'
+      '${start.millisecondsSinceEpoch}';
+
   Future<bool> isRecording(String channelId, DateTime start) async {
-    final key = plexIptvKeyFromChannelId(channelId);
-    if (key == null) return false;
-    final id = 'rec-$key-${start.millisecondsSinceEpoch}';
+    final id = recordingId(channelId, start);
     return [...await planned(), ...await running()].any((p) => p['id'] == id);
   }
 

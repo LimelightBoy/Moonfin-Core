@@ -1,4 +1,5 @@
-import 'package:server_plex/server_plex.dart' show plexIptvKeyFromChannelId;
+import 'package:server_plex/server_plex.dart'
+    show plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../plus/plus_web_screen.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_fix_guide_dialog.dart';
@@ -86,7 +87,7 @@ const int _kWindowBarLast = _kWindowBarRecordings;
 final ValueNotifier<Set<String>> plusGuideRecIds = ValueNotifier(<String>{});
 
 String plusGuideRecId(String channelId, DateTime start) =>
-    'rec-${plexIptvKeyFromChannelId(channelId)}-${start.millisecondsSinceEpoch}';
+    PlusRecorder.recordingId(channelId, start);
 
 /// Handed to an embedded [LiveTvGuideScreen] so its host's [PopScope] can
 /// offer it a back press before closing the guide outright.
@@ -2897,7 +2898,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           actions: [
             // Lenny: playlist channels record to the NAS, with reminders and
             // catch-up, in place of the server's own recording.
-            if (lennyIptv && !isEnded)
+            // Plex's own free channels record to the NAS too.
+            if ((lennyIptv || plexIsCloudChannel(program.channelId)) && !isEnded)
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -2909,13 +2911,16 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                   );
                   String? problem;
                   if (already) {
-                    final key = plexIptvKeyFromChannelId(program.channelId);
                     await PlusRecorder.instance.cancel(
-                      'rec-$key-${program.startDate.millisecondsSinceEpoch}',
+                      PlusRecorder.recordingId(
+                        program.channelId,
+                        program.startDate,
+                      ),
                     );
                   } else {
                     problem = await PlusRecorder.instance.record(
                       channelId: program.channelId,
+                      channelName: channel?.name,
                       title: program.name,
                       start: program.startDate,
                       end: program.endDate,
