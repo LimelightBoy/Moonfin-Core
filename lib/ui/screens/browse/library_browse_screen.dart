@@ -233,16 +233,16 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     try {
       final all = await PlusCollections.load();
       if (all.isEmpty || !mounted) return;
-      final owned = await _vm.lennyOwnedFilms();
-      final fresh = [
-        for (final c in all)
-          if (!c.films.any(
-            (f) =>
-                owned.tmdb.contains(f.tmdbId) ||
-                owned.titles.contains(PlusCollections.normTitle(f.title)),
-          ))
-            c,
-      ];
+      // One at a time, so Plex is never asked much at once.
+      final fresh = <PlusCollection>[];
+      for (final c in all) {
+        if (!mounted || fresh.length >= 20) break;
+        final owns = await _vm.lennyOwnsAny(
+          c.name,
+          [for (final f in c.films) f.title],
+        );
+        if (!owns) fresh.add(c);
+      }
       if (mounted) setState(() => _lennyCollections = fresh.take(20).toList());
     } catch (e) {
       debugPrint('[Lenny] collections: $e');

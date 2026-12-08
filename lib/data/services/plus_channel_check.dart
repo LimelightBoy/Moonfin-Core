@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:playback_core/playback_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:server_plex/server_plex.dart'
     show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead, plexIptvPlexOnly;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,6 +71,23 @@ class PlusChannelCheck {
     plexIptvShowDead = show;
     final p = await SharedPreferences.getInstance();
     await p.setBool(_showKey, show);
+  }
+
+  /// Lenny: the last remote press, so the check only runs while the TV is
+  /// left alone for a minute and never slows down browsing.
+  static DateTime _lastKey = DateTime.fromMillisecondsSinceEpoch(0);
+  static bool _listening = false;
+
+  static bool _inUse() {
+    if (!_listening) {
+      _listening = true;
+      _lastKey = DateTime.now();
+      HardwareKeyboard.instance.addHandler((_) {
+        _lastKey = DateTime.now();
+        return false;
+      });
+    }
+    return DateTime.now().difference(_lastKey) < const Duration(minutes: 1);
   }
 
   static bool _somethingPlaying() {
@@ -151,7 +169,7 @@ class PlusChannelCheck {
         // Waits while split screen is on.
         // Waits while split screen is on or anything is playing, so it never
         // competes with what you're watching.
-        while (PlusQuiet.active.value || _somethingPlaying()) {
+        while (PlusQuiet.active.value || _somethingPlaying() || _inUse()) {
           await Future<void>.delayed(const Duration(seconds: 10));
         }
         final channel = todo[next++];

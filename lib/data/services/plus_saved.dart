@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -133,6 +134,10 @@ class PlusSaved {
   static Future<void> importList(List<Object?> list) async {
     final titles = [for (final j in list) ?PlusSavedTitle.fromJson(j)];
     if (titles.isEmpty) return;
+    // Nothing new from the other TV: no write, so nothing reloads.
+    final now = [for (final t in await all()) jsonEncode(t.toJson())];
+    final incoming = [for (final t in titles) jsonEncode(t.toJson())];
+    if (const ListEquality<String>().equals(now, incoming)) return;
     await _write(titles);
   }
 
