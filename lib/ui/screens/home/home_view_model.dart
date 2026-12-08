@@ -1079,6 +1079,25 @@ class HomeViewModel extends ChangeNotifier {
     await Future.wait([_refreshResumeRows(), _refreshOnNowRows()]);
   }
 
+  bool _lennyDisposed = false;
+
+  /// Lenny: On now needs the whole playlist guide read, which can take a
+  /// minute on the first start. Home doesn't wait more than a few seconds for
+  /// it; the row joins Home in its usual place once the guide has loaded.
+  Future<HomeRow?> _lennyOnNowQuick() async {
+    final fetch = _dataSource.loadOnNow(_serverId);
+    try {
+      return await fetch.timeout(const Duration(seconds: 5));
+    } on TimeoutException {
+      unawaited(
+        fetch.then((_) {
+          if (!_lennyDisposed) unawaited(_refreshOnNowRows());
+        }, onError: (Object _) {}),
+      );
+      return null;
+    }
+  }
+
   /// Refetches the programs airing now for the On Now rows: the standalone
   /// section and the row inside the Live TV section, which share one fetch.
   Future<void> _refreshOnNowRows() async {
@@ -1843,8 +1862,8 @@ class HomeViewModel extends ChangeNotifier {
         try {
           // The standalone On Now section shows this row in its own spot.
           if (!_prefs.activeHomeSections.contains(HomeSectionType.onNow)) {
-            final onNow = await _dataSource.loadOnNow(_serverId);
-            if (onNow.items.isNotEmpty) rows.add(onNow);
+            final onNow = await _lennyOnNowQuick();
+            if (onNow != null && onNow.items.isNotEmpty) rows.add(onNow);
           }
           final favorites = await _dataSource.loadFavoritesChannels(_serverId);
           if (favorites.items.isNotEmpty) rows.add(favorites);
@@ -1857,7 +1876,9 @@ class HomeViewModel extends ChangeNotifier {
         return rows;
       case HomeSectionType.onNow:
         if (!await _dataSource.hasLiveTvChannels()) return [];
-        return [(await _dataSource.loadOnNow(_serverId)).copyWith(id: 'onNow')];
+        final onNow = await _lennyOnNowQuick();
+        if (onNow == null) return [];
+        return [onNow.copyWith(id: 'onNow')];
       case HomeSectionType.activeRecordings:
         return [
           HomeRow(
@@ -3942,6 +3963,7 @@ class HomeViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _watchingNowTimer?.cancel();
+    _lennyDisposed = true;
     super.dispose();
   }
 
