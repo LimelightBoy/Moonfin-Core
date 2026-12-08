@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:get_it/get_it.dart';
+import 'package:playback_core/playback_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:server_plex/server_plex.dart'
     show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead, plexIptvPlexOnly;
@@ -68,6 +70,16 @@ class PlusChannelCheck {
     plexIptvShowDead = show;
     final p = await SharedPreferences.getInstance();
     await p.setBool(_showKey, show);
+  }
+
+  static bool _somethingPlaying() {
+    try {
+      if (!GetIt.instance.isRegistered<PlaybackManager>()) return false;
+      final m = GetIt.instance<PlaybackManager>();
+      return m.queueService.currentItem != null || m.state.isPlaying;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Lenny: Live TV with only Plex's own channels, like the original Moonfin.
@@ -137,8 +149,10 @@ class PlusChannelCheck {
     Future<void> worker() async {
       while (next < todo.length) {
         // Waits while split screen is on.
-        while (PlusQuiet.active.value) {
-          await Future<void>.delayed(const Duration(seconds: 5));
+        // Waits while split screen is on or anything is playing, so it never
+        // competes with what you're watching.
+        while (PlusQuiet.active.value || _somethingPlaying()) {
+          await Future<void>.delayed(const Duration(seconds: 10));
         }
         final channel = todo[next++];
         final url = channel.url;
@@ -150,7 +164,7 @@ class PlusChannelCheck {
           'Checking channels · $done of ${channels.length}',
           progress: done / channels.length,
         );
-        if (++sinceSave >= 25) {
+        if (++sinceSave >= 100) {
           sinceSave = 0;
           unawaited(save());
         }
@@ -158,8 +172,8 @@ class PlusChannelCheck {
     }
 
     try {
-      // Four at a time, gentler on the TV than six.
-      await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+      // Two at a time, so it stays in the background.
+      await Future.wait([for (var i = 0; i < 2; i++) worker()]);
       await p0.remove(_partKey);
       // A check where nearly everything failed means the connection was
       // down, not the channels: keep the old results.
@@ -186,25 +200,43 @@ class PlusChannelCheck {
     }
   }
 
-  static Future<Response<List<int>>> _get(String url, {bool range = true}) =>
-      _dio.get<List<int>>(
+  /// Lenny: reads just the start of a stream, at most 64 KB, then hangs up.
+  /// Some live streams never end and ignore a byte range, so reading the
+  /// whole answer meant downloading video for seconds at a time, thousands of
+  /// times over, and that slowed everything on the TV down.
+  static Future<(List<int>, Uri)?> _peek(String url) async {
+    final cancel = CancelToken();
+    try {
+      final r = await _dio.get<ResponseBody>(
         url,
+        cancelToken: cancel,
         options: Options(
-          headers: range ? {'Range': 'bytes=0-262143'} : null,
+          responseType: ResponseType.stream,
+          headers: {'Range': 'bytes=0-65535'},
         ),
       );
+      final body = r.data;
+      if (body == null) return null;
+      final out = <int>[];
+      await for (final chunk in body.stream.timeout(const Duration(seconds: 8))) {
+        out.addAll(chunk);
+        if (out.length >= 65536) break;
+      }
+      return (out, r.realUri);
+    } catch (_) {
+      return null;
+    } finally {
+      if (!cancel.isCancelled) cancel.cancel();
+    }
+  }
 
   /// True if the stream starts: a playlist that leads to real video, or
   /// video bytes straight away.
   static Future<bool> _works(String url, [int depth = 0]) async {
     try {
-      Response<List<int>> r;
-      try {
-        r = await _get(url);
-      } on DioException {
-        r = await _get(url, range: false);
-      }
-      final bytes = r.data ?? const <int>[];
+      final got = await _peek(url);
+      if (got == null) return false;
+      final (bytes, realUri) = got;
       if (bytes.isEmpty) return false;
       final head = utf8.decode(
         bytes.length > 8192 ? bytes.sublist(0, 8192) : bytes,
@@ -218,7 +250,7 @@ class PlusChannelCheck {
           .map((l) => l.trim())
           .firstWhere((l) => l.isNotEmpty && !l.startsWith('#'), orElse: () => '');
       if (line.isEmpty) return false;
-      return _works(r.realUri.resolve(line).toString(), depth + 1);
+      return _works(realUri.resolve(line).toString(), depth + 1);
     } catch (_) {
       return false;
     }
