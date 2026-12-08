@@ -156,7 +156,13 @@ class PlusChannelCheck {
         }
         final channel = todo[next++];
         final url = channel.url;
-        if (url.isEmpty || !await _works(url)) dead.add(channel.key);
+        // Fifteen seconds at most per channel, whatever the stream does.
+        final works = url.isNotEmpty &&
+            await _works(url).timeout(
+              const Duration(seconds: 15),
+              onTimeout: () => false,
+            );
+        if (!works) dead.add(channel.key);
         checked.add(channel.key);
         done++;
         progress.value = (done, channels.length);
