@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
@@ -374,6 +375,20 @@ DateTime? parseXmltvTime(String? value) {
 /// The programmes an XMLTV guide lists for [channels] that overlap [from] to
 /// [to]. Everything else is skipped as it's read, since a country's guide
 /// can run to many megabytes.
+/// Lenny: big guides and playlists are read on a thread of their own, so the
+/// app stays responsive. These are top-level so nothing else is sent along.
+Future<List<PlexIptvProgramme>> _parseXmltvOff(
+  String xml,
+  Set<String> channels,
+  DateTime from,
+  DateTime to,
+) => Isolate.run(
+  () => parseXmltv(xml, channels: channels, from: from, to: to),
+);
+
+Future<List<PlexIptvChannel>> _parseM3uOff(String text, String url) =>
+    Isolate.run(() => parseM3u(text, playlistUrl: url));
+
 List<PlexIptvProgramme> parseXmltv(
   String xml, {
   required Set<String> channels,
@@ -619,7 +634,7 @@ class PlexIptv {
           if (DateTime.now().difference(stat.modified) >= _life) {
             unawaited(_download(url, file).catchError((Object _) => ''));
           }
-          return _decode(bytes);
+          return _decodeOff(bytes);
         }
       } catch (_) {}
     }
@@ -635,8 +650,14 @@ class PlexIptv {
         await file.writeAsBytes(bytes, flush: true);
       } catch (_) {}
     }
-    return _decode(bytes);
+    return _decodeOff(bytes);
   }
+
+  /// Lenny: unzipping and reading a big guide or playlist off the app's main
+  /// thread, so the screen and Plex keep responding meanwhile.
+  static Future<String> _decodeOff(List<int> bytes) => bytes.length < 200000
+      ? Future.value(_decode(bytes))
+      : Isolate.run(() => _decode(bytes));
 
   static String _decode(List<int> bytes) {
     final unzipped = bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b
@@ -667,7 +688,7 @@ class PlexIptv {
     final isPluto = url.startsWith('lenny-pluto:');
     final channels = isPluto
         ? PlutoTv().m3u().then((text) => parseM3u(text, playlistUrl: url))
-        : _text(url).then((text) => parseM3u(text, playlistUrl: url));
+        : _text(url).then((text) => _parseM3uOff(text, url));
     _playlists[url] = (
       at: isPluto
           ? DateTime.now().subtract(_life - const Duration(hours: 2))
@@ -714,11 +735,11 @@ class PlexIptv {
     }
     final now = DateTime.now().toUtc();
     final programmes = _text(url).then(
-      (xml) => parseXmltv(
+      (xml) => _parseXmltvOff(
         xml,
-        channels: guideIds,
-        from: now.subtract(_guideBehind),
-        to: now.add(_guideAhead),
+        {...guideIds},
+        now.subtract(_guideBehind),
+        now.add(_guideAhead),
       ),
     );
     _guides[url] = (at: DateTime.now(), programmes: programmes);
@@ -968,11 +989,11 @@ class PlexIptv {
     final all = {...ids, ...?cached?.ids};
     final now = DateTime.now().toUtc();
     final programmes = _text(url).then(
-      (xml) => parseXmltv(
+      (xml) => _parseXmltvOff(
         xml,
-        channels: all,
-        from: now.subtract(_guideBehind),
-        to: now.add(_guideAhead),
+        {...all},
+        now.subtract(_guideBehind),
+        now.add(_guideAhead),
       ),
     );
     _pooled[url] = (at: DateTime.now(), ids: all, programmes: programmes);
