@@ -1104,6 +1104,12 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        // Lenny Glass: On now has none of the timeline's rows or filter rail,
+        // so Back simply leaves Live TV from there.
+        if (_plusOnNow && _glassOn) {
+          Navigator.of(context).pop();
+          return;
+        }
         if (_consumeBackIfExploring()) return;
         if (!_plusOnNow && _glassOn) {
           setState(() => _plusOnNow = true);
