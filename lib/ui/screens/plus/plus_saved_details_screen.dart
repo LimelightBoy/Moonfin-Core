@@ -76,6 +76,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
 
   PlusSavedTitle? _saved;
   bool _loading = true;
+  final _scroll = ScrollController();
 
   String? _backdrop;
   String? _poster;
@@ -115,6 +116,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
   void dispose() {
     _theme?.fadeOutAndStop();
     _theme?.unregisterDetailScreen(this);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -431,6 +433,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
           else
             FocusTraversalGroup(
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(64, 48, 64, 48),
                 children: [
                   _header(saved),
@@ -549,6 +552,18 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     );
   }
 
+  // The buttons sit under the title, so focusing them brings the whole top
+  // of the page back into view.
+  void _toTop() {
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   Widget _buttons(PlusSavedTitle saved) => Wrap(
     spacing: 14,
     runSpacing: 12,
@@ -558,16 +573,19 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         primary: true,
         icon: Icons.play_arrow_rounded,
         label: 'Play',
+        onFocus: _toTop,
         onPressed: () => unawaited(plusPlaySaved(context, saved)),
       ),
       _PillButton(
         icon: Icons.edit_outlined,
         label: 'Rename and find details',
+        onFocus: _toTop,
         onPressed: () => unawaited(_rename()),
       ),
       _PillButton(
         icon: Icons.delete_outline,
         label: 'Remove from Lenny',
+        onFocus: _toTop,
         onPressed: () => unawaited(_remove()),
       ),
     ],
@@ -731,8 +749,10 @@ class _PillButton extends StatelessWidget {
     this.autofocus = false,
     this.primary = false,
     this.selected = false,
+    this.onFocus,
   });
 
+  final VoidCallback? onFocus;
   final String label;
   final IconData? icon;
   final VoidCallback onPressed;
@@ -745,6 +765,7 @@ class _PillButton extends StatelessWidget {
     autofocus: autofocus,
     radius: 999,
     onPressed: onPressed,
+    onFocus: onFocus,
     builder: (focused) {
       final light = focused || primary || selected;
       final ink = light ? const Color(0xFF0B1C24) : Colors.white;
@@ -787,8 +808,10 @@ class _Focusable extends StatefulWidget {
     this.builder,
     this.radius = 12,
     this.autofocus = false,
+    this.onFocus,
   });
 
+  final VoidCallback? onFocus;
   final VoidCallback onPressed;
   final Widget? child;
   final Widget Function(bool focused)? builder;
@@ -807,7 +830,9 @@ class _FocusableState extends State<_Focusable> {
     autofocus: widget.autofocus,
     onFocusChange: (f) {
       setState(() => _focused = f);
-      if (f) {
+      if (f && widget.onFocus != null) {
+        widget.onFocus!();
+      } else if (f) {
         Scrollable.ensureVisible(
           context,
           alignment: 0.3,
