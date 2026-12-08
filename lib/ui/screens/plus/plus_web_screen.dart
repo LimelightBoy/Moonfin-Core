@@ -101,6 +101,9 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
         's${s.toString().padLeft(2, '0')}e${n.toString().padLeft(2, '0')}',
         'season $s episode $n',
         'season-$s-episode-$n',
+        'season/$s/episode/$n',
+        'season=$s&episode=$n',
+        'season-$s/episode-$n',
         '${s}x${n.toString().padLeft(2, '0')}',
       ],
     ];
@@ -108,37 +111,79 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       if (n != null) ...['episode $n', 'episode-$n', 'ep $n', 'ep. $n', 'ep$n'],
     ];
     final name = (hint.name ?? '').toLowerCase().trim();
-    final js = '''
+    // Links are scored on the episode's title, its full season-and-episode
+    // number and its air date. An "Episode 1" with nothing else only counts
+    // once the right season is showing, so another season's episode 1
+    // isn't picked by mistake.
+    String find(bool allowLoose) => '''
 (function(){
   var dates=${jsonEncode(dates)}, nums=${jsonEncode(numbers)}, loose=${jsonEncode(looseNumbers)};
   var name=${jsonEncode(name.length > 3 ? name : '')};
+  var allowLoose=${allowLoose ? 'true' : 'false'};
+  function has(text, w){ var k=text.indexOf(w); while(k>=0){ if(!/[0-9]/.test(text.charAt(k+w.length))) return true; k=text.indexOf(w,k+1);} return false; }
   var best=null, bestScore=0;
   var links=document.querySelectorAll('a[href]');
   for (var i=0;i<links.length;i++){
     var a=links[i];
     var text=((a.innerText||'')+' '+(a.getAttribute('aria-label')||'')+' '+(a.title||'')+' '+(function(h){try{return decodeURIComponent(h);}catch(e){return h;}})(a.getAttribute('href')||'')).toLowerCase().replace(/\\s+/g,' ');
     var score=0;
-    if (name && text.indexOf(name)>=0) score+=3;
-    for (var j=0;j<nums.length;j++){ if (text.indexOf(nums[j])>=0){ score+=3; break; } }
-    for (var j=0;j<loose.length;j++){ var k=text.indexOf(loose[j]); if (k>=0 && !/[0-9]/.test(text.charAt(k+loose[j].length))){ score+=2; break; } }
-    for (var j=0;j<dates.length;j++){ if (text.indexOf(dates[j])>=0){ score+=3; break; } }
+    if (name && text.indexOf(name)>=0) score+=4;
+    for (var j=0;j<nums.length;j++){ if (has(text, nums[j])){ score+=4; break; } }
+    for (var j=0;j<dates.length;j++){ if (text.indexOf(dates[j])>=0){ score+=4; break; } }
+    if (allowLoose){ for (var j=0;j<loose.length;j++){ if (has(text, loose[j])){ score+=2; break; } } }
     if (score>bestScore){ bestScore=score; best=a.href; }
   }
-  if (best && bestScore>=2){ window.location.href=best; return best; }
+  if (best && (bestScore>=4 || (allowLoose && bestScore>=2))){ window.location.href=best; return best; }
   return '';
 })();
 ''';
-    for (var attempt = 0; attempt < 2; attempt++) {
-      await Future<void>.delayed(Duration(milliseconds: attempt == 0 ? 1500 : 2500));
+    // Picks the season on the page, from a tab, button, link or drop-down.
+    final pickSeason = s == null
+        ? ''
+        : '''
+(function(){
+  var want=[${jsonEncode('season $s')}, ${jsonEncode('s$s')}, ${jsonEncode('series $s')}, ${jsonEncode('$s')}];
+  var sels=document.querySelectorAll('select');
+  for (var i=0;i<sels.length;i++){
+    var o=sels[i].options;
+    for (var j=0;j<o.length;j++){
+      var t=(o[j].text||'').toLowerCase().trim();
+      if (t===want[0]||t===want[1]||t===want[2]||(t===want[3]&&/season/i.test(sels[i].name+sels[i].id+sels[i].className))){
+        sels[i].selectedIndex=j; sels[i].dispatchEvent(new Event('change',{bubbles:true})); return 'select';
+      }
+    }
+  }
+  var els=document.querySelectorAll('a,button,li,[role=tab],[role=button],span,div');
+  for (var i=0;i<els.length;i++){
+    var e=els[i];
+    if (e.children.length>2) continue;
+    var t=(e.innerText||'').toLowerCase().replace(/\\s+/g,' ').trim();
+    if (t===want[0]||t===want[1]||t===want[2]){ e.click(); return 'click'; }
+  }
+  return '';
+})();
+''';
+    var pickedSeason = false;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      await Future<void>.delayed(
+        Duration(milliseconds: attempt == 0 ? 1500 : 2500),
+      );
       if (!mounted) return;
       try {
-        final found = await _web?.evaluateJavascript(source: js);
+        final found = await _web?.evaluateJavascript(
+          source: find(pickedSeason || s == null),
+        );
         if (found is String && found.isNotEmpty) return;
-        if (attempt == 0) {
-          await _web?.evaluateJavascript(
-            source: 'window.scrollTo(0, document.body.scrollHeight);',
-          );
+        if (!pickedSeason && pickSeason.isNotEmpty) {
+          final how = await _web?.evaluateJavascript(source: pickSeason);
+          if (how is String && how.isNotEmpty) {
+            pickedSeason = true;
+            continue;
+          }
         }
+        await _web?.evaluateJavascript(
+          source: 'window.scrollTo(0, document.body.scrollHeight);',
+        );
       } catch (_) {}
     }
     if (!mounted) return;
