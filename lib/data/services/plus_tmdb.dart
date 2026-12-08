@@ -390,6 +390,26 @@ class PlusTmdb {
     return null;
   }
 
+  /// Lenny: a UK streaming service [name] is on, for titles saved without
+  /// one, so Play knows which app to open.
+  Future<String?> ukServiceFor(String name, {required bool show, int? year}) async {
+    if (!hasKey) return null;
+    final hit = await searchOne(name, show: show, year: year);
+    final id = (hit?['id'] as num?)?.toInt();
+    if (id == null) return null;
+    final data = await _get('/${show ? 'tv' : 'movie'}/$id/watch/providers');
+    final region = (data?['results'] as Map?)?['GB'];
+    if (region is! Map) return null;
+    for (final k in const ['flatrate', 'free', 'ads']) {
+      for (final p in region[k] as List? ?? const []) {
+        if (p is! Map) continue;
+        final s = plusServiceForProvider('${p['provider_name'] ?? ''}');
+        if (s != null) return s.name;
+      }
+    }
+    return null;
+  }
+
   /// Lenny: everything a saved title's details page shows, in one call.
   Future<Map<String, dynamic>?> fullDetails(int id, {required bool show}) =>
       _get('/${show ? 'tv' : 'movie'}/$id', {

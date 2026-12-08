@@ -14,13 +14,58 @@ import 'plus_web_screen.dart';
 
 /// Lenny: opens a saved title where it plays: its streaming app, or the
 /// website in Lenny's browser.
-Future<void> plusPlaySaved(BuildContext context, PlusSavedTitle saved) async {
-  final service = plusStreamingServiceNamed(saved.service);
-  if (service != null) {
-    await openPlusStreamingApp(service, saved.title);
-  } else if (saved.url.isNotEmpty) {
-    await PlusWebScreen.open(context, url: saved.url, title: saved.title);
+///
+/// Titles saved without a website or an app (from Similar, collections or
+/// the library) are looked up on TMDB to find a UK service; failing that,
+/// Lenny searches the web for them. It always says what it's doing.
+Future<void> plusPlaySaved(
+  BuildContext context,
+  PlusSavedTitle saved, {
+  String? episode,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  void tell(String text) => messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 5)),
+    );
+  final website = saved.url.startsWith('http');
+  var service = plusStreamingServiceNamed(saved.service);
+  if (service == null && !website) {
+    tell('Finding where ${saved.title} plays…');
+    try {
+      service = plusStreamingServiceNamed(
+        await PlusTmdb.instance.ukServiceFor(
+          saved.title,
+          show: saved.kind == PlusSavedKind.show,
+          year: saved.year,
+        ),
+      );
+    } catch (_) {}
   }
+  if (service != null) {
+    final how = await openPlusStreamingApp(service, saved.title);
+    if (how == 'missing') {
+      tell("${service.name} isn't installed on this TV, or Lenny couldn't open it.");
+    } else if (episode != null) {
+      tell('Opening ${service.name}. Pick $episode there.');
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  if (website) {
+    await PlusWebScreen.open(context, url: saved.url, title: saved.title);
+    return;
+  }
+  final query = Uri.encodeQueryComponent(
+    '${saved.title}${episode == null ? '' : ' $episode'} watch online',
+  );
+  tell("Lenny doesn't know where ${saved.title} plays, so it's searching the web.");
+  await PlusWebScreen.open(
+    context,
+    url: 'https://duckduckgo.com/?q=$query',
+    title: saved.title,
+  );
 }
 
 /// Lenny: a details page for a film or show saved from a streaming app or a
@@ -692,7 +737,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         ),
       );
     } else {
-      unawaited(plusPlaySaved(context, saved));
+      unawaited(plusPlaySaved(context, saved, episode: e.label));
     }
   }
 
