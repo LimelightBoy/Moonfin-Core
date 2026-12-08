@@ -21,6 +21,8 @@ class PlusChannelCheck {
   static const _deadKey = 'lenny_dead_channels';
   static const _showKey = 'lenny_show_dead_channels';
   static const _plexOnlyKey = 'lenny_plex_channels_only';
+  // Lenny: how far an unfinished check got, so the next one carries on.
+  static const _partKey = 'lenny_channel_check_part';
   static const _atKey = 'lenny_channel_check_at';
 
   /// Progress of a running check: (checked, total), or null when idle.
@@ -94,27 +96,71 @@ class PlusChannelCheck {
       return null;
     }
     if (channels.isEmpty) return null;
-    progress.value = (0, channels.length);
-    PlusStartup.showNotice('Checking channels…', progress: 0);
+    final p0 = await SharedPreferences.getInstance();
+    // Carry on from an unfinished check, if it's from this week.
+    final checked = <String>{};
     final dead = <String>{};
-    var done = 0;
+    try {
+      final part = jsonDecode(p0.getString(_partKey) ?? '{}') as Map;
+      final started = (part['at'] as num?)?.toInt() ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - started <
+          const Duration(days: 7).inMilliseconds) {
+        checked.addAll([for (final k in part['done'] as List? ?? const []) '$k']);
+        dead.addAll([for (final k in part['dead'] as List? ?? const []) '$k']);
+      }
+    } catch (_) {}
+    final startedAt = checked.isEmpty
+        ? DateTime.now().millisecondsSinceEpoch
+        : ((jsonDecode(p0.getString(_partKey) ?? '{}') as Map)['at'] as num?)
+                  ?.toInt() ??
+              DateTime.now().millisecondsSinceEpoch;
+    final keys = {for (final c in channels) c.key};
+    checked.retainAll(keys);
+    dead.retainAll(keys);
+    final todo = [for (final c in channels) if (!checked.contains(c.key)) c];
+    var done = checked.length;
+    progress.value = (done, channels.length);
+    PlusStartup.showNotice(
+      done == 0 ? 'Checking channels…' : 'Checking channels · $done of ${channels.length}',
+      progress: done / channels.length,
+    );
+    var sinceSave = 0;
+    Future<void> save() => p0.setString(
+      _partKey,
+      jsonEncode({
+        'at': startedAt,
+        'done': checked.toList(),
+        'dead': dead.toList(),
+      }),
+    );
     var next = 0;
     Future<void> worker() async {
-      while (next < channels.length) {
-        final channel = channels[next++];
+      while (next < todo.length) {
+        // Waits while split screen is on.
+        while (PlusQuiet.active.value) {
+          await Future<void>.delayed(const Duration(seconds: 5));
+        }
+        final channel = todo[next++];
         final url = channel.url;
         if (url.isEmpty || !await _works(url)) dead.add(channel.key);
+        checked.add(channel.key);
         done++;
         progress.value = (done, channels.length);
         PlusStartup.showNotice(
           'Checking channels · $done of ${channels.length}',
           progress: done / channels.length,
         );
+        if (++sinceSave >= 25) {
+          sinceSave = 0;
+          unawaited(save());
+        }
       }
     }
 
     try {
-      await Future.wait([for (var i = 0; i < 6; i++) worker()]);
+      // Four at a time, gentler on the TV than six.
+      await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+      await p0.remove(_partKey);
       // A check where nearly everything failed means the connection was
       // down, not the channels: keep the old results.
       if (dead.length < channels.length * 0.9) {
