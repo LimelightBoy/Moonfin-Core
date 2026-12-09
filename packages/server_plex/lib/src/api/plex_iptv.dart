@@ -707,11 +707,26 @@ class PlexIptv {
   /// just adds nothing.
   Future<List<PlexIptvChannel>> channels() async {
     final playlists = store.playlists();
+    // Lenny: Pluto TV links in other people's playlists are usually for
+    // another country, so they play Pluto's "not available in your region"
+    // card. With Lenny's own Pluto TV source added, which asks Pluto for the
+    // UK line-up, those copies are left out.
+    final ownPluto = playlists.any((p) => p.url.startsWith('lenny-pluto:'));
     final lists = await Future.wait([
       for (final playlist in playlists)
         if (playlist.url.isNotEmpty)
           _playlist(playlist.url)
               .then((channels) => _enrich(playlist, channels))
+              .then(
+                (channels) =>
+                    ownPluto && !playlist.url.startsWith('lenny-pluto:')
+                    ? [
+                        for (final c in channels)
+                          if (!(Uri.tryParse(c.url)?.host ?? '').contains('pluto.tv'))
+                            c,
+                      ]
+                    : channels,
+              )
               .catchError((Object _) => const <PlexIptvChannel>[]),
     ]);
     return [for (final list in lists) ...list];
