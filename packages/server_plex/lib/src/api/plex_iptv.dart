@@ -118,6 +118,18 @@ bool plexIptvShowDead = false;
 /// had, with every playlist left out.
 bool plexIptvPlexOnly = false;
 
+/// Lenny: Pluto TV built in, for the country the TV's connection is in. Set
+/// by the app at start-up; null when it's switched off.
+PlexIptvPlaylist? plexIptvBuiltInPluto;
+
+/// Lenny: whether a channel is one of Pluto TV's, from any playlist.
+bool plexIptvIsPluto(PlexIptvChannel c) {
+  final host = Uri.tryParse(c.url)?.host ?? '';
+  return host.contains('pluto.tv') ||
+      c.url.contains('/plu-') ||
+      c.name.toLowerCase().replaceAll(RegExp(r'^[^a-z]+'), '').startsWith('pluto tv');
+}
+
 /// Lenny: only playlist channels from these countries (lower-case codes,
 /// "gb" and "uk" both mean the UK). Null shows every country. Set by the app.
 Set<String>? plexIptvCountries = const {'gb', 'uk', 'us'};
@@ -706,11 +718,18 @@ class PlexIptv {
   /// Every channel across the playlists. A playlist that can't be fetched
   /// just adds nothing.
   Future<List<PlexIptvChannel>> channels() async {
-    final playlists = store.playlists();
-    // Lenny: Pluto TV links in other people's playlists are usually for
+    final built = plexIptvBuiltInPluto;
+    // Lenny: Pluto TV is built in, so a Pluto preset added earlier is the
+    // same thing and isn't loaded twice.
+    final playlists = [
+      for (final p in store.playlists())
+        if (built == null || !p.url.startsWith('lenny-pluto:')) p,
+      ?built,
+    ];
+    // Lenny: Pluto TV channels in other people's playlists are usually for
     // another country, so they play Pluto's "not available in your region"
-    // card. With Lenny's own Pluto TV source added, which asks Pluto for the
-    // UK line-up, those copies are left out.
+    // card. With Lenny's own Pluto source, which asks Pluto for the line-up
+    // where the TV is, those copies are left out.
     final ownPluto = playlists.any((p) => p.url.startsWith('lenny-pluto:'));
     final lists = await Future.wait([
       for (final playlist in playlists)
@@ -722,8 +741,7 @@ class PlexIptv {
                     ownPluto && !playlist.url.startsWith('lenny-pluto:')
                     ? [
                         for (final c in channels)
-                          if (!(Uri.tryParse(c.url)?.host ?? '').contains('pluto.tv'))
-                            c,
+                          if (!plexIptvIsPluto(c)) c,
                       ]
                     : channels,
               )

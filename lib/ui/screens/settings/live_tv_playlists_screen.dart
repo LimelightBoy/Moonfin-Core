@@ -683,6 +683,20 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
             ),
             _header('Live TV channels'),
             SwitchListTile(
+              secondary: const Icon(Icons.satellite_alt_rounded),
+              title: const Text('Pluto TV channels'),
+              subtitle: const Text(
+                "Pluto's free channels, built in, for the country your "
+                'connection is in. Pluto channels from other playlists are '
+                'left out, as they are usually for another country.',
+              ),
+              value: PlusChannelCheck.plutoOn,
+              onChanged: (on) async {
+                await PlusChannelCheck.setPluto(on);
+                if (mounted) setState(() {});
+              },
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.live_tv_rounded),
               title: const Text('Plex channels only'),
               subtitle: const Text(

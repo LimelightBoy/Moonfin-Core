@@ -7,12 +7,13 @@ import 'package:playback_core/playback_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:server_plex/server_plex.dart'
-    show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead, plexIptvPlexOnly;
+    show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead, plexIptvPlexOnly, plexIptvBuiltInPluto;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_plex.dart';
 import 'plus_startup.dart';
 import 'plus_quiet.dart';
+import 'plus_presets.dart';
 
 /// Lenny: "Check channels". Tries the first few seconds of every playlist
 /// channel's stream from the TV (so through the VPN, if it's on) and hides
@@ -24,6 +25,7 @@ class PlusChannelCheck {
   static const _deadKey = 'lenny_dead_channels';
   static const _showKey = 'lenny_show_dead_channels';
   static const _plexOnlyKey = 'lenny_plex_channels_only';
+  static const _plutoKey = 'lenny_pluto_built_in';
   // Lenny: how far an unfinished check got, so the next one carries on.
   static const _partKey = 'lenny_channel_check_part';
   static const _atKey = 'lenny_channel_check_at';
@@ -54,6 +56,9 @@ class PlusChannelCheck {
       plexIptvDeadChannels = (p.getStringList(_deadKey) ?? const []).toSet();
       plexIptvShowDead = p.getBool(_showKey) ?? false;
       plexIptvPlexOnly = p.getBool(_plexOnlyKey) ?? false;
+      plexIptvBuiltInPluto = (p.getBool(_plutoKey) ?? true)
+          ? plusPlutoPresets.first.playlist
+          : null;
       final at = p.getInt(_atKey) ?? 0;
       final due = DateTime.now().millisecondsSinceEpoch - at >
           const Duration(days: 7).inMilliseconds;
@@ -98,6 +103,15 @@ class PlusChannelCheck {
     } catch (_) {
       return false;
     }
+  }
+
+  static bool get plutoOn => plexIptvBuiltInPluto != null;
+
+  /// Lenny: Pluto TV's channels, built in, on or off.
+  static Future<void> setPluto(bool on) async {
+    plexIptvBuiltInPluto = on ? plusPlutoPresets.first.playlist : null;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_plutoKey, on);
   }
 
   /// Lenny: Live TV with only Plex's own channels, like the original Moonfin.
