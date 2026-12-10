@@ -421,6 +421,20 @@ class PlusTmdb {
             : 'credits,external_ids,recommendations,release_dates,videos,images',
       });
 
+  static final _backdrops = <String, Future<String?>>{};
+
+  /// Lenny: a wide background picture for a saved title, looked up once.
+  Future<String?> backdropFor(String title, {required bool show, int? year}) =>
+      _backdrops.putIfAbsent('$show|$title|$year', () async {
+        try {
+          final hit = await searchOne(title, show: show, year: year);
+          final path = hit?['backdrop_path'];
+          return path is String && path.isNotEmpty ? '${imageBase}w1280$path' : null;
+        } catch (_) {
+          return null;
+        }
+      });
+
   /// Lenny: the title's logo in [details] (from [fullDetails]), English
   /// first, as a PNG path for [imageBase], or null when it has none.
   static String? logoPath(Map<String, dynamic> details) {

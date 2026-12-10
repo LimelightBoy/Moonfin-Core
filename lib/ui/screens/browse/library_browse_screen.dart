@@ -619,6 +619,20 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     _backdropDebounce?.cancel();
     _backdropDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
+      // Lenny: a saved title has no picture of its own on the server, so
+      // its background comes from TMDB.
+      if (item.serverId == 'lenny') {
+        unawaited(() async {
+          final url = await PlusTmdb.instance.backdropFor(
+            item.name ?? '',
+            show: item.type == 'Series',
+            year: (item.rawData['ProductionYear'] as num?)?.toInt(),
+          );
+          if (!mounted || url == null || _vm.focusedItem?.id != item.id) return;
+          _backgroundService.setBackgroundUrl(url);
+        }());
+        return;
+      }
       _backgroundService.setBackground(item, context: BlurContext.browsing);
     });
   }
