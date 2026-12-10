@@ -31,7 +31,7 @@ class PlusNextEpisode {
   /// When it airs (or aired), when TMDB knows.
   final DateTime? airs;
 
-  String get label => 'S$season E$episode';
+  String get label => 'S$season:E$episode';
 
   bool aired(DateTime now) => airs != null && !airs!.isAfter(now);
 

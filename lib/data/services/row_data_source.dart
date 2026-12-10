@@ -396,7 +396,11 @@ class RowDataSource {
           for (final w in ordered)
             () {
               final item = w.saved.toItem();
-              final ep = caption(w);
+              // Episode numbers written like Plex's (S2:E4).
+              final ep = caption(w).replaceAllMapped(
+                RegExp(r'\bS(\d+)\s*E(\d+)'),
+                (m) => 'S${m[1]}:E${m[2]}',
+              );
               final thumb = (w.entry.inProgress ? null : nextUp[w.saved.url]?.still) ??
                   backdrops[w.saved.url];
               return AggregatedItem(
@@ -404,7 +408,11 @@ class RowDataSource {
                 serverId: item.serverId,
                 rawData: {
                   ...item.rawData,
-                  if (ep.isNotEmpty) 'Name': '${w.saved.title} · $ep',
+                  // Title on the top line, the episode line under it, like
+                  // your Plex shows; no year.
+                  'Name': w.saved.title,
+                  'Subtitle': ep,
+                  'ProductionYear': null,
                   if (w.entry.inProgress) 'RunTimeTicks': w.entry.duration! * 10000000,
                   'UserData': {
                     ...?(item.rawData['UserData'] as Map?)?.cast<String, dynamic>(),
