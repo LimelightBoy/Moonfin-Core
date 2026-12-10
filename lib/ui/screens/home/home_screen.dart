@@ -7050,6 +7050,19 @@ class _ContentRowsState extends State<_ContentRows>
           ),
         ];
       }
+      // Lenny: Live TV gets a logo of its own to sit beside the services'.
+      if (external == 'livetv') {
+        return [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: ClipRRect(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+                child: PlusLiveTvLogo(),
+              ),
+            ),
+          ),
+        ];
+      }
       final mark = external == 'livetv'
           ? const Color(0xFF3FBF8A)
           : const Color(0xFFA06CF0);

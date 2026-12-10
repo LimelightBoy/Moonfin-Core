@@ -2168,7 +2168,9 @@ class HomeViewModel extends ChangeNotifier {
             id: 'service:livetv',
             serverId: 'seerr',
             rawData: {
-              'Name': 'Live TV',
+              // Its logo is drawn on the tile, like the services'.
+              'Name': '',
+              'LennyLabel': 'Live TV',
               'Type': 'PlusTile',
               'PlusExternal': 'livetv',
               'PlusExternalId': 'guide',

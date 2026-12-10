@@ -244,3 +244,69 @@ class _SmallServiceIcon extends StatelessWidget {
     );
   }
 }
+
+
+/// Lenny: the Live TV tile's logo, a red "on air" dot beside a bold LIVE
+/// and a lighter TV, on a deep teal-to-black panel, so it sits alongside the
+/// streaming apps' own logos.
+class PlusLiveTvLogo extends StatelessWidget {
+  const PlusLiveTvLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF14323C), Color(0xFF070C10)],
+      ),
+    ),
+    child: Center(
+      child: FractionallySizedBox(
+        widthFactor: 0.72,
+        heightFactor: 0.5,
+        child: FittedBox(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFF3B3B),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: Color(0xAAFF3B3B), blurRadius: 14, spreadRadius: 2),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Text(
+                'LIVE',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 44,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                  height: 1,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'TV',
+                style: TextStyle(
+                  color: Color(0xFF7FD6E8),
+                  fontSize: 44,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: 1,
+                  height: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
