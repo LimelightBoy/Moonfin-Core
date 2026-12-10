@@ -7,7 +7,7 @@ import 'package:playback_core/playback_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:server_plex/server_plex.dart'
-    show PlexIptvChannel, plexIptvDeadChannels, plexIptvShowDead, plexIptvPlexOnly, plexIptvBuiltInPluto;
+    show PlexIptvChannel, plexIptvDeadChannels, plexIptvWorkingChannels, plexIptvShowDead, plexIptvPlexOnly, plexIptvBuiltInPluto;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_plex.dart';
@@ -23,6 +23,7 @@ class PlusChannelCheck {
   PlusChannelCheck._();
 
   static const _deadKey = 'lenny_dead_channels';
+  static const _workingKey = 'lenny_working_channels';
   static const _showKey = 'lenny_show_dead_channels';
   static const _plexOnlyKey = 'lenny_plex_channels_only';
   static const _plutoKey = 'lenny_pluto_built_in';
@@ -54,6 +55,17 @@ class PlusChannelCheck {
     try {
       final p = await SharedPreferences.getInstance();
       plexIptvDeadChannels = (p.getStringList(_deadKey) ?? const []).toSet();
+      plexIptvWorkingChannels =
+          (p.getStringList(_workingKey) ?? const []).toSet();
+      // Plus what an unfinished check has found working so far.
+      try {
+        final part = jsonDecode(p.getString(_partKey) ?? '{}') as Map;
+        final dead = {for (final k in part['dead'] as List? ?? const []) '$k'};
+        plexIptvWorkingChannels.addAll([
+          for (final k in part['done'] as List? ?? const [])
+            if (!dead.contains('$k')) '$k',
+        ]);
+      } catch (_) {}
       plexIptvShowDead = p.getBool(_showKey) ?? false;
       plexIptvPlexOnly = p.getBool(_plexOnlyKey) ?? false;
       plexIptvBuiltInPluto = (p.getBool(_plutoKey) ?? true)
@@ -199,7 +211,11 @@ class PlusChannelCheck {
               const Duration(seconds: 15),
               onTimeout: () => false,
             );
-        if (!works) dead.add(channel.key);
+        if (!works) {
+          dead.add(channel.key);
+        } else {
+          plexIptvWorkingChannels.add(channel.key);
+        }
         checked.add(channel.key);
         done++;
         progress.value = (done, channels.length);
@@ -222,8 +238,13 @@ class PlusChannelCheck {
       // down, not the channels: keep the old results.
       if (dead.length < channels.length * 0.9) {
         plexIptvDeadChannels = dead;
+        plexIptvWorkingChannels = {
+          for (final c in channels)
+            if (!dead.contains(c.key)) c.key,
+        };
         final p = await SharedPreferences.getInstance();
         await p.setStringList(_deadKey, dead.toList());
+        await p.setStringList(_workingKey, plexIptvWorkingChannels.toList());
         await p.setInt(_atKey, DateTime.now().millisecondsSinceEpoch);
       }
       final working = channels.length - dead.length;

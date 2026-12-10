@@ -111,6 +111,10 @@ Future<void> plexIptvRememberWatched(PlexIptvStore store, String channelId) {
 /// Hidden from Live TV unless [plexIptvShowDead]; favourites always show.
 Set<String> plexIptvDeadChannels = {};
 
+/// Lenny: playlist channels the weekly check found working, for the guide's
+/// Working filter.
+Set<String> plexIptvWorkingChannels = {};
+
 /// Lenny: show channels that failed "Check channels" anyway.
 bool plexIptvShowDead = false;
 

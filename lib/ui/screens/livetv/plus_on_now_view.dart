@@ -5,6 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../../../data/viewmodels/live_tv_guide_view_model.dart';
 import '../../widgets/offline_aware_image.dart';
+import '../../widgets/plus/plus_service_logo.dart';
+import 'package:server_plex/server_plex.dart'
+    show plexIptvKeyFromChannelId, plexIptvWorkingChannels;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lenny Glass: the "On now" Live TV guide. Filters with counts down the
 /// left, and a card per channel with what's on, how far through it is and
@@ -47,6 +51,37 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
   Timer? _clock;
   int _focusedRow = 0;
 
+  /// Lenny: only channels the weekly check found working.
+  bool _workingOnly = false;
+  static const _workingKey = 'lenny_on_now_working_only';
+
+  /// Plex's own, aerial and web channels aren't checked; they count as
+  /// working. Playlist channels need the check to have passed them.
+  bool _works(GuideChannel c) {
+    final key = plexIptvKeyFromChannelId(c.id);
+    return key == null || plexIptvWorkingChannels.contains(key);
+  }
+
+  List<GuideChannel> get _channels {
+    final all = _vm.filteredChannels;
+    if (!_workingOnly || plexIptvWorkingChannels.isEmpty) return all;
+    return [for (final c in all) if (_works(c)) c];
+  }
+
+  Future<void> _toggleWorking() async {
+    setState(() {
+      _workingOnly = !_workingOnly;
+      _focusedRow = 0;
+    });
+    _asked.clear();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _askAround(0);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_workingKey, _workingOnly);
+    } catch (_) {}
+  }
+
   LiveTvGuideViewModel get _vm => widget.vm;
 
   @override
@@ -58,6 +93,13 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
       if (mounted) setState(() {});
     });
     _askAround(0);
+    unawaited(
+      SharedPreferences.getInstance().then((p) {
+        if (mounted && (p.getBool(_workingKey) ?? false)) {
+          setState(() => _workingOnly = true);
+        }
+      }),
+    );
   }
 
   @override
@@ -114,7 +156,7 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
   void _askAround(int index) {
     _ask?.cancel();
     _ask = Timer(const Duration(milliseconds: 200), () {
-      final channels = _vm.filteredChannels;
+      final channels = _channels;
       if (channels.isEmpty) return;
       final from = (index - 8).clamp(0, channels.length);
       final to = (index + 24).clamp(0, channels.length);
@@ -158,8 +200,9 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
 
   @override
   Widget build(BuildContext context) {
-    final channels = _vm.filteredChannels;
+    final channels = _channels;
     final current = _current;
+    final checked = plexIptvWorkingChannels.isNotEmpty;
     return ColoredBox(
       color: _bg,
       child: Row(
@@ -200,6 +243,40 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      const SizedBox(
+                        width: 132,
+                        height: 52,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          child: PlusLiveTvLogo(),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      _GlassButton(
+                        icon: _workingOnly
+                            ? Icons.check_rounded
+                            : Icons.signal_cellular_alt_rounded,
+                        label: !checked
+                            ? 'Working · not checked yet'
+                            : _workingOnly
+                            ? 'Working only'
+                            : 'All channels',
+                        onPressed: () => unawaited(_toggleWorking()),
+                      ),
+                      const SizedBox(width: 16),
+                      Text(
+                        _workingOnly && checked
+                            ? '${channels.length} working of ${_vm.filteredChannels.length}'
+                            : '${channels.length} channels',
+                        style: const TextStyle(color: Color(0xFF9AA6AC), fontSize: 17),
+                      ),
+                      const Spacer(),
+                      _Clock(),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -636,4 +713,48 @@ class _PressableState extends State<_Pressable> {
     },
     child: GestureDetector(onTap: widget.onPressed, child: widget.builder(_focused)),
   );
+}
+
+
+class _Clock extends StatefulWidget {
+  @override
+  State<_Clock> createState() => _ClockState();
+}
+
+class _ClockState extends State<_Clock> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = DateTime.now();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0x33FFFFFF)),
+      ),
+      child: Text(
+        '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
