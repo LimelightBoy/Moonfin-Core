@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -106,7 +107,7 @@ if(!window.__lenny){window.__lenny=(function(){
  st.textContent='.__lennyf{outline:4px solid #fff !important;outline-offset:3px !important;box-shadow:0 0 0 8px rgba(0,0,0,.5),0 0 24px rgba(255,255,255,.65) !important;border-radius:6px;}';
  (document.head||document.documentElement).appendChild(st);
  function vis(e){var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&s.opacity!='0';}
- function items(){var q='a[href],button,input,select,textarea,video,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"])';
+ function items(){var q='a[href],button,input,select,textarea,video,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"]),iframe';
   var all=[].slice.call(document.querySelectorAll(q)).filter(vis);
   return all.filter(function(e){for(var p=e.parentElement;p;p=p.parentElement){if(all.indexOf(p)>=0&&p.tagName!='BODY')return false;}return true;});}
  function set(e){if(cur)cur.classList.remove('__lennyf');cur=e;if(!e)return;e.classList.add('__lennyf');var r=e.getBoundingClientRect(),m=Math.min(120,innerHeight*0.15);if(r.top<m||r.bottom>innerHeight-m){var y=r.top<m?r.top-m:r.bottom-(innerHeight-m);window.scrollBy({top:y,behavior:'smooth'});}if(r.left<0||r.right>innerWidth){e.scrollIntoView({block:'nearest',inline:'nearest'});}}
@@ -129,6 +130,8 @@ if(!window.__lenny){window.__lenny=(function(){
    if(k=='ok'){v.pause();return 'pause';}}
   if(k=='ok'){if(!ok()){set(first());return 'none';}var e=cur;
    if(e.tagName=='VIDEO'){if(e.paused)e.play();else e.pause();return 'video';}
+   if(e.tagName=='IFRAME'){var r=e.getBoundingClientRect();var small=r.width>=200&&r.height<=140;
+    var x=small?r.left+Math.min(40,r.width*0.15):r.left+r.width/2;return 'tap:'+x+','+(r.top+r.height/2)+','+innerWidth;}
    if(e.tagName=='INPUT'||e.tagName=='TEXTAREA'||e.tagName=='SELECT'){e.focus();if(e.tagName!='SELECT')return 'input';}
    if(e.focus)e.focus();e.click();return 'click';}
   return move(k);}
@@ -212,6 +215,20 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       final r = await _web?.evaluateJavascript(
         source: '$_lennyNavJs window.__lenny.key(${jsonEncode(key)});',
       );
+      // Lenny: a box inside another site's frame, like "Verify you are
+      // human", only takes a real press, so Lenny presses the screen there.
+      if (r is String && r.startsWith('tap:')) {
+        final parts = r.substring(4).split(',').map(double.tryParse).toList();
+        if (parts.length == 3 && !parts.contains(null) && mounted) {
+          final box = _webKey.currentContext?.findRenderObject();
+          final width = box is RenderBox && box.hasSize
+              ? box.size.width
+              : MediaQuery.sizeOf(context).width;
+          final scale = parts[2]! / width;
+          await _realTap(Offset(parts[0]! / scale, parts[1]! / scale));
+        }
+        return;
+      }
       if (r == 'edge' || r == 'none') {
         final h = MediaQuery.sizeOf(context).height;
         if (key == 'down') await _scroll(0, h * 0.6);
@@ -602,7 +619,34 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     await _web?.evaluateJavascript(source: 'window.scrollBy($dx,$dy);');
   }
 
+  final _webKey = GlobalKey(debugLabel: 'lenny-webview');
+  int _tapId = 900000;
+
+  /// Lenny: a real press on the screen at [local] (a point on the page as
+  /// Lenny draws it), the same as a finger on a touch screen. Pages treat it
+  /// as a person pressing, which checkboxes like "Verify you are human"
+  /// need; you still answer them yourself.
+  Future<void> _realTap(Offset local) async {
+    final box = _webKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final at = box.localToGlobal(local);
+    final id = ++_tapId;
+    GestureBinding.instance.handlePointerEvent(
+      PointerDownEvent(pointer: id, position: at, kind: PointerDeviceKind.touch),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 70));
+    GestureBinding.instance.handlePointerEvent(
+      PointerUpEvent(pointer: id, position: at, kind: PointerDeviceKind.touch),
+    );
+    _focus.requestFocus();
+  }
+
   Future<void> _click() async {
+    // A real press reaches inside other sites' frames too.
+    if (_webKey.currentContext != null) {
+      await _realTap(_pointer);
+      return;
+    }
     final size = MediaQuery.sizeOf(context);
     final x = _pointer.dx;
     final y = _pointer.dy;
@@ -832,6 +876,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
             children: [
               Positioned.fill(
                 child: InAppWebView(
+                  key: _webKey,
                   initialUrlRequest: URLRequest(url: WebUri(widget.url)),
                   initialSettings: InAppWebViewSettings(
                     iframeAllowFullscreen: true,
