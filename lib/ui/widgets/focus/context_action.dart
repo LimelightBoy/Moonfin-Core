@@ -34,6 +34,7 @@ import '../identify_dialog.dart';
 import '../merged_copy_picker.dart';
 import '../overlay_sheet.dart';
 import '../plus/plus_save_dialogs.dart';
+import '../plus/plus_genre_editor.dart';
 import '../../../data/services/plus_saved.dart';
 
 class ItemContextAction {
@@ -577,6 +578,31 @@ List<ItemContextAction> contextActionsFor(
         if (changed == true) {
           onChanged?.call();
         }
+      },
+    ));
+  }
+
+  // Lenny: see and change a title's genres on the Plex server. An episode
+  // or recording edits its show's genres.
+  if (client.serverType == ServerType.plex &&
+      isStoredServer(
+        item.serverId,
+        serverId: currentUser?.serverId ?? '',
+        baseUrl: client.baseUrl,
+      ) &&
+      (type == 'Movie' ||
+          type == 'Series' ||
+          type == 'Season' ||
+          type == 'Episode' ||
+          type == 'Recording' ||
+          type == 'Program')) {
+    actions.add(ItemContextAction(
+      icon: Icons.category_outlined,
+      label: type == 'Episode' || type == 'Season' ? "Show's genres" : 'Genres',
+      onSelect: () async {
+        if (!context.mounted) return;
+        await plusEditGenres(context, item.id);
+        onChanged?.call();
       },
     ));
   }
