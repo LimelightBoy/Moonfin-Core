@@ -374,6 +374,59 @@ flutter:
           weight: 700
         - asset: assets/fonts/DMSans-ExtraBold.ttf
           weight: 800
+    # Lenny's genre tile lettering, from Google Fonts (SIL OFL, see
+    # LennyGenreFonts-OFL.txt; Special Elite is Apache 2.0).
+    - family: LennyAction
+      fonts:
+        - asset: assets/fonts/BebasNeue-Regular.ttf
+    - family: LennyComedy
+      fonts:
+        - asset: assets/fonts/Bangers-Regular.ttf
+    - family: LennyHorror
+      fonts:
+        - asset: assets/fonts/Creepster-Regular.ttf
+    - family: LennySciFi
+      fonts:
+        - asset: assets/fonts/Orbitron-ExtraBold.ttf
+    - family: LennyWestern
+      fonts:
+        - asset: assets/fonts/Rye-Regular.ttf
+    - family: LennyFantasy
+      fonts:
+        - asset: assets/fonts/CinzelDecorative-Bold.ttf
+    - family: LennyHistory
+      fonts:
+        - asset: assets/fonts/Cinzel-Bold.ttf
+    - family: LennyCrime
+      fonts:
+        - asset: assets/fonts/SpecialElite-Regular.ttf
+    - family: LennyRomance
+      fonts:
+        - asset: assets/fonts/GreatVibes-Regular.ttf
+    - family: LennyMusic
+      fonts:
+        - asset: assets/fonts/Monoton-Regular.ttf
+    - family: LennyWar
+      fonts:
+        - asset: assets/fonts/BlackOpsOne-Regular.ttf
+    - family: LennyFamily
+      fonts:
+        - asset: assets/fonts/Fredoka-SemiBold.ttf
+    - family: LennyThriller
+      fonts:
+        - asset: assets/fonts/Anton-Regular.ttf
+    - family: LennyDocumentary
+      fonts:
+        - asset: assets/fonts/Oswald-SemiBold.ttf
+    - family: LennyDrama
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay-BoldItalic.ttf
+    - family: LennyAdventure
+      fonts:
+        - asset: assets/fonts/AlfaSlabOne-Regular.ttf
+    - family: LennyMusical
+      fonts:
+        - asset: assets/fonts/Pacifico-Regular.ttf
 
 # The identity has to match Partner Center's Product identity page or the Store
 # rejects the upload.

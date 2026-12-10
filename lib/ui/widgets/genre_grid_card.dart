@@ -203,6 +203,9 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
                               : CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // Lenny: the genre's name is part of its artwork,
+                            // in its own lettering, so only the count is here.
+                            if (widget.genre.name.isEmpty)
                             showMarquee
                                 ? MarqueeText(
                                     text: widget.genre.name,
