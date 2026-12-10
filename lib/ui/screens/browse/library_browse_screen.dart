@@ -1993,6 +1993,12 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     // Every other grid keeps the row scrolling and skips the extra element.
     final isGrouped =
         (_vm.isPlaylistBrowse && _vm.groupByType) || _vm.isGrouping;
+    // Lenny: on a TV the focused row sits in the middle of the screen and
+    // stays there while moving left and right, instead of being worked out
+    // from sums that the Suggested collections row above the grid upset.
+    final centreRows = !isMobile &&
+        PlatformDetection.isTV &&
+        _vm.scrollDirection != LibraryScrollDirection.horizontal;
 
     Widget card(BuildContext? revealContext) {
       return MediaCard(
@@ -2030,7 +2036,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                   unawaited(
                     Scrollable.ensureVisible(
                       revealContext,
-                      alignment: 0.15,
+                      alignment: centreRows && !isGrouped ? 0.5 : 0.15,
                       duration: const Duration(milliseconds: 160),
                       curve: Curves.easeOutCubic,
                     ),
@@ -2102,7 +2108,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       );
     }
 
-    return isGrouped ? Builder(builder: card) : card(null);
+    return isGrouped || centreRows ? Builder(builder: card) : card(null);
   }
 
   Widget _buildGroupedHorizontalRows(
