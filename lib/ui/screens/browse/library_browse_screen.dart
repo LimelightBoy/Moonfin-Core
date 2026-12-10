@@ -624,7 +624,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       if (item.serverId == 'lenny') {
         unawaited(() async {
           final url = await PlusTmdb.instance.backdropFor(
-            item.name ?? '',
+            item.name,
             show: item.type == 'Series',
             year: (item.rawData['ProductionYear'] as num?)?.toInt(),
           );
