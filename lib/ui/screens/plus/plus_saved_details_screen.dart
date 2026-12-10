@@ -125,17 +125,20 @@ class _Episode {
 }
 
 class _Person {
-  const _Person(this.name, this.role, this.photo);
+  const _Person(this.name, this.role, this.photo, [this.tmdbId]);
   final String name;
   final String role;
   final String? photo;
+  final int? tmdbId;
 }
 
 class _Similar {
-  const _Similar(this.title, this.poster, this.isShow);
+  const _Similar(this.title, this.poster, this.isShow, [this.tmdbId, this.year]);
   final String title;
   final String? poster;
   final bool isShow;
+  final int? tmdbId;
+  final int? year;
 }
 
 class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
@@ -167,6 +170,9 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
   List<String> _genres = const [];
   List<_Person> _cast = const [];
   List<_Similar> _similar = const [];
+  // Lenny: the cast member picked, and the titles they've been in.
+  _Person? _person;
+  List<_Similar>? _personTitles;
   String? _next;
 
   // Seasons: number to name, and the episodes of the one picked.
@@ -302,6 +308,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
               '${c['name'] ?? ''}',
               '${c['character'] ?? ''}',
               _img(c['profile_path'], 'w185'),
+              (c['id'] as num?)?.toInt(),
             ),
       ];
       _similar = [
@@ -565,6 +572,27 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
                   if (_cast.isNotEmpty) ...[
                     _heading('Cast'),
                     _row([for (final p in _cast) _personCard(p)], 210),
+                  ],
+                  if (_person != null) ...[
+                    _heading('More with ${_person!.name}'),
+                    if (_personTitles == null)
+                      const SizedBox(
+                        height: 270,
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_personTitles!.isEmpty)
+                      const SizedBox(
+                        height: 60,
+                        child: Text(
+                          'Nothing else found for them.',
+                          style: TextStyle(color: Colors.white60, fontSize: 16),
+                        ),
+                      )
+                    else
+                      _row(
+                        [for (final t in _personTitles!) _personTitleCard(t)],
+                        270,
+                      ),
                   ],
                   if (_similar.isNotEmpty) ...[
                     _heading('Similar'),
@@ -876,9 +904,114 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     ),
   );
 
+  /// Lenny: OK on a cast member shows what else they've been in, under the
+  /// cast row. OK on them again hides it.
+  Future<void> _showPerson(_Person p) async {
+    if (_person == p) {
+      setState(() {
+        _person = null;
+        _personTitles = null;
+      });
+      return;
+    }
+    setState(() {
+      _person = p;
+      _personTitles = null;
+    });
+    var id = p.tmdbId;
+    if (id == null) {
+      final found = await PlusTmdb.instance.fetch('/search/person', {'query': p.name});
+      final first = (found?['results'] as List?)?.firstOrNull;
+      id = first is Map ? (first['id'] as num?)?.toInt() : null;
+    }
+    final credits = id == null
+        ? null
+        : await PlusTmdb.instance.fetch(
+            '/person/$id/combined_credits',
+            {'language': 'en-GB'},
+          );
+    final seen = <String>{};
+    final raw = [
+      for (final c in credits?['cast'] as List? ?? const [])
+        if (c is Map &&
+            (c['media_type'] == 'movie' || c['media_type'] == 'tv') &&
+            c['poster_path'] != null &&
+            // Talk shows and awards nights aren't what they're known for.
+            !((c['genre_ids'] as List?)?.any((g) => g == 10767 || g == 10763) ?? false))
+          c,
+    ]..sort((a, b) => ((b['popularity'] as num?) ?? 0).compareTo((a['popularity'] as num?) ?? 0));
+    final titles = <_Similar>[];
+    for (final c in raw) {
+      final title = '${c['title'] ?? c['name'] ?? ''}';
+      if (title.isEmpty || title == _title || !seen.add(title.toLowerCase())) continue;
+      final date = '${c['release_date'] ?? c['first_air_date'] ?? ''}';
+      titles.add(
+        _Similar(
+          title,
+          _img(c['poster_path'], 'w342'),
+          c['media_type'] == 'tv',
+          (c['id'] as num?)?.toInt(),
+          date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
+        ),
+      );
+      if (titles.length >= 25) break;
+    }
+    if (!mounted || _person != p) return;
+    setState(() => _personTitles = titles);
+  }
+
+  Widget _personTitleCard(_Similar s) => _Focusable(
+    radius: 14,
+    // OK opens its own details page, with Play, Trailer and Save there.
+    onPressed: () {
+      // Not a website, so Play looks up which UK service has it.
+      final url = 'tmdb:${s.isShow ? 'tv' : 'movie'}:${s.tmdbId}';
+      unawaited(
+        PlusSavedDetailsScreen.open(
+          context,
+          url,
+          preview: PlusSavedTitle(
+            url: url,
+            title: s.title,
+            kind: s.isShow ? PlusSavedKind.show : PlusSavedKind.film,
+            poster: s.poster,
+            year: s.year,
+          ),
+        ),
+      );
+    },
+    child: _posterTile(s),
+  );
+
+  Widget _posterTile(_Similar s) => SizedBox(
+    width: 160,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 160,
+            height: 225,
+            child: s.poster == null
+                ? const ColoredBox(color: Color(0xFF1C2E38))
+                : Image.network(s.poster!, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          s.year == null ? s.title : '${s.title} (${s.year})',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 14),
+        ),
+      ],
+    ),
+  );
+
   Widget _personCard(_Person p) => _Focusable(
     radius: 14,
-    onPressed: () {},
+    onPressed: () => unawaited(_showPerson(p)),
     child: SizedBox(
       width: 130,
       child: Column(
