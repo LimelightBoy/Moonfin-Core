@@ -230,6 +230,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       !widget.miniPlayerMode &&
       (PlatformDetection.isTV || PlatformDetection.useDesktopUi);
   late bool _plusOnNow = _glassOn;
+  final _onNowKey = GlobalKey<PlusOnNowViewState>();
 
   /// The grid's selection model. Vertical navigation resolves against its
   /// anchor time instead of focus geometry. Seeded on the first cell focus.
@@ -1109,6 +1110,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
         // Lenny Glass: On now has none of the timeline's rows or filter rail,
         // so Back simply leaves Live TV from there.
         if (_plusOnNow && _glassOn) {
+          // From the channels, Back goes up to the filters first.
+          if (_onNowKey.currentState?.handleBack() ?? false) return;
           Navigator.of(context).pop();
           return;
         }
@@ -1131,6 +1134,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           child: Padding(
             padding: EdgeInsets.only(top: _contentTopInset(landscape: true)),
             child: PlusOnNowView(
+              key: _onNowKey,
               vm: _vm,
               onWatch: (id) => unawaited(_watchChannel(id)),
               onTimeline: () {

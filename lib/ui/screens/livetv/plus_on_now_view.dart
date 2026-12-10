@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../data/viewmodels/live_tv_guide_view_model.dart';
 import '../../widgets/offline_aware_image.dart';
+import '../../../util/focus/dpad_keys.dart';
 import '../../widgets/plus/plus_service_logo.dart';
 import 'package:server_plex/server_plex.dart'
     show plexIptvKeyFromChannelId, plexIptvWorkingChannels;
@@ -27,7 +28,7 @@ class PlusOnNowView extends StatefulWidget {
   final VoidCallback onTimeline;
 
   @override
-  State<PlusOnNowView> createState() => _PlusOnNowViewState();
+  State<PlusOnNowView> createState() => PlusOnNowViewState();
 }
 
 /// One entry in the filter panel. A service or genre can stand for several
@@ -76,7 +77,7 @@ String _serviceKey(String raw) => raw
     .replaceAll(RegExp(r'\b(tv|live|channels?|plus|\+)\b'), ' ')
     .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-class _PlusOnNowViewState extends State<PlusOnNowView> {
+class PlusOnNowViewState extends State<PlusOnNowView> {
   static const _bg = Color(0xFF0B1C24);
   static const _card = Color(0xFF13252E);
 
@@ -85,6 +86,29 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
   Timer? _ask;
   Timer? _clock;
   int _focusedRow = 0;
+
+  /// Lenny: OK on a filter moves down to its first channel; Back from the
+  /// channels goes up to the filter that's picked.
+  final _firstCard = FocusNode(debugLabel: 'OnNowFirstChannel');
+  final _filterNodes = <String, FocusNode>{};
+  DateTime _backAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  FocusNode _nodeFor(_Filter f) =>
+      _filterNodes.putIfAbsent(f.id, () => FocusNode(debugLabel: f.id));
+
+  bool get _inFilters => _filterNodes.values.any((n) => n.hasFocus);
+
+  /// Back: from the channels to the filters (true); from the filters it's
+  /// not handled, so Live TV closes.
+  bool handleBack() {
+    if (DateTime.now().difference(_backAt) < const Duration(milliseconds: 400)) {
+      return true;
+    }
+    if (_inFilters) return false;
+    _backAt = DateTime.now();
+    (_filterNodes[_picked.id] ?? _nodeFor(_picked)).requestFocus();
+    return true;
+  }
 
   /// Lenny: only channels the weekly check found working.
   bool _workingOnly = false;
@@ -154,6 +178,10 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
     _ask?.cancel();
     _clock?.cancel();
     _scroll.dispose();
+    _firstCard.dispose();
+    for (final n in _filterNodes.values) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -211,6 +239,9 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
 
   void _pick(_Filter f) {
     setState(() => _picked = f);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _channels.isNotEmpty) _firstCard.requestFocus();
+    });
     if (_vm.filter != f.guide) _vm.setFilter(f.guide);
     if (_vm.channelFilter != null) _vm.setChannelFilter(null);
     _asked.clear();
@@ -311,12 +342,14 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
                     label: _all.label,
                     count: _vm.allChannels.length,
                     selected: current.id == _all.id,
+                    focusNode: _nodeFor(_all),
                     onPressed: () => _pick(_all),
                   ),
                   _FilterTile(
                     label: _favs.label,
                     count: _vm.allChannels.where((c) => c.isFavorite).length,
                     selected: current.id == _favs.id,
+                    focusNode: _nodeFor(_favs),
                     onPressed: () => _pick(_favs),
                   ),
                   if (groups.services.isNotEmpty) _sectionTitle('STREAMING SERVICES'),
@@ -325,6 +358,7 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
                       label: f.label,
                       count: count,
                       selected: current.id == f.id,
+                      focusNode: _nodeFor(f),
                       onPressed: () => _pick(f),
                     ),
                   if (groups.genres.isNotEmpty) _sectionTitle('GENRES'),
@@ -333,6 +367,7 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
                       label: f.label,
                       count: count,
                       selected: current.id == f.id,
+                      focusNode: _nodeFor(f),
                       onPressed: () => _pick(f),
                     ),
                 ],
@@ -340,7 +375,16 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
             ),
           ),
           Expanded(
-            child: Padding(
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, e) {
+                if (e is KeyDownEvent && e.logicalKey.isBackKey && handleBack()) {
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 28, 40, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,6 +470,7 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 14),
                                   child: _ChannelCard(
+                                    focusNode: i == 0 ? _firstCard : null,
                                     autofocus: i == _focusedRow,
                                     channel: channel,
                                     programme: _onNow(channel),
@@ -448,6 +493,7 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
                 ],
               ),
             ),
+            ),
           ),
         ],
       ),
@@ -465,7 +511,10 @@ class _ChannelCard extends StatelessWidget {
     required this.onWatch,
     required this.onStar,
     this.autofocus = false,
+    this.focusNode,
   });
+
+  final FocusNode? focusNode;
 
   final GuideChannel channel;
   final GuideProgram? programme;
@@ -488,6 +537,7 @@ class _ChannelCard extends StatelessWidget {
       children: [
         Expanded(
           child: _Pressable(
+            focusNode: focusNode,
             autofocus: autofocus,
             onFocus: onFocus,
             onPressed: onWatch,
@@ -495,7 +545,7 @@ class _ChannelCard extends StatelessWidget {
               duration: const Duration(milliseconds: 120),
               padding: const EdgeInsets.fromLTRB(22, 0, 24, 0),
               decoration: BoxDecoration(
-                color: _PlusOnNowViewState._card,
+                color: PlusOnNowViewState._card,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
                   color: focused ? Colors.white : const Color(0x12FFFFFF),
@@ -673,17 +723,20 @@ class _FilterTile extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onPressed,
+    this.focusNode,
   });
 
   final String label;
   final int count;
   final bool selected;
   final VoidCallback onPressed;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: _Pressable(
+      focusNode: focusNode,
       onPressed: onPressed,
       builder: (focused) => AnimatedContainer(
         duration: const Duration(milliseconds: 120),
@@ -774,12 +827,14 @@ class _Pressable extends StatefulWidget {
     required this.builder,
     this.onFocus,
     this.autofocus = false,
+    this.focusNode,
   });
 
   final VoidCallback onPressed;
   final VoidCallback? onFocus;
   final Widget Function(bool focused) builder;
   final bool autofocus;
+  final FocusNode? focusNode;
 
   @override
   State<_Pressable> createState() => _PressableState();
@@ -790,6 +845,7 @@ class _PressableState extends State<_Pressable> {
 
   @override
   Widget build(BuildContext context) => Focus(
+    focusNode: widget.focusNode,
     autofocus: widget.autofocus,
     onFocusChange: (f) {
       setState(() => _focused = f);
