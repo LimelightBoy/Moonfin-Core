@@ -65,3 +65,53 @@ class PlusWebsites {
     await save(sites);
   }
 }
+
+
+/// Lenny: each website's own logo, for its tile on Home and the corner badge
+/// on titles saved from it. The best icon a page offers is kept when you
+/// visit it in Lenny's browser; until then Google's copy of its icon is used.
+class PlusSiteLogos {
+  PlusSiteLogos._();
+
+  static const _key = 'lenny_site_logos';
+  static Map<String, String> _known = {};
+  static bool _loaded = false;
+
+  static String hostOf(String url) {
+    final host = (Uri.tryParse(url)?.host ?? '').toLowerCase();
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
+  static Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_key);
+      if (raw != null) {
+        _known = {
+          for (final e in (jsonDecode(raw) as Map).entries) '${e.key}': '${e.value}',
+        };
+      }
+    } catch (_) {}
+  }
+
+  /// The logo for [url]'s site, or null when it has no address.
+  static String? logoFor(String url) {
+    final host = hostOf(url);
+    if (host.isEmpty) return null;
+    return _known[host] ??
+        'https://www.google.com/s2/favicons?domain=$host&sz=256';
+  }
+
+  /// Keeps the icon a page offered, for the site it's on.
+  static Future<void> remember(String pageUrl, String iconUrl) async {
+    final host = hostOf(pageUrl);
+    if (host.isEmpty || iconUrl.isEmpty || _known[host] == iconUrl) return;
+    _known[host] = iconUrl;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_key, jsonEncode(_known));
+    } catch (_) {}
+  }
+}

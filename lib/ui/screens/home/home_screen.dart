@@ -7063,6 +7063,22 @@ class _ContentRowsState extends State<_ContentRows>
           ),
         ];
       }
+      // Lenny: a website's tile shows the site's own logo.
+      if (external == 'site') {
+        return [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: PlusSiteTile(
+                  url: '${item.rawData['PlusExternalId']}',
+                  name: '${item.rawData['LennyLabel'] ?? ''}',
+                ),
+              ),
+            ),
+          ),
+        ];
+      }
       final mark = external == 'livetv'
           ? const Color(0xFF3FBF8A)
           : const Color(0xFFA06CF0);

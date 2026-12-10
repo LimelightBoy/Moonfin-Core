@@ -2139,6 +2139,7 @@ class HomeViewModel extends ChangeNotifier {
       );
     }
     final sites = await PlusWebsites.load();
+    await PlusSiteLogos.load();
     final hub = switch (_prefs.get(UserPreferences.visualTheme)) {
       VisualThemeId.lennyHub || VisualThemeId.lennyGlass => true,
       _ => false,
@@ -2181,7 +2182,8 @@ class HomeViewModel extends ChangeNotifier {
               id: 'site:${site.url}',
               serverId: 'seerr',
               rawData: {
-                'Name': site.name,
+                'Name': '',
+                'LennyLabel': site.name,
                 'Type': 'PlusTile',
                 'PlusExternal': 'site',
                 'PlusExternalId': site.url,

@@ -9,6 +9,7 @@ import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../../data/services/plus_startup.dart';
+import '../../../data/services/plus_websites.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lenny: a website inside the app, driven with the TV remote. The arrows
@@ -144,6 +145,33 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       final cursor = {...?p.getStringList(_cursorSitesKey)};
       _appMode ? cursor.remove(_host) : cursor.add(_host);
       await p.setStringList(_cursorSitesKey, cursor.toList());
+    } catch (_) {}
+  }
+
+  /// Lenny: the biggest icon the site offers (an app icon first), kept as
+  /// the site's logo for its tile and badges.
+  Future<void> _lennyKeepLogo() async {
+    try {
+      final found = await _web?.evaluateJavascript(source: r'''
+(function(){
+  var best=null,bs=-1;
+  var links=document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="apple-touch-icon-precomposed"],link[rel="shortcut icon"],link[rel="mask-icon"]');
+  for (var i=0;i<links.length;i++){
+    var l=links[i], rel=(l.rel||'').toLowerCase();
+    if (rel.indexOf('mask')>=0) continue;
+    var size=0, sz=(l.getAttribute('sizes')||'').split(/\s+/)[0];
+    if (sz && sz.indexOf('x')>0) size=parseInt(sz,10)||0;
+    if (/\.svg(\?|$)/i.test(l.href)) size=Math.max(size,200);
+    if (rel.indexOf('apple-touch-icon')>=0) size=Math.max(size,180);
+    if (size>bs){bs=size;best=l.href;}
+  }
+  return best||'';
+})();
+''');
+      final page = (await _web?.getUrl())?.toString() ?? widget.url;
+      if (found is String && found.startsWith('http')) {
+        await PlusSiteLogos.remember(page, found);
+      }
     } catch (_) {}
   }
 
@@ -645,7 +673,10 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                         action: PermissionResponseAction.GRANT,
                       ),
                   onWebViewCreated: (c) => _web = c,
-                  onLoadStop: (_, _) => unawaited(_lennyFindEpisode()),
+                  onLoadStop: (_, _) {
+                    unawaited(_lennyFindEpisode());
+                    unawaited(_lennyKeepLogo());
+                  },
                   onProgressChanged: (_, p) {
                     if (mounted) setState(() => _progress = p / 100);
                   },

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/plus_tmdb.dart';
+import '../../../data/services/plus_websites.dart';
 
 /// Lenny: the logo on a "Your services" tile. Uses the TV's own copy of the
 /// app's banner (or its icon), so it's always the real, current artwork.
@@ -176,10 +177,18 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
 /// title plays from, like Game Pass on an Xbox. A service's logo, or a globe
 /// for a website.
 class PlusCornerBadge extends StatelessWidget {
-  const PlusCornerBadge({super.key, this.serviceName, this.web = false});
+  const PlusCornerBadge({
+    super.key,
+    this.serviceName,
+    this.web = false,
+    this.siteUrl,
+  });
 
   final String? serviceName;
   final bool web;
+
+  /// Lenny: the page a title was saved from, for its site's own logo.
+  final String? siteUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -197,13 +206,72 @@ class PlusCornerBadge extends StatelessWidget {
           ],
         ),
         child: web || serviceName == null
-            ? const Icon(Icons.public_rounded, color: Colors.white, size: 22)
+            ? _siteIcon(siteUrl)
             : _SmallServiceIcon(serviceName: serviceName!),
       ),
     );
   }
 }
 
+
+Widget _globe() =>
+    const Icon(Icons.public_rounded, color: Colors.white, size: 22);
+
+Widget _siteIcon(String? siteUrl) {
+  final logo = siteUrl == null ? null : PlusSiteLogos.logoFor(siteUrl);
+  if (logo == null) return _globe();
+  return Padding(
+    padding: const EdgeInsets.all(4),
+    child: Image.network(
+      logo,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => _globe(),
+    ),
+  );
+}
+
+/// Lenny: a website's tile on Home, with the site's own logo on a dark
+/// panel like the streaming apps'.
+class PlusSiteTile extends StatelessWidget {
+  const PlusSiteTile({super.key, required this.url, required this.name});
+
+  final String url;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = PlusSiteLogos.logoFor(url);
+    final fallback = Center(
+      child: Text(
+        name,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+    return ColoredBox(
+      color: const Color(0xFF151B21),
+      child: logo == null
+          ? fallback
+          : Center(
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 0.6,
+                child: Image.network(
+                  logo,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => fallback,
+                ),
+              ),
+            ),
+    );
+  }
+}
 
 /// The service's small square icon (Netflix's "N", Prime's compact mark), as
 /// TMDB has it, filling the badge; the app's own art when TMDB can't say.

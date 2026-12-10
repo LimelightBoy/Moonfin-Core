@@ -56,6 +56,7 @@ import '../../widgets/plus/plus_service_logo.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../plus/plus_collections_row.dart';
 import '../../../data/services/plus_collections.dart';
+import '../../../data/services/plus_websites.dart';
 
 Color get _navyBackground => AppColorScheme.background;
 Color get _jellyfinBlue => AppColorScheme.accent;
@@ -252,6 +253,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   void initState() {
     PlusTvmazeNext.changed.addListener(_lennyRedraw);
     PlusSaved.changed.addListener(_lennySavedChanged);
+    unawaited(PlusSiteLogos.load().then((_) {
+      if (mounted) setState(() {});
+    }));
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -631,6 +635,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         child: PlusCornerBadge(
           serviceName: item.rawData['LennyService'] as String?,
           web: item.rawData['LennyWeb'] == true,
+          siteUrl: PlusSaved.urlOfItem(item),
         ),
       ),
     ];
