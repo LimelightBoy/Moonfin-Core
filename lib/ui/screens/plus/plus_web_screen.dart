@@ -475,6 +475,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   }
   var pinY = null;
   function pin(){
+    // Channel up/down lets the page move on purpose, until a video plays.
+    if (window.__lennyFree) { window.__lennyPinned = false; pinY = null; return; }
     var p = player();
     if (!p) { pinY = null; window.__lennyPinned = false; return; }
     window.__lennyPinned = true;
@@ -488,6 +490,10 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     if (Math.abs(window.scrollY - pinY) > 2 || window.scrollX !== 0) window.scrollTo(0, pinY);
   }
   if (top) {
+    document.addEventListener('play', function(){ window.__lennyFree = false; pinY = null; }, true);
+    window.addEventListener('message', function(e){
+      if (e.data && e.data.lennyVideo && e.data.lennyVideo[2]) window.__lennyFree = false;
+    });
     window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
     setInterval(pin, 1000);
   }
@@ -656,7 +662,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   Future<void> _scroll(double dx, double dy) async {
     // Not while a video is pinned to the screen.
     await _web?.evaluateJavascript(
-      source: 'if(!window.__lennyPinned){window.scrollBy($dx,$dy);}',
+      source: 'if(!window.__lennyPinned||window.__lennyFree){window.scrollBy($dx,$dy);}',
     );
   }
 
@@ -878,11 +884,13 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     }
     if (key == LogicalKeyboardKey.channelUp ||
         key == LogicalKeyboardKey.pageUp) {
+      unawaited(_web?.evaluateJavascript(source: 'window.__lennyFree=true;'));
       unawaited(_scroll(0, -size.height * 0.8));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.channelDown ||
         key == LogicalKeyboardKey.pageDown) {
+      unawaited(_web?.evaluateJavascript(source: 'window.__lennyFree=true;'));
       unawaited(_scroll(0, size.height * 0.8));
       return KeyEventResult.handled;
     }
