@@ -702,8 +702,16 @@ class PlexIptv {
     // Lenny: Pluto TV's list is built from Pluto itself. Its stream links
     // carry a session that lasts a few hours, so it's kept for two.
     final isPluto = url.startsWith('lenny-pluto:');
+    // Pluto is asked twice before giving up, as its start-up call sometimes
+    // fails once when the connection has just changed (a VPN coming up).
     final channels = isPluto
-        ? PlutoTv().m3u().then((text) => parseM3u(text, playlistUrl: url))
+        ? PlutoTv()
+              .m3u()
+              .catchError(
+                (Object _) => Future<void>.delayed(const Duration(seconds: 2))
+                    .then((_) => PlutoTv().m3u()),
+              )
+              .then((text) => parseM3u(text, playlistUrl: url))
         : _text(url).then((text) => _parseM3uOff(text, url));
     _playlists[url] = (
       at: isPluto
@@ -734,7 +742,17 @@ class PlexIptv {
     // another country, so they play Pluto's "not available in your region"
     // card. With Lenny's own Pluto source, which asks Pluto for the line-up
     // where the TV is, those copies are left out.
-    final ownPluto = playlists.any((p) => p.url.startsWith('lenny-pluto:'));
+    // Only when Lenny's own Pluto list actually came back with channels,
+    // so a failed Pluto fetch doesn't leave you with no Pluto at all.
+    final ownPlutoList = playlists
+        .where((p) => p.url.startsWith('lenny-pluto:'))
+        .firstOrNull;
+    var ownPluto = false;
+    if (ownPlutoList != null) {
+      try {
+        ownPluto = (await _playlist(ownPlutoList.url)).isNotEmpty;
+      } catch (_) {}
+    }
     final lists = await Future.wait([
       for (final playlist in playlists)
         if (playlist.url.isNotEmpty)
