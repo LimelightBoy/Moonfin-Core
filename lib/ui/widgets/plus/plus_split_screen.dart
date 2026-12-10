@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import 'plus_loading_splash.dart';
 import '../../../data/services/plus_quiet.dart';
+import '../../../data/services/theme_music_service.dart';
 
 /// Lenny: split screen with one of the TV's HDMI inputs, such as a console
 /// or PC. Lenny keeps one side and the remote; the input fills the other.
@@ -70,6 +71,10 @@ class PlusSplitScreen extends ChangeNotifier {
       if (state.phase == PlaybackBringupPhase.ready) _applyLennyVolume();
     });
     PlusQuiet.set(true);
+    // Lenny: no theme music over the input beside Lenny.
+    if (GetIt.instance.isRegistered<ThemeMusicService>()) {
+      GetIt.instance<ThemeMusicService>().holdForStream(this);
+    }
     notifyListeners();
   }
 
@@ -84,6 +89,9 @@ class PlusSplitScreen extends ChangeNotifier {
     }
     _setTextureMode(false);
     PlusQuiet.set(false);
+    if (GetIt.instance.isRegistered<ThemeMusicService>()) {
+      GetIt.instance<ThemeMusicService>().releaseStream(this);
+    }
     notifyListeners();
   }
 

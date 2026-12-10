@@ -9,6 +9,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../data/services/plus_watching.dart';
+import '../../../data/services/theme_music_service.dart';
 import '../../screensaver/screensaver_controller.dart';
 
 import '../../../util/system_ui.dart';
@@ -708,6 +709,10 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     _hideBarSoon();
     SystemUi.hold(this);
     unawaited(_loadMode());
+    // Lenny: no theme music while this is showing a stream.
+    if (GetIt.instance.isRegistered<ThemeMusicService>()) {
+      GetIt.instance<ThemeMusicService>().holdForStream(this);
+    }
     // Lenny: no screensaver while a website is open; its video can't be
     // seen from here in every player, so the whole visit counts.
     if (GetIt.instance.isRegistered<ScreensaverController>()) {
@@ -717,6 +722,9 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
 
   @override
   void dispose() {
+    if (GetIt.instance.isRegistered<ThemeMusicService>()) {
+      GetIt.instance<ThemeMusicService>().releaseStream(this);
+    }
     if (GetIt.instance.isRegistered<ScreensaverController>()) {
       GetIt.instance<ScreensaverController>().setPlaybackActive(false);
     }

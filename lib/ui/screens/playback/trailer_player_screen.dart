@@ -9,6 +9,7 @@ import 'package:playback_core/playback_core.dart';
 
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/services/sponsorblock_service.dart';
+import '../../../data/services/theme_music_service.dart';
 import '../../../data/services/youtube_stream_resolver.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../playback/appletv_preview_player.dart';
@@ -65,6 +66,10 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> {
     // Keep the screen awake and the screensaver disarmed while a trailer plays,
     // matching the other full-screen players.
     _screensaverController.setPlaybackActive(true);
+    // Lenny: no theme music under a trailer.
+    if (GetIt.instance.isRegistered<ThemeMusicService>()) {
+      GetIt.instance<ThemeMusicService>().holdForStream(this);
+    }
     // Background music would otherwise keep playing under the trailer.
     final manager = GetIt.instance<PlaybackManager>();
     final current = manager.queueService.currentItem;
@@ -146,6 +151,9 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> {
 
   @override
   void dispose() {
+    if (GetIt.instance.isRegistered<ThemeMusicService>()) {
+      GetIt.instance<ThemeMusicService>().releaseStream(this);
+    }
     _screensaverController.setPlaybackActive(false);
     _sponsorBlockPositionSub?.cancel();
     _appleTvCompletedSub?.cancel();

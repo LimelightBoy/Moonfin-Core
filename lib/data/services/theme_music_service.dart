@@ -98,8 +98,20 @@ class ThemeMusicService implements AudioOwnable {
     }
   }
 
+  /// Lenny: anything showing a stream outside Lenny's own player (websites,
+  /// trailers, Live TV, split screen) holds theme music off until it's done.
+  final Set<Object> _lennyHolds = {};
+
+  void holdForStream(Object owner) {
+    _lennyHolds.add(owner);
+    stop();
+  }
+
+  void releaseStream(Object owner) => _lennyHolds.remove(owner);
+
   Future<void> playForItem(AggregatedItem item) async {
     if (!_prefs.get(UserPreferences.themeMusicEnabled)) return;
+    if (_lennyHolds.isNotEmpty) return;
     final activeItem = _playbackManager.queueService.currentItem;
     if (activeItem != null) return;
     if (_playbackManager.state.isPlaying) return;
@@ -216,6 +228,7 @@ class ThemeMusicService implements AudioOwnable {
   /// so the same one isn't started twice.
   Future<void> playForUrl(String key, String url) async {
     if (!_prefs.get(UserPreferences.themeMusicEnabled)) return;
+    if (_lennyHolds.isNotEmpty) return;
     if (_playbackManager.queueService.currentItem != null) return;
     if (_playbackManager.state.isPlaying) return;
     if (_externalAudioActive || _playSuppressed) return;
