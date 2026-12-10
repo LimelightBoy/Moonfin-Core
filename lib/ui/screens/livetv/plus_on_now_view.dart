@@ -30,16 +30,51 @@ class PlusOnNowView extends StatefulWidget {
   State<PlusOnNowView> createState() => _PlusOnNowViewState();
 }
 
-/// One entry in the filter panel.
+/// One entry in the filter panel. A service or genre can stand for several
+/// spellings from different playlists ("Films" and "Movies"), so it keeps
+/// every value it covers.
 class _Filter {
-  const _Filter(this.label, this.guide, this.channel);
+  const _Filter(this.label, this.guide, {this.kind, this.values = const {}});
   final String label;
   final GuideFilter guide;
-  final ({String kind, String value})? channel;
 
-  bool sameAs(_Filter other) =>
-      guide == other.guide && channel == other.channel;
+  /// 'service' or 'genre', or null for All channels and Favourites.
+  final String? kind;
+  final Set<String> values;
+
+  String get id => '${guide.name}|$kind|$label';
 }
+
+/// Lenny: one name for genres that playlists spell differently.
+String _genreKey(String raw) {
+  final g = raw.toLowerCase().replaceAll('&', 'and').replaceAll(RegExp(r'[^a-z ]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  bool has(List<String> words) => words.any((w) => RegExp('\\b$w').hasMatch(g));
+  if (has(['movie', 'film', 'cinema'])) return 'Films';
+  if (has(['documentar', 'docu', 'factual'])) return 'Documentaries';
+  if (has(['kid', 'child', 'famil', 'cartoon', 'anim'])) return 'Kids and family';
+  if (has(['news', 'weather', 'business'])) return 'News';
+  if (has(['sport'])) return 'Sport';
+  if (has(['comed', 'sitcom'])) return 'Comedy';
+  if (has(['music'])) return 'Music';
+  if (has(['crime', 'mystery', 'investig', 'true crime'])) return 'Crime';
+  if (has(['reality'])) return 'Reality';
+  if (has(['sci', 'fantasy'])) return 'Sci-fi and fantasy';
+  if (has(['drama', 'soap'])) return 'Drama';
+  if (has(['classic', 'retro', 'vintage'])) return 'Classics';
+  if (has(['lifestyle', 'food', 'cook', 'home', 'travel'])) return 'Lifestyle';
+  if (has(['game', 'quiz'])) return 'Game shows';
+  if (has(['entertain', 'general', 'variety'])) return 'Entertainment';
+  if (has(['relig', 'faith'])) return 'Faith';
+  if (has(['shop'])) return 'Shopping';
+  if (g.isEmpty) return '';
+  return g[0].toUpperCase() + g.substring(1);
+}
+
+/// Lenny: one name for services spelt differently ("Pluto" and "Pluto TV").
+String _serviceKey(String raw) => raw
+    .toLowerCase()
+    .replaceAll(RegExp(r'\b(tv|live|channels?|plus|\+)\b'), ' ')
+    .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
 class _PlusOnNowViewState extends State<PlusOnNowView> {
   static const _bg = Color(0xFF0B1C24);
@@ -63,7 +98,15 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
   }
 
   List<GuideChannel> get _channels {
-    final all = _vm.filteredChannels;
+    final f = _picked;
+    var all = _vm.filteredChannels;
+    if (f.kind != null) {
+      final field = f.kind == 'service' ? 'PlusService' : 'PlusGenre';
+      all = [
+        for (final c in all)
+          if (f.values.contains(c.rawData[field])) c,
+      ];
+    }
     if (!_workingOnly || plexIptvWorkingChannels.isEmpty) return all;
     return [for (final c in all) if (_works(c)) c];
   }
@@ -88,6 +131,9 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
   void initState() {
     super.initState();
     _vm.addListener(_changed);
+    // On now does its own service and genre filtering.
+    if (_vm.channelFilter != null) _vm.setChannelFilter(null);
+    if (_vm.filter == GuideFilter.favorites) _picked = _favs;
     // Progress bars and time left move on by themselves.
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
@@ -115,42 +161,76 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
     if (mounted) setState(() {});
   }
 
-  _Filter get _current => _Filter(
-    '',
-    _vm.filter == GuideFilter.favorites ? GuideFilter.favorites : GuideFilter.all,
-    _vm.channelFilter,
-  );
+  static const _all = _Filter('All channels', GuideFilter.all);
+  static const _favs = _Filter('Favourites', GuideFilter.favorites);
+  _Filter _picked = _all;
+  _Filter get _current => _picked;
 
-  List<(_Filter, int)> get _filters {
-    final all = _vm.allChannels;
-    return [
-      (const _Filter('All channels', GuideFilter.all, null), all.length),
-      (
-        const _Filter('Favourites', GuideFilter.favorites, null),
-        all.where((c) => c.isFavorite).length,
-      ),
-      for (final f in _vm.channelFilters)
+  /// Services and genres, each once, with how many channels they have.
+  ({List<(_Filter, int)> services, List<(_Filter, int)> genres}) get _groups {
+    final services = <String, (String, Set<String>, int)>{};
+    final genres = <String, (Set<String>, int)>{};
+    final nameCounts = <String, Map<String, int>>{};
+    for (final c in _vm.allChannels) {
+      final s = c.rawData['PlusService'];
+      if (s is String && s.isNotEmpty) {
+        final k = _serviceKey(s);
+        final names = nameCounts.putIfAbsent(k, () => {});
+        names[s] = (names[s] ?? 0) + 1;
+        final old = services[k];
+        services[k] = (s, {...?old?.$2, s}, (old?.$3 ?? 0) + 1);
+      }
+      final g = c.rawData['PlusGenre'];
+      if (g is String && g.isNotEmpty) {
+        final k = _genreKey(g);
+        if (k.isEmpty) continue;
+        final old = genres[k];
+        genres[k] = ({...?old?.$1, g}, (old?.$2 ?? 0) + 1);
+      }
+    }
+    String label(String k) {
+      final names = nameCounts[k]!;
+      return names.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+    }
+    final s = [
+      for (final e in services.entries)
         (
-          _Filter(f.value, GuideFilter.all, f),
-          all
-              .where(
-                (c) =>
-                    c.rawData[f.kind == 'service' ? 'PlusService' : 'PlusGenre'] ==
-                    f.value,
-              )
-              .length,
+          _Filter(label(e.key), GuideFilter.all, kind: 'service', values: e.value.$2),
+          e.value.$3,
         ),
-    ];
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    final g = [
+      for (final e in genres.entries)
+        (
+          _Filter(e.key, GuideFilter.all, kind: 'genre', values: e.value.$1),
+          e.value.$2,
+        ),
+    ]..sort((a, b) => a.$1.label.compareTo(b.$1.label));
+    return (services: s, genres: g);
   }
 
   void _pick(_Filter f) {
+    setState(() => _picked = f);
     if (_vm.filter != f.guide) _vm.setFilter(f.guide);
-    _vm.setChannelFilter(f.channel);
+    if (_vm.channelFilter != null) _vm.setChannelFilter(null);
     _asked.clear();
     _focusedRow = 0;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _askAround(0);
   }
+
+  Widget _sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 22, 0, 10),
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: Color(0xFF7D8D95),
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 2.5,
+      ),
+    ),
+  );
 
   /// Programmes load for the channels near the one in view.
   void _askAround(int index) {
@@ -202,6 +282,7 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
   Widget build(BuildContext context) {
     final channels = _channels;
     final current = _current;
+    final groups = _groups;
     final checked = plexIptvWorkingChannels.isNotEmpty;
     return ColoredBox(
       color: _bg,
@@ -226,11 +307,32 @@ class _PlusOnNowViewState extends State<PlusOnNowView> {
                       ),
                     ),
                   ),
-                  for (final (f, count) in _filters)
+                  _FilterTile(
+                    label: _all.label,
+                    count: _vm.allChannels.length,
+                    selected: current.id == _all.id,
+                    onPressed: () => _pick(_all),
+                  ),
+                  _FilterTile(
+                    label: _favs.label,
+                    count: _vm.allChannels.where((c) => c.isFavorite).length,
+                    selected: current.id == _favs.id,
+                    onPressed: () => _pick(_favs),
+                  ),
+                  if (groups.services.isNotEmpty) _sectionTitle('STREAMING SERVICES'),
+                  for (final (f, count) in groups.services)
                     _FilterTile(
                       label: f.label,
                       count: count,
-                      selected: f.sameAs(current),
+                      selected: current.id == f.id,
+                      onPressed: () => _pick(f),
+                    ),
+                  if (groups.genres.isNotEmpty) _sectionTitle('GENRES'),
+                  for (final (f, count) in groups.genres)
+                    _FilterTile(
+                      label: f.label,
+                      count: count,
+                      selected: current.id == f.id,
                       onPressed: () => _pick(f),
                     ),
                 ],
