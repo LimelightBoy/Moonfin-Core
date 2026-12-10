@@ -7041,9 +7041,9 @@ class _ContentRowsState extends State<_ContentRows>
             child: IgnorePointer(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
+                // Lenny: just the logo, no name, like a TV's own app row.
                 child: PlusServiceLogo(
                   serviceName: '${item.rawData['PlusExternalId']}',
-                  showLabel: true,
                 ),
               ),
             ),

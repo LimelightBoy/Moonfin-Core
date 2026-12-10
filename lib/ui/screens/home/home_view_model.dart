@@ -2156,7 +2156,9 @@ class HomeViewModel extends ChangeNotifier {
                 id: 'service:$name',
                 serverId: 'seerr',
                 rawData: {
-                  'Name': plusServiceLabel(service),
+                  // No name under the tile; the logo says which it is.
+                  'Name': '',
+                  'LennyLabel': plusServiceLabel(service),
                   'Type': 'PlusTile',
                   'PlusExternal': 'service',
                   'PlusExternalId': name,
