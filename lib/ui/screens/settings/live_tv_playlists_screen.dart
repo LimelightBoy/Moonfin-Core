@@ -26,6 +26,7 @@ import '../../../data/services/plus_calendar.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import '../../../data/services/plus_settings_sync.dart';
 import '../../../data/services/plus_look.dart';
+import '../../../data/services/plus_updater.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../theme/app_theme_controller.dart';
 import '../../../preference/preference_constants.dart';
@@ -471,6 +472,15 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 'Live TV. Star a channel to keep it in Favourite Channels on '
                 'the home screen.',
               ),
+            ),
+            _header('Lenny'),
+            ListTile(
+              leading: const Icon(Icons.system_update_rounded),
+              title: const Text('Update Lenny'),
+              subtitle: const Text(
+                'Checks for a newer Lenny and installs it, without Downloader',
+              ),
+              onTap: () => PlusUpdater.run(context),
             ),
             _header('Look and speed'),
             SwitchListTile(

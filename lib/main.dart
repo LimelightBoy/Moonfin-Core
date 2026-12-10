@@ -5,6 +5,7 @@ import 'data/services/plus_settings_sync.dart';
 import 'data/services/plus_startup.dart';
 import 'data/services/plus_look.dart';
 import 'dart:async';
+import 'data/services/plus_updater.dart';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
@@ -890,6 +891,8 @@ void main() async {
   await PlusStartup.init();
   // Lenny: recordings, the pause buffer and reminders.
   unawaited(PlusRecorder.instance.init());
+  // Lenny: the last update's download isn't needed once it's installed.
+  unawaited(PlusUpdater.tidyUp());
   plusListenForReminders();
 
   if (!PlatformDetection.isWeb && PlatformDetection.isWindows) {

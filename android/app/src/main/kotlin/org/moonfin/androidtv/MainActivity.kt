@@ -381,7 +381,6 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             runCatching { window.colorMode = ActivityInfo.COLOR_MODE_HDR }
         }
-        lennyCloseInstallerAfterUpdate()
         // Android 14 and older keep a fullscreen landscape window clear of the
         // camera cutout, which leaves a black strip beside the video. Android
         // 15 draws under it already.
@@ -475,6 +474,12 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
             flutterEngine.dartExecutor.binaryMessenger,
             DeviceStorageHelper.CHANNEL,
         ).setMethodCallHandler(DeviceStorageHelper())
+
+        // Lenny: installs updates Lenny downloaded itself.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            org.moonfin.androidtv.lenny.LennyUpdater.CHANNEL,
+        ).setMethodCallHandler(org.moonfin.androidtv.lenny.LennyUpdater(this))
 
         // Lenny: recordings, the pause buffer and spoken reminders.
         org.moonfin.androidtv.lenny.LennyRecorder.init(this)
@@ -1381,42 +1386,6 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                 dismissRunnable = null
             }
             handler.postDelayed(dismissRunnable!!, DISMISS_DELAY_MS)
-        }
-    }
-
-    /// Lenny: the first time a new version opens, the app it was installed
-    /// with (Downloader, or a file manager) is closed, so it isn't left
-    /// running behind. Android only lets this close apps in the background.
-    private fun lennyCloseInstallerAfterUpdate() {
-        runCatching {
-            val info = packageManager.getPackageInfo(packageName, 0)
-            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                info.longVersionCode
-            } else {
-                @Suppress("DEPRECATION") info.versionCode.toLong()
-            }
-            val prefs = getSharedPreferences("lenny_native", Context.MODE_PRIVATE)
-            val last = prefs.getLong("last_version_code", -1L)
-            if (last == code) return
-            prefs.edit().putLong("last_version_code", code).apply()
-            if (last == -1L) return
-            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val installer = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    packageManager.getInstallSourceInfo(packageName).initiatingPackageName
-                } else {
-                    @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
-                }
-            }.getOrNull()
-            for (pkg in listOfNotNull(
-                installer,
-                "com.esaba.downloader",
-                "com.aftvnews.downloader",
-                "com.google.android.packageinstaller",
-                "com.android.packageinstaller",
-            ).distinct()) {
-                if (pkg != packageName) runCatching { am.killBackgroundProcesses(pkg) }
-            }
         }
     }
 
