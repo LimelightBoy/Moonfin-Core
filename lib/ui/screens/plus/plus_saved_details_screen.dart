@@ -179,6 +179,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
   // Seasons: number to name, and the episodes of the one picked.
   int? _tmdbId;
   String? _trailer;
+  String? _logo;
   int? _tvmazeId;
   List<(int, String)> _seasons = const [];
   int? _season;
@@ -290,6 +291,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     setState(() {
       _tmdbId = id;
       _trailer = trailer;
+      _logo = _img(PlusTmdb.logoPath(d), 'w500');
       _title = '${d['title'] ?? d['name'] ?? saved.title}';
       _year = date.length >= 4 ? int.tryParse(date.substring(0, 4)) : saved.year;
       _backdrop = _img(d['backdrop_path'], 'w1280');
@@ -673,6 +675,29 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Lenny: the title's own logo when TMDB has one.
+              if (_logo != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520, maxHeight: 140),
+                  child: Image.network(
+                    _logo!,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.centerLeft,
+                    semanticLabel: _title,
+                    errorBuilder: (_, _, _) => Text(
+                _title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 44,
+                  fontWeight: FontWeight.w800,
+                  height: 1.05,
+                ),
+              ),
+                  ),
+                )
+              else
               Text(
                 _title,
                 maxLines: 2,

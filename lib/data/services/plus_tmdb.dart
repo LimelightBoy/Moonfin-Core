@@ -415,10 +415,30 @@ class PlusTmdb {
       _get('/${show ? 'tv' : 'movie'}/$id', {
         'language': 'en-GB',
         'include_video_language': 'en,null',
+        'include_image_language': 'en,null',
         'append_to_response': show
-            ? 'credits,external_ids,recommendations,content_ratings,videos'
-            : 'credits,external_ids,recommendations,release_dates,videos',
+            ? 'credits,external_ids,recommendations,content_ratings,videos,images'
+            : 'credits,external_ids,recommendations,release_dates,videos,images',
       });
+
+  /// Lenny: the title's logo in [details] (from [fullDetails]), English
+  /// first, as a PNG path for [imageBase], or null when it has none.
+  static String? logoPath(Map<String, dynamic> details) {
+    final logos = [
+      for (final l in (details['images'] as Map?)?['logos'] as List? ?? const [])
+        if (l is Map && l['file_path'] is String) l,
+    ];
+    if (logos.isEmpty) return null;
+    int score(Map l) =>
+        (l['iso_639_1'] == 'en' ? 2 : l['iso_639_1'] == null ? 1 : 0);
+    logos.sort((a, b) {
+      final s = score(b).compareTo(score(a));
+      if (s != 0) return s;
+      return ((b['vote_average'] as num?) ?? 0).compareTo((a['vote_average'] as num?) ?? 0);
+    });
+    // TMDB serves every logo as a PNG too, which keeps its see-through edges.
+    return '${logos.first['file_path']}'.replaceFirst(RegExp(r'\.svg$'), '.png');
+  }
 
   /// Lenny: the best YouTube trailer in [details] (from [fullDetails]):
   /// an official trailer first, then any trailer, then a teaser.
