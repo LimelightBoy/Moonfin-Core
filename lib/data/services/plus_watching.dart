@@ -13,7 +13,25 @@ class PlusWatchingEntry {
     this.episode,
     this.episodeName,
     this.opened = const [],
+    this.position,
+    this.duration,
+    this.progressEpisode,
   });
+
+  /// How far into the video it got, in seconds, when it played in Lenny's
+  /// own browser, and which episode that was.
+  final int? position;
+  final int? duration;
+  final String? progressEpisode;
+
+  /// Part-way through the last thing opened: started, not near the end.
+  bool get inProgress {
+    final p = position, d = duration;
+    if (p == null || d == null || d < 120) return false;
+    if (progressEpisode != episode) return false;
+    final f = p / d;
+    return f > 0.02 && f < 0.9;
+  }
 
   final String url;
   final DateTime at;
@@ -31,6 +49,9 @@ class PlusWatchingEntry {
     'e': episode,
     'n': episodeName,
     'o': opened,
+    'p': position,
+    'd': duration,
+    'pe': progressEpisode,
   };
 
   static PlusWatchingEntry? fromJson(Object? j) {
@@ -41,6 +62,9 @@ class PlusWatchingEntry {
       episode: j['e'] as String?,
       episodeName: j['n'] as String?,
       opened: [for (final e in j['o'] as List? ?? const []) '$e'],
+      position: (j['p'] as num?)?.toInt(),
+      duration: (j['d'] as num?)?.toInt(),
+      progressEpisode: j['pe'] as String?,
     );
   }
 }
@@ -93,9 +117,40 @@ class PlusWatching {
           ...?old?.opened.where((o) => o != episode),
           ?episode,
         ],
+        // Progress belongs to one episode, so it stays only while that's
+        // still the one being watched.
+        position: old?.progressEpisode == (episode ?? old?.episode) ? old?.position : null,
+        duration: old?.progressEpisode == (episode ?? old?.episode) ? old?.duration : null,
+        progressEpisode: old?.progressEpisode == (episode ?? old?.episode)
+            ? old?.progressEpisode
+            : null,
       ),
     );
     await _write(all.take(40).toList());
+  }
+
+  /// Lenny: how far into [url]'s video it got in Lenny's own browser.
+  static Future<void> progress(
+    String url, {
+    String? episode,
+    required int position,
+    required int duration,
+  }) async {
+    final all = await _read();
+    final i = all.indexWhere((e) => e.url == url);
+    if (i < 0) return;
+    final e = all[i];
+    all[i] = PlusWatchingEntry(
+      url: e.url,
+      at: DateTime.now(),
+      episode: episode ?? e.episode,
+      episodeName: e.episodeName,
+      opened: e.opened,
+      position: position,
+      duration: duration,
+      progressEpisode: episode ?? e.episode,
+    );
+    await _write(all);
   }
 
   static Future<void> remove(String url) async {

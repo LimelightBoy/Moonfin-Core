@@ -340,6 +340,12 @@ class RowDataSource {
           if (!fresh.contains(w)) w,
       ];
       String caption(AggregatedItemLike w) {
+        // Part-way through in Lenny's own browser: how long is left.
+        if (w.entry.inProgress) {
+          final left = ((w.entry.duration! - w.entry.position!) / 60).ceil();
+          final ep = w.entry.episode;
+          return '${ep == null ? '' : '$ep · '}In progress · $left min left';
+        }
         final n = nextUp[w.saved.url];
         if (n == null) return w.entry.episode ?? '';
         if (n.isNew(now)) return 'New ${n.label}';
@@ -360,6 +366,16 @@ class RowDataSource {
                 rawData: {
                   ...item.rawData,
                   if (ep.isNotEmpty) 'Name': '${w.saved.title} · $ep',
+                  // The progress bar, like a Plex title part-watched.
+                  if (w.entry.inProgress) ...{
+                    'RunTimeTicks': w.entry.duration! * 10000000,
+                    'UserData': {
+                      ...?(item.rawData['UserData'] as Map?)?.cast<String, dynamic>(),
+                      'PlaybackPositionTicks': w.entry.position! * 10000000,
+                      'PlayedPercentage': w.entry.position! * 100 / w.entry.duration!,
+                      'Played': false,
+                    },
+                  },
                   'LennyWatching': true,
                   'LennyUrl': w.saved.url,
                 },

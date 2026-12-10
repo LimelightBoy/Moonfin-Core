@@ -55,7 +55,13 @@ Future<void> plusPlaySaved(
     final how = await openPlusStreamingApp(service, saved.title);
     if (how == 'missing' && website && context.mounted) {
       // No app for it on this TV, so the website it came from instead.
-      await PlusWebScreen.open(context, url: saved.url, title: saved.title);
+      await PlusWebScreen.open(
+        context,
+        url: saved.url,
+        title: saved.title,
+        watchKey: saved.url,
+        watchEpisode: episode,
+      );
       return;
     }
     if (how == 'missing') {
@@ -67,7 +73,13 @@ Future<void> plusPlaySaved(
   }
   if (!context.mounted) return;
   if (website) {
-    await PlusWebScreen.open(context, url: saved.url, title: saved.title);
+    await PlusWebScreen.open(
+        context,
+        url: saved.url,
+        title: saved.title,
+        watchKey: saved.url,
+        watchEpisode: episode,
+      );
     return;
   }
   final query = Uri.encodeQueryComponent(
@@ -864,6 +876,12 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
               }),
         );
       }
+      // Lenny: the episode after this one, for the Up next card near the
+      // end, when it has aired.
+      final at = _episodes.indexOf(e);
+      final next = at >= 0 && at + 1 < _episodes.length ? _episodes[at + 1] : null;
+      final nextReady = next != null &&
+          (next.aired == null || !next.aired!.isAfter(DateTime.now()));
       unawaited(
         PlusWebScreen.open(
           context,
@@ -875,6 +893,16 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
             name: e.name,
             aired: e.aired,
           ),
+          watchKey: _isSaved ? saved.url : null,
+          watchEpisode: e.label,
+          nextLabel: nextReady
+              ? '${next.label}${next.name.isEmpty ? '' : ' · ${next.name}'}'
+              : null,
+          onPlayNext: nextReady
+              ? () {
+                  if (mounted) _playEpisode(next);
+                }
+              : null,
         ),
       );
     } else {

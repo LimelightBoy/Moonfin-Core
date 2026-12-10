@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:get_it/get_it.dart';
+
+import '../../../data/services/plus_watching.dart';
+import '../../screensaver/screensaver_controller.dart';
 
 import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
@@ -22,7 +27,21 @@ class PlusWebScreen extends StatefulWidget {
     required this.title,
     this.showVpnChip = false,
     this.findEpisode,
+    this.watchKey,
+    this.watchEpisode,
+    this.nextLabel,
+    this.onPlayNext,
   });
+
+  /// Lenny: the next episode, for the Up next card near the end, and what
+  /// opens it.
+  final String? nextLabel;
+  final VoidCallback? onPlayNext;
+
+  /// Lenny: the saved title this is playing, so how far the video got is
+  /// kept for Continue watching, and the episode it is.
+  final String? watchKey;
+  final String? watchEpisode;
 
   final String url;
   final String title;
@@ -40,6 +59,10 @@ class PlusWebScreen extends StatefulWidget {
     required String title,
     bool showVpnChip = false,
     PlusEpisodeHint? findEpisode,
+    String? watchKey,
+    String? watchEpisode,
+    String? nextLabel,
+    VoidCallback? onPlayNext,
   }) {
     // Lenny: over everything (the top bar and menus too), full screen.
     return Navigator.of(context, rootNavigator: true).push(
@@ -50,6 +73,10 @@ class PlusWebScreen extends StatefulWidget {
           title: title,
           showVpnChip: showVpnChip,
           findEpisode: findEpisode,
+          watchKey: watchKey,
+          watchEpisode: watchEpisode,
+          nextLabel: nextLabel,
+          onPlayNext: onPlayNext,
         ),
       ),
     );
@@ -385,6 +412,149 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   }
 
   InAppWebViewController? _web;
+
+  // Lenny: the video's place, as the page last reported it.
+  int? _videoPos;
+  int? _videoLen;
+  DateTime _lastSaved = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Lenny: every frame, players inside other sites' frames included, sends
+  /// the longest video's place to the page, which hands it to Lenny.
+  static const _progressJs = r'''
+(function(){
+  if (window.__lennyProgress) return; window.__lennyProgress = true;
+  var top = window.top === window;
+  function report(t, d, playing){
+    if (top && window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+      window.flutter_inappwebview.callHandler('lennyVideo', t, d, playing);
+    } else {
+      try { window.top.postMessage({lennyVideo: [t, d, playing]}, '*'); } catch(e) {}
+    }
+  }
+  if (top) window.addEventListener('message', function(e){
+    var v = e.data && e.data.lennyVideo;
+    if (v && v.length === 3) report(v[0], v[1], v[2]);
+  });
+  setInterval(function(){
+    var best = null;
+    document.querySelectorAll('video').forEach(function(v){
+      if (isFinite(v.duration) && v.duration > 120 && (!best || v.duration > best.duration)) best = v;
+    });
+    if (best && best.currentTime > 5) report(Math.floor(best.currentTime), Math.floor(best.duration), !best.paused && !best.ended);
+  }, 5000);
+})();
+''';
+
+  // Lenny: the Up next card, like the one after a Plex episode.
+  bool _upNextShown = false;
+  bool _upNextDismissed = false;
+  int _upNextCount = 15;
+  Timer? _upNextTimer;
+  final _upNextFocus = FocusNode(debugLabel: 'lenny-up-next');
+
+  void _checkUpNext() {
+    if (widget.onPlayNext == null || _upNextShown || _upNextDismissed) return;
+    final pos = _videoPos, len = _videoLen;
+    if (pos == null || len == null || len < 300) return;
+    // The last 40 seconds, or the last 4% for credits on a long episode.
+    final left = len - pos;
+    if (left > 40 && pos / len < 0.96) return;
+    if (!mounted) return;
+    setState(() {
+      _upNextShown = true;
+      _upNextCount = 15;
+    });
+    _upNextFocus.requestFocus();
+    _upNextTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      if (_upNextCount <= 1) {
+        t.cancel();
+        _playNext();
+      } else {
+        setState(() => _upNextCount--);
+      }
+    });
+  }
+
+  void _dismissUpNext() {
+    _upNextTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _upNextShown = false;
+      _upNextDismissed = true;
+    });
+    _focus.requestFocus();
+  }
+
+  void _playNext() {
+    _upNextTimer?.cancel();
+    final next = widget.onPlayNext;
+    unawaited(_saveProgress());
+    Navigator.of(context).maybePop();
+    if (next != null) Future<void>.delayed(const Duration(milliseconds: 300), next);
+  }
+
+  Widget _upNextCard() => Positioned(
+    right: 40,
+    bottom: 40,
+    child: Material(
+      color: const Color(0xEE15121C),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'UP NEXT',
+              style: TextStyle(color: Colors.white60, fontSize: 13, letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Text(
+                widget.nextLabel ?? 'Next episode',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FilledButton.icon(
+                  focusNode: _upNextFocus,
+                  onPressed: _playNext,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text('Play now ($_upNextCount)'),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  onPressed: _dismissUpNext,
+                  child: const Text('Keep watching'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _saveProgress({bool force = true}) async {
+    final key = widget.watchKey, pos = _videoPos, len = _videoLen;
+    if (key == null || pos == null || len == null) return;
+    if (!force && DateTime.now().difference(_lastSaved) < const Duration(seconds: 30)) return;
+    _lastSaved = DateTime.now();
+    await PlusWatching.progress(
+      key,
+      episode: widget.watchEpisode,
+      position: pos,
+      duration: len,
+    );
+  }
   final _focus = FocusNode(debugLabel: 'lenny-web');
   Offset _pointer = const Offset(400, 300);
   double _step = 18;
@@ -399,10 +569,21 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     _hideBarSoon();
     SystemUi.hold(this);
     unawaited(_loadMode());
+    // Lenny: no screensaver while a website is open; its video can't be
+    // seen from here in every player, so the whole visit counts.
+    if (GetIt.instance.isRegistered<ScreensaverController>()) {
+      GetIt.instance<ScreensaverController>().setPlaybackActive(true);
+    }
   }
 
   @override
   void dispose() {
+    if (GetIt.instance.isRegistered<ScreensaverController>()) {
+      GetIt.instance<ScreensaverController>().setPlaybackActive(false);
+    }
+    unawaited(_saveProgress());
+    _upNextTimer?.cancel();
+    _upNextFocus.dispose();
     SystemUi.release(this);
     _barTimer?.cancel();
     _focus.dispose();
@@ -512,6 +693,16 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // Lenny: while Up next is showing, its buttons take the keys; Back
+    // keeps watching.
+    if (_upNextShown) {
+      final k = event.logicalKey;
+      if (k == LogicalKeyboardKey.goBack || k == LogicalKeyboardKey.escape) {
+        _dismissUpNext();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (plusIsGreenKey(event)) {
       unawaited(_saveThis());
       return KeyEventResult.handled;
@@ -672,7 +863,28 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                         resources: request.resources,
                         action: PermissionResponseAction.GRANT,
                       ),
-                  onWebViewCreated: (c) => _web = c,
+                  initialUserScripts: UnmodifiableListView([
+                    UserScript(
+                      source: _progressJs,
+                      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                      forMainFrameOnly: false,
+                    ),
+                  ]),
+                  onWebViewCreated: (c) {
+                    _web = c;
+                    c.addJavaScriptHandler(
+                      handlerName: 'lennyVideo',
+                      callback: (args) {
+                        if (args.length >= 2 && args[0] is num && args[1] is num) {
+                          _videoPos = (args[0] as num).toInt();
+                          _videoLen = (args[1] as num).toInt();
+                          unawaited(_saveProgress(force: false));
+                          _checkUpNext();
+                        }
+                        return null;
+                      },
+                    );
+                  },
                   onLoadStop: (_, _) {
                     unawaited(_lennyFindEpisode());
                     unawaited(_lennyKeepLogo());
@@ -754,6 +966,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                   ),
                 ),
               ),
+              // Lenny: Up next, over the page near the end of an episode.
+              if (_upNextShown) _upNextCard(),
             ],
           ),
         ),
