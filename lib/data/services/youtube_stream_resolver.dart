@@ -167,6 +167,11 @@ class YouTubeStreamResolver {
     );
   }
 
+  /// Lenny: the top YouTube hit for [title]'s theme tune or opening
+  /// titles, as a video id, for a show with no Plex theme tune.
+  static Future<String?> searchThemeSong(String title, {int? year}) =>
+      _searchVideoId([title, ?year, 'theme song opening'].join(' '));
+
   static Future<String?> _searchVideoId(String query) async {
     try {
       final response = await _dio

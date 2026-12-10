@@ -11,6 +11,7 @@ import '../../../data/services/plus_tmdb.dart';
 import '../../../data/services/theme_music_service.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import 'plus_web_screen.dart';
+import '../../../data/services/youtube_stream_resolver.dart';
 import '../playback/trailer_player_screen.dart';
 import '../../../data/services/plus_watching.dart';
 
@@ -336,7 +337,19 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         }
       }
     });
-    if (show) _playTheme(tvdb);
+    if (show) {
+      String? opening;
+      for (final v in (d['videos'] as Map?)?['results'] as List? ?? const []) {
+        if (v is Map &&
+            v['site'] == 'YouTube' &&
+            (v['type'] == 'Opening Credits' ||
+                '${v['name'] ?? ''}'.toLowerCase().contains('theme'))) {
+          opening = '${v['key']}';
+          break;
+        }
+      }
+      _playTheme(tvdb, opening: opening);
+    }
     return true;
   }
 
@@ -394,15 +407,36 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     _playTheme(tvdb);
   }
 
-  /// Plex's theme tune collection, by the show's TheTVDB number.
-  void _playTheme(int? tvdb) {
-    if (tvdb == null || tvdb <= 0) return;
-    unawaited(
-      _theme?.playForUrl(
-        'lennysaved:${widget.url}',
-        'https://tvthemes.plexapp.com/$tvdb.mp3',
-      ),
-    );
+  /// Plex's theme tune collection, by the show's TheTVDB number. Shows it
+  /// doesn't have, which is most streaming originals, play their opening
+  /// titles from YouTube instead: TMDB's own link first, else a search.
+  void _playTheme(int? tvdb, {String? opening}) {
+    unawaited(() async {
+      final key = 'lennysaved:${widget.url}';
+      if (tvdb != null && tvdb > 0) {
+        final url = 'https://tvthemes.plexapp.com/$tvdb.mp3';
+        try {
+          final r = await Dio().head<void>(
+            url,
+            options: Options(
+              sendTimeout: const Duration(seconds: 6),
+              receiveTimeout: const Duration(seconds: 6),
+              validateStatus: (_) => true,
+            ),
+          );
+          if ((r.statusCode ?? 0) < 400) {
+            if (mounted) await _theme?.playForUrl(key, url);
+            return;
+          }
+        } catch (_) {}
+      }
+      final videoId = opening ??
+          await YouTubeStreamResolver.searchThemeSong(_title, year: _year);
+      if (videoId == null || !mounted) return;
+      final stream = await YouTubeStreamResolver.resolve(videoId);
+      if (stream == null || !mounted) return;
+      await _theme?.playForUrl(key, stream.url);
+    }());
   }
 
   Future<void> _pickSeason(int number) async {
