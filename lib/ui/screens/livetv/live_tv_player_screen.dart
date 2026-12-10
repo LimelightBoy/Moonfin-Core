@@ -1522,7 +1522,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_canRewind) ...[_tvSkipForwardFocus, _tvJumpToLiveFocus],
     _tvChannelsFocus,
     _tvGuideFocus,
-    if (_lennyTvButtons) ...[_tvSplitFocus, _tvPipFocus, _tvNasRecordFocus, _tvAboutFocus],
+    if (_lennyTvButtons) ...[_tvSplitFocus, _tvNasRecordFocus, _tvAboutFocus],
     if (_streamsOfType('Audio').length > 1) _tvAudioFocus,
     if (_hasSubtitleChoices) _tvSubtitleFocus,
     _tvBitrateFocus,
@@ -3021,13 +3021,6 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                 _hideTimer?.cancel();
                 unawaited(showPlusSplitScreenMenu(context));
               },
-            ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            _buildOverlayControlButton(
-              focusNode: _tvPipFocus,
-              icon: Icons.picture_in_picture_alt_rounded,
-              tooltip: 'Picture in picture',
-              onPressed: () => unawaited(_pipService.enterNow()),
             ),
             const SizedBox(width: AppSpacing.spaceSm),
             _buildOverlayControlButton(

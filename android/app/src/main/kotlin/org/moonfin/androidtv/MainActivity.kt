@@ -1349,6 +1349,9 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
             android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE,
         )
         if (!pipEnabled) return false
+        // Lenny: never on a TV. The guide's small player is the only
+        // minimised view there.
+        if (isTvDevice() == true) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (!hasPiPFeature) return false
         if (isInPictureInPictureMode) return true

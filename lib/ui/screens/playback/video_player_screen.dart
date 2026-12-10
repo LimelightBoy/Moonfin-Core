@@ -6778,19 +6778,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               extent: secondaryExtent,
               tooltip: 'Split screen',
             ),
+          // Lenny: no picture-in-picture on TVs; the guide's own small
+          // player is the only minimised view.
           if (shows(OsdButton.pictureInPicture) &&
-              PlatformDetection.isAndroid &&
-              PlatformDetection.isTV)
-            OsdButton.pictureInPicture: _controlButton(
-              Icons.picture_in_picture_alt_rounded,
-              onPressed: () {
-                unawaited(_pipService.enterNow());
-              },
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: 'Picture in picture',
-            )
-          else if (shows(OsdButton.pictureInPicture) &&
+              !PlatformDetection.isTV &&
               !_castOwnsTransport &&
               (_activeHtmlVideoBackend?.supportsPictureInPicture ?? false))
             OsdButton.pictureInPicture: _controlButton(
