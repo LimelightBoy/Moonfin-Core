@@ -13,6 +13,7 @@ import '../../screensaver/screensaver_controller.dart';
 import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../widgets/plus/plus_split_screen.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../../data/services/plus_websites.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -712,6 +713,13 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       return KeyEventResult.handled;
     }
     final key = event.logicalKey;
+    // Lenny: blue, or the Menu button, opens split screen with an HDMI
+    // input beside the website.
+    if (key == LogicalKeyboardKey.colorF3Blue ||
+        key == LogicalKeyboardKey.contextMenu) {
+      unawaited(showPlusSplitScreenMenu(context));
+      return KeyEventResult.handled;
+    }
     // Lenny: yellow switches between moving like an app and the cursor.
     if (key == LogicalKeyboardKey.colorF2Yellow ||
         key == LogicalKeyboardKey.f3 ||
@@ -940,23 +948,62 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                     duration: const Duration(milliseconds: 250),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${widget.title}  ·  Arrows move, OK clicks, '
+                              'Channel up/down scrolls, Back goes back  ·  '
+                              'Green saves to Lenny, Red removes',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
+                        ),
+                        const SizedBox(width: 12),
+                        // Lenny: the split screen button.
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.7),
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
-                            '${widget.title}  ·  Arrows move, OK clicks, '
-                            'Channel up/down scrolls, Back goes back  ·  '
-                            'Green saves to Lenny, Red removes',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 12,
+                                height: 12,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF2F7BFF),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                PlusSplitScreen.instance.active
+                                    ? Icons.vertical_split
+                                    : Icons.vertical_split_outlined,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              const Text(
+                                'Split screen',
+                                style: TextStyle(color: Colors.white, fontSize: 13),
+                              ),
+                            ],
                           ),
                         ),
                         const Spacer(),
