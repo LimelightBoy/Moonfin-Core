@@ -107,10 +107,12 @@ if(!window.__lenny){window.__lenny=(function(){
  st.textContent='.__lennyf{outline:4px solid #fff !important;outline-offset:3px !important;box-shadow:0 0 0 8px rgba(0,0,0,.5),0 0 24px rgba(255,255,255,.65) !important;border-radius:6px;}';
  (document.head||document.documentElement).appendChild(st);
  function vis(e){var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&s.opacity!='0';}
- function items(){var q='a[href],button,input,select,textarea,video,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"]),iframe';
+ var cache=null,cacheAt=0;
+ function items(){var now=Date.now();if(cache&&now-cacheAt<700)return cache;var q='a[href],button,input,select,textarea,video,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"]),iframe';
   var all=[].slice.call(document.querySelectorAll(q)).filter(vis);
-  return all.filter(function(e){for(var p=e.parentElement;p;p=p.parentElement){if(all.indexOf(p)>=0&&p.tagName!='BODY')return false;}return true;});}
- function set(e){if(cur)cur.classList.remove('__lennyf');cur=e;if(!e)return;e.classList.add('__lennyf');var r=e.getBoundingClientRect(),m=Math.min(120,innerHeight*0.15);if(r.top<m||r.bottom>innerHeight-m){var y=r.top<m?r.top-m:r.bottom-(innerHeight-m);window.scrollBy({top:y,behavior:'smooth'});}if(r.left<0||r.right>innerWidth){e.scrollIntoView({block:'nearest',inline:'nearest'});}}
+  var set1=new Set(all);
+  cache=all.filter(function(e){for(var p=e.parentElement;p;p=p.parentElement){if(set1.has(p)&&p.tagName!='BODY')return false;}return true;});cacheAt=now;return cache;}
+ function set(e){if(cur)cur.classList.remove('__lennyf');cur=e;if(!e)return;e.classList.add('__lennyf');var r=e.getBoundingClientRect(),m=Math.min(120,innerHeight*0.15);if(r.top<m||r.bottom>innerHeight-m){var y=r.top<m?r.top-m:r.bottom-(innerHeight-m);window.scrollBy({top:y,behavior:'instant'});cacheAt=0;}if(r.left<0||r.right>innerWidth){e.scrollIntoView({block:'nearest',inline:'nearest'});cacheAt=0;}}
  function ok(){return cur&&document.contains(cur)&&vis(cur);}
  function first(){var vh=innerHeight,best=null,bd=1e12;items().forEach(function(e){var r=e.getBoundingClientRect();if(r.bottom<0||r.top>vh)return;var d=Math.max(0,r.top)*3+r.left;if(d<bd){bd=d;best=e;}});return best||items()[0]||null;}
  function move(dir){if(!ok()){set(first());return cur?'ok':'none';}
@@ -208,13 +210,28 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
 
   /// Sends a key to the page's own navigation; at the top or bottom of the
   /// page with nothing further that way, the page scrolls instead.
+  // Lenny: a press that arrives while the last is still going is kept and
+  // sent straight after, instead of being lost; held arrows don't pile up
+  // more than one behind.
+  String? _appQueued;
+
   Future<void> _appKey(String key) async {
-    if (_appBusy) return;
+    if (_appBusy) {
+      _appQueued = key;
+      return;
+    }
     _appBusy = true;
     try {
-      final r = await _web?.evaluateJavascript(
-        source: '$_lennyNavJs window.__lenny.key(${jsonEncode(key)});',
+      // The page keeps the navigator once it has it, so most presses only
+      // send the key.
+      var r = await _web?.evaluateJavascript(
+        source: 'window.__lenny?window.__lenny.key(${jsonEncode(key)}):"__load"',
       );
+      if (r == '__load') {
+        r = await _web?.evaluateJavascript(
+          source: '$_lennyNavJs window.__lenny.key(${jsonEncode(key)});',
+        );
+      }
       // Lenny: a box inside another site's frame, like "Verify you are
       // human", only takes a real press, so Lenny presses the screen there.
       if (r is String && r.startsWith('tap:')) {
@@ -237,6 +254,9 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     } catch (_) {
     } finally {
       _appBusy = false;
+      final next = _appQueued;
+      _appQueued = null;
+      if (next != null) unawaited(_appKey(next));
     }
   }
 
