@@ -1885,6 +1885,25 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                   focusNode: _lennyCollectionsFocus,
                   padding: gridPadding,
                   onUp: _lennyFocusAboveRow,
+                  // Lenny: the highlighted collection's name and picture at
+                  // the top, the same as a film's.
+                  onFocused: (c) {
+                    _vm.setFocusedItem(
+                      AggregatedItem(
+                        id: 'lennycollection:${c.id}',
+                        serverId: 'lenny',
+                        rawData: {
+                          'Id': 'lennycollection:${c.id}',
+                          'Name': c.name,
+                          'Type': 'BoxSet',
+                          'ChildCount': c.films.length,
+                          'Overview': ?c.overview,
+                        },
+                      ),
+                    );
+                    final art = c.backdrop;
+                    if (art != null) _backgroundService.setBackgroundUrl(art);
+                  },
                   onDown: () {
                     if (_vm.items.isNotEmpty) {
                       getGridItemFocusNode(0).requestFocus();

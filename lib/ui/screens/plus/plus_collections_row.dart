@@ -18,6 +18,7 @@ class PlusCollectionsRow extends StatefulWidget {
     required this.onUp,
     required this.onDown,
     required this.padding,
+    this.onFocused,
   });
 
   static const height = 300.0;
@@ -29,6 +30,10 @@ class PlusCollectionsRow extends StatefulWidget {
   final VoidCallback onUp;
   final VoidCallback onDown;
   final double padding;
+
+  /// Lenny: tells the screen which collection is highlighted, so its name
+  /// shows at the top like a film's.
+  final void Function(PlusCollection collection)? onFocused;
 
   @override
   State<PlusCollectionsRow> createState() => _PlusCollectionsRowState();
@@ -67,7 +72,10 @@ class _PlusCollectionsRowState extends State<PlusCollectionsRow> {
               itemBuilder: (context, i) => _CollectionTile(
                 collection: list[i],
                 focusNode: i == _last ? widget.focusNode : null,
-                onFocus: () => _last = i,
+                onFocus: () {
+                  _last = i;
+                  widget.onFocused?.call(list[i]);
+                },
                 onUp: widget.onUp,
                 onDown: widget.onDown,
                 onOpen: () => unawaited(
