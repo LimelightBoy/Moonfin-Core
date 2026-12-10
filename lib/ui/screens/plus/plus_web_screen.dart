@@ -449,10 +449,48 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       try { window.top.postMessage({lennyVideo: [t, d, playing]}, '*'); } catch(e) {}
     }
   }
+  // Lenny: the player, a big video here or the frame another site's video
+  // plays in, stays pinned to the screen so the page can't slide away.
+  var playerFrame = null;
   if (top) window.addEventListener('message', function(e){
     var v = e.data && e.data.lennyVideo;
-    if (v && v.length === 3) report(v[0], v[1], v[2]);
+    if (v && v.length === 3) {
+      report(v[0], v[1], v[2]);
+      document.querySelectorAll('iframe').forEach(function(f){
+        try { if (f.contentWindow === e.source) playerFrame = f; } catch(x) {}
+      });
+    }
   });
+  function player(){
+    var area = innerWidth * innerHeight, best = null, bestA = 0;
+    document.querySelectorAll('video').forEach(function(v){
+      var r = v.getBoundingClientRect(), a = r.width * r.height;
+      if (a > area * 0.45 && a > bestA) { best = v; bestA = a; }
+    });
+    if (!best && playerFrame && document.contains(playerFrame)) {
+      var r = playerFrame.getBoundingClientRect();
+      if (r.width * r.height > area * 0.45) best = playerFrame;
+    }
+    return best;
+  }
+  var pinY = null;
+  function pin(){
+    var p = player();
+    if (!p) { pinY = null; window.__lennyPinned = false; return; }
+    window.__lennyPinned = true;
+    var r = p.getBoundingClientRect();
+    if (pinY === null) {
+      // Line the player's top up with the screen's, or the page's top when
+      // the player starts nearer than that.
+      pinY = Math.max(0, Math.round(window.scrollY + r.top));
+      if (r.height < innerHeight) pinY = Math.max(0, Math.round(window.scrollY + r.top - (innerHeight - r.height) / 2));
+    }
+    if (Math.abs(window.scrollY - pinY) > 2 || window.scrollX !== 0) window.scrollTo(0, pinY);
+  }
+  if (top) {
+    window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
+    setInterval(pin, 1000);
+  }
   setInterval(function(){
     var best = null;
     document.querySelectorAll('video').forEach(function(v){
@@ -616,7 +654,10 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   }
 
   Future<void> _scroll(double dx, double dy) async {
-    await _web?.evaluateJavascript(source: 'window.scrollBy($dx,$dy);');
+    // Not while a video is pinned to the screen.
+    await _web?.evaluateJavascript(
+      source: 'if(!window.__lennyPinned){window.scrollBy($dx,$dy);}',
+    );
   }
 
   final _webKey = GlobalKey(debugLabel: 'lenny-webview');
