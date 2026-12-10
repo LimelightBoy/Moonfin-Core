@@ -15,7 +15,11 @@ class PlusNextEpisode {
     this.name,
     this.airs,
     this.still,
+    this.overview,
   });
+
+  /// What the episode is about, when TMDB has it.
+  final String? overview;
 
   /// A picture from the episode, when TMDB has one.
   final String? still;
@@ -44,6 +48,7 @@ class PlusNextEpisode {
     'n': name,
     'a': airs?.millisecondsSinceEpoch,
     't': still,
+    'o': overview,
   };
 
   static PlusNextEpisode? fromJson(Object? j) {
@@ -56,6 +61,7 @@ class PlusNextEpisode {
           ? DateTime.fromMillisecondsSinceEpoch((j['a'] as num).toInt())
           : null,
       still: j['t'] as String?,
+      overview: j['o'] as String?,
     );
   }
 }
@@ -66,7 +72,7 @@ class PlusNextEpisode {
 class PlusNextUp {
   PlusNextUp._();
 
-  static const _key = 'lenny_saved_next_up';
+  static const _key = 'lenny_saved_next_up_v2';
   static const _keep = Duration(hours: 6);
   static Map<String, ({DateTime at, PlusNextEpisode? next})>? _cache;
   static final _running = <String, Future<PlusNextEpisode?>>{};
@@ -146,6 +152,9 @@ class PlusNextUp {
     return out;
   }
 
+  static String? _text(Object? t) =>
+      t is String && t.trim().isNotEmpty ? t.trim() : null;
+
   static String? _still(Object? p) =>
       p is String && p.isNotEmpty ? '${PlusTmdb.imageBase}w780$p' : null;
 
@@ -184,6 +193,7 @@ class PlusNextUp {
             name: e['name'] as String?,
             airs: _date(e['air_date']),
             still: _still(e['still_path']),
+            overview: _text(e['overview']),
           );
         }
       }
@@ -203,6 +213,7 @@ class PlusNextUp {
         name: next['name'] as String?,
         airs: _date(next['air_date']),
         still: _still(next['still_path']),
+        overview: _text(next['overview']),
       );
     }
     return null;

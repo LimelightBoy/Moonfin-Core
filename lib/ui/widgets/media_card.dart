@@ -862,6 +862,11 @@ class _CardImage extends StatelessWidget {
                                       itemType == 'Studio')
                                   ? BoxFit.contain
                                   : BoxFit.cover,
+                              // Lenny: TMDB pictures (saved titles) are cut
+                              // from near the top, where the faces are.
+                              alignment: imageUrl!.contains('image.tmdb.org')
+                                  ? const Alignment(0, -0.75)
+                                  : Alignment.center,
                               fadeInDuration: Duration.zero,
                               maxWidth: MediaCard.decodeMaxWidthFor(
                                 imageSourceAspectRatio ?? aspectRatio,

@@ -419,6 +419,11 @@ class RowDataSource {
                   // The episode's own picture when there's one to show,
                   // else the show's or film's backdrop.
                   'LennyThumb': ?thumb,
+                  // The episode's synopsis, shown like your own shows'.
+                  if (!w.entry.inProgress && nextUp[w.saved.url]?.overview != null) ...{
+                    'Overview': nextUp[w.saved.url]!.overview,
+                    'EpisodeTitle': ?nextUp[w.saved.url]!.name,
+                  },
                   'LennyWatching': true,
                   'LennyUrl': w.saved.url,
                 },
