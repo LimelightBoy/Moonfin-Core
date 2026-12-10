@@ -368,6 +368,22 @@ class RowDataSource {
         for (final w in watching)
           if (!front.contains(w)) w,
       ];
+      // The line under the episode on a highlighted tile: when it aired or
+      // airs, and where it's watched.
+      String meta(AggregatedItemLike w) {
+        final n = nextUp[w.saved.url];
+        final parts = <String>[];
+        if (!w.entry.inProgress && n?.airs != null) {
+          final when = _lennyDay(n!.airs!, now);
+          parts.add(n.aired(now)
+              ? 'Aired ${when.replaceFirst('on ', '')}'
+              : 'Airs ${when.replaceFirst('on ', '')}');
+        }
+        final where = w.saved.service ?? Uri.tryParse(w.saved.url)?.host.replaceFirst('www.', '');
+        if (where != null && where.isNotEmpty) parts.add(where);
+        return parts.join(' • ');
+      }
+
       // The date the row sorts on: a front tile's is pushed ahead of
       // everything, keeping their order; the rest use when they were opened.
       String playedDate(AggregatedItemLike w) {
@@ -427,6 +443,7 @@ class RowDataSource {
                   // The episode's own picture when there's one to show,
                   // else the show's or film's backdrop.
                   'LennyThumb': ?thumb,
+                  'LennyMeta': meta(w),
                   // The episode's synopsis, shown like your own shows'.
                   if (!w.entry.inProgress && nextUp[w.saved.url]?.overview != null) ...{
                     'Overview': nextUp[w.saved.url]!.overview,

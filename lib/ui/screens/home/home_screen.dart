@@ -6261,6 +6261,47 @@ class _ContentRowsState extends State<_ContentRows>
                   : item.name;
               cardSubtitleWidget = null;
             }
+          } else if (isRowsV2 &&
+              effectiveV2Focused &&
+              item.rawData['LennyWatching'] == true) {
+            // Lenny: a saved show's tile opens out like an episode's: the
+            // episode line, then when it aired and where it's from, so its
+            // synopsis sits underneath in the same place.
+            cardTitle = item.name;
+            cardSubtitle = null;
+            final episode = (item.rawData['Subtitle'] as String?) ?? '';
+            final episodeName = item.rawData['EpisodeTitle'] as String?;
+            final row2Text = [
+              if (episode.isNotEmpty) episode,
+              if (episodeName != null && episodeName.isNotEmpty) episodeName,
+            ].join(' - ');
+            final row3Text = (item.rawData['LennyMeta'] as String?) ?? '';
+            final baseTextStyle =
+                Theme.of(context).textTheme.bodySmall ??
+                const TextStyle(fontSize: 12);
+            final subtitleStyle = baseTextStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(180),
+              shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
+            );
+            cardSubtitleWidget = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  row2Text.isEmpty ? ' ' : row2Text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: subtitleStyle,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  row3Text.isEmpty ? ' ' : row3Text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: subtitleStyle,
+                ),
+              ],
+            );
           } else if (isRowsV2 && item.type == 'Season') {
             cardTitle = item.seriesName ?? item.name;
             cardSubtitle = item.name;
