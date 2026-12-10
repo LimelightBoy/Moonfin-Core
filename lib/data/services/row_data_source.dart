@@ -346,15 +346,37 @@ class RowDataSource {
       if (watching.isEmpty) return row;
       // A new episode, aired in the last five days and not opened yet,
       // goes to the front, newest first. The rest keep their order.
+      // Tiles with something to say jump to the front: a new episode
+      // (newest first), then one part-watched, then one with an air date
+      // coming up (soonest first). The rest sit among your other titles by
+      // when they were last opened.
       final fresh = [
         for (final w in watching)
-          if (nextUp[w.saved.url]?.isNew(now) ?? false) w,
+          if (!w.entry.inProgress && (nextUp[w.saved.url]?.isNew(now) ?? false)) w,
       ]..sort((a, b) => nextUp[b.saved.url]!.airs!.compareTo(nextUp[a.saved.url]!.airs!));
-      final ordered = [
-        ...fresh,
+      final partway = [
         for (final w in watching)
-          if (!fresh.contains(w)) w,
+          if (w.entry.inProgress) w,
       ];
+      final coming = [
+        for (final w in watching)
+          if (!w.entry.inProgress && (nextUp[w.saved.url]?.upcoming(now) ?? false)) w,
+      ]..sort((a, b) => nextUp[a.saved.url]!.airs!.compareTo(nextUp[b.saved.url]!.airs!));
+      final front = [...fresh, ...partway, ...coming];
+      final ordered = [
+        ...front,
+        for (final w in watching)
+          if (!front.contains(w)) w,
+      ];
+      // The date the row sorts on: a front tile's is pushed ahead of
+      // everything, keeping their order; the rest use when they were opened.
+      String playedDate(AggregatedItemLike w) {
+        final rank = front.indexOf(w);
+        final when = rank < 0
+            ? w.entry.at
+            : now.add(Duration(days: 3650 - rank));
+        return when.toUtc().toIso8601String();
+      }
       String caption(AggregatedItemLike w) {
         // Part-way through in Lenny's own browser: how long is left.
         if (w.entry.inProgress) {
@@ -370,8 +392,7 @@ class RowDataSource {
         return '${n.label} coming soon';
       }
 
-      return row.copyWith(
-        items: [
+      final mine = [
           for (final w in ordered)
             () {
               final item = w.saved.toItem();
@@ -384,11 +405,12 @@ class RowDataSource {
                 rawData: {
                   ...item.rawData,
                   if (ep.isNotEmpty) 'Name': '${w.saved.title} · $ep',
-                  // The progress bar, like a Plex title part-watched.
-                  if (w.entry.inProgress) ...{
-                    'RunTimeTicks': w.entry.duration! * 10000000,
-                    'UserData': {
-                      ...?(item.rawData['UserData'] as Map?)?.cast<String, dynamic>(),
+                  if (w.entry.inProgress) 'RunTimeTicks': w.entry.duration! * 10000000,
+                  'UserData': {
+                    ...?(item.rawData['UserData'] as Map?)?.cast<String, dynamic>(),
+                    'LastPlayedDate': playedDate(w),
+                    // The progress bar, like a Plex title part-watched.
+                    if (w.entry.inProgress) ...{
                       'PlaybackPositionTicks': w.entry.position! * 10000000,
                       'PlayedPercentage': w.entry.position! * 100 / w.entry.duration!,
                       'Played': false,
@@ -402,9 +424,19 @@ class RowDataSource {
                 },
               );
             }(),
-          ...row.items,
-        ],
-      );
+      ];
+      // Saved tiles sit among the server's titles by date, newest first,
+      // with ties kept in the order they came.
+      final all2 = [...mine, ...row.items];
+      final order = Map<AggregatedItem, int>.identity();
+      for (var i = 0; i < all2.length; i++) {
+        order[all2[i]] = i;
+      }
+      all2.sort((a, b) {
+        final c = _lastPlayedOf(b).compareTo(_lastPlayedOf(a));
+        return c != 0 ? c : order[a]!.compareTo(order[b]!);
+      });
+      return row.copyWith(items: all2);
     } catch (_) {
       return row;
     }
