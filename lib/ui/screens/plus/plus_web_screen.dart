@@ -509,14 +509,71 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     }
     if (Math.abs(window.scrollY - pinY) > 2 || window.scrollX !== 0) window.scrollTo(0, pinY);
   }
-  if (top) {
-    document.addEventListener('play', function(){ window.__lennyFree = false; pinY = null; }, true);
-    window.addEventListener('message', function(e){
-      if (e.data && e.data.lennyVideo && e.data.lennyVideo[2]) window.__lennyFree = false;
-    });
-    window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
-    setInterval(pin, 1000);
+  // Every frame pins its own page, so a player inside another site's frame
+  // can't slide either when its menus open.
+  document.addEventListener('play', function(){ window.__lennyFree = false; pinY = null; }, true);
+  if (top) window.addEventListener('message', function(e){
+    if (e.data && e.data.lennyVideo && e.data.lennyVideo[2]) window.__lennyFree = false;
+  });
+  window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
+  setInterval(pin, 1000);
+
+  // Lenny's own full screen: when a player asks for full screen, the player
+  // (and the frame it sits in) is stretched over the whole page and held
+  // there, so the picture can't move. Its full-screen button again undoes it.
+  var FULL = ';position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;z-index:2147483647!important;background:#000!important';
+  function stretch(el){
+    if (!el || el.__lennyFull) return;
+    el.__lennyFull = true; el.__lennyStyle = el.getAttribute('style');
+    el.setAttribute('style', (el.__lennyStyle || '') + FULL);
   }
+  function unstretch(el){
+    if (!el || !el.__lennyFull) return;
+    el.__lennyFull = false;
+    if (el.__lennyStyle == null) el.removeAttribute('style'); else el.setAttribute('style', el.__lennyStyle);
+  }
+  var fullEl = null;
+  function changed(el){
+    try { document.dispatchEvent(new Event('fullscreenchange', {bubbles: true})); } catch(x) {}
+    try { document.dispatchEvent(new Event('webkitfullscreenchange', {bubbles: true})); } catch(x) {}
+    try { if (el) el.dispatchEvent(new Event('fullscreenchange', {bubbles: true})); } catch(x) {}
+  }
+  function enter(){
+    var el = this; if (fullEl && fullEl !== el) unstretch(fullEl);
+    fullEl = el; stretch(el); document.documentElement.style.overflow = 'hidden';
+    if (!top) { try { window.top.postMessage({lennyFull: true}, '*'); } catch(x) {} }
+    pinY = null; changed(el); return Promise.resolve();
+  }
+  function leave(){
+    var el = fullEl; fullEl = null; unstretch(el); document.documentElement.style.overflow = '';
+    if (!top) { try { window.top.postMessage({lennyFull: false}, '*'); } catch(x) {} }
+    changed(el); return Promise.resolve();
+  }
+  try {
+    Element.prototype.requestFullscreen = enter;
+    Element.prototype.webkitRequestFullscreen = enter;
+    Element.prototype.webkitRequestFullScreen = enter;
+    HTMLVideoElement.prototype.webkitEnterFullscreen = enter;
+    Document.prototype.exitFullscreen = leave;
+    Document.prototype.webkitExitFullscreen = leave;
+    Document.prototype.webkitCancelFullScreen = leave;
+    ['fullscreenElement','webkitFullscreenElement','webkitCurrentFullScreenElement'].forEach(function(k){
+      Object.defineProperty(Document.prototype, k, {configurable: true, get: function(){ return fullEl; }});
+    });
+    ['fullscreenEnabled','webkitFullscreenEnabled'].forEach(function(k){
+      Object.defineProperty(Document.prototype, k, {configurable: true, get: function(){ return true; }});
+    });
+  } catch(x) {}
+  if (top) window.addEventListener('message', function(e){
+    if (!e.data || typeof e.data.lennyFull !== 'boolean') return;
+    document.querySelectorAll('iframe').forEach(function(f){
+      try {
+        if (f.contentWindow !== e.source) return;
+        if (e.data.lennyFull) { stretch(f); document.documentElement.style.overflow = 'hidden'; }
+        else { unstretch(f); document.documentElement.style.overflow = ''; }
+      } catch(x) {}
+    });
+  });
   setInterval(function(){
     var best = null;
     document.querySelectorAll('video').forEach(function(v){
