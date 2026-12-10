@@ -342,6 +342,7 @@ class SessionRepository {
     );
     // A client kept from an earlier session still has the old address.
     if (address != server.address) client.baseUrl = address;
+    _lennyWatchAddress(server, client);
 
     // A Silo profile restores its account's token pair and profile, because
     // the stored access token alone can't refresh.
@@ -445,6 +446,47 @@ class SessionRepository {
     _setState(SessionState.ready);
 
     return true;
+  }
+
+  Timer? _lennyAddressTimer;
+
+  /// Lenny: keeps a Plex server reachable when the network changes under it,
+  /// such as a VPN coming or going. Every 20 seconds the address in use is
+  /// checked; if it stops answering, the next one that does (the home
+  /// address first) takes over at once. Every two minutes Lenny also moves
+  /// back to the home address when that answers again.
+  void _lennyWatchAddress(Server server, MediaServerClient client) {
+    _lennyAddressTimer?.cancel();
+    if (server.serverType != ServerType.plex ||
+        server.candidateAddresses.length < 2 ||
+        !GetIt.instance.isRegistered<PlexTvService>()) {
+      return;
+    }
+    final plexTv = GetIt.instance<PlexTvService>();
+    var ticks = 0;
+    var busy = false;
+    _lennyAddressTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+      if (busy) return;
+      busy = true;
+      try {
+        ticks++;
+        final current = client.baseUrl;
+        final ok = await plexTv.machineIdAt(current) == server.id;
+        final preferred = server.candidateAddresses.first;
+        if (ok && (current == preferred || ticks % 6 != 0)) return;
+        final best = await plexTv.findReachableUri(
+          server.candidateAddresses,
+          server.id,
+        );
+        if (best == null || best == client.baseUrl) return;
+        _logger.i('Lenny: Plex moved from $current to $best');
+        client.baseUrl = best;
+        await _serverRepository.saveServer(server.copyWith(address: best));
+      } catch (_) {
+      } finally {
+        busy = false;
+      }
+    });
   }
 
   /// The best address a Plex server answers at right now, saved when it
@@ -1754,6 +1796,7 @@ class SessionRepository {
   }
 
   void dispose() {
+    _lennyAddressTimer?.cancel();
     _remoteVolumeGeneration++;
     _remoteNavigationGeneration++;
     _remoteKeys.releaseAll();
