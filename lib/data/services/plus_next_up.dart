@@ -1,0 +1,199 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'plus_saved.dart';
+import 'plus_tmdb.dart';
+import 'plus_watching.dart';
+
+/// Lenny: what a saved show's Continue watching tile should say next.
+class PlusNextEpisode {
+  const PlusNextEpisode({
+    required this.season,
+    required this.episode,
+    this.name,
+    this.airs,
+  });
+
+  final int season;
+  final int episode;
+  final String? name;
+
+  /// When it airs (or aired), when TMDB knows.
+  final DateTime? airs;
+
+  String get label => 'S$season E$episode';
+
+  bool aired(DateTime now) => airs != null && !airs!.isAfter(now);
+
+  /// New: aired within the last five days, so it sits at the front of the
+  /// row until it's opened or the five days are up.
+  bool isNew(DateTime now) =>
+      aired(now) && now.difference(airs!) <= const Duration(days: 5);
+
+  bool upcoming(DateTime now) => airs != null && airs!.isAfter(now);
+
+  Map<String, Object?> toJson() => {
+    's': season,
+    'e': episode,
+    'n': name,
+    'a': airs?.millisecondsSinceEpoch,
+  };
+
+  static PlusNextEpisode? fromJson(Object? j) {
+    if (j is! Map || j['s'] is! num || j['e'] is! num) return null;
+    return PlusNextEpisode(
+      season: (j['s'] as num).toInt(),
+      episode: (j['e'] as num).toInt(),
+      name: j['n'] as String?,
+      airs: j['a'] is num
+          ? DateTime.fromMillisecondsSinceEpoch((j['a'] as num).toInt())
+          : null,
+    );
+  }
+}
+
+/// Lenny: works out the episode after the last one opened for each saved
+/// show, from TMDB. Answers are kept for six hours, and Home never waits
+/// more than a few seconds for new ones; a slow answer shows next time.
+class PlusNextUp {
+  PlusNextUp._();
+
+  static const _key = 'lenny_saved_next_up';
+  static const _keep = Duration(hours: 6);
+  static Map<String, ({DateTime at, PlusNextEpisode? next})>? _cache;
+  static final _running = <String, Future<PlusNextEpisode?>>{};
+
+  static String _cacheKey(PlusWatchingEntry e) => '${e.url}|${e.episode ?? ''}';
+
+  static Future<Map<String, ({DateTime at, PlusNextEpisode? next})>> _load() async {
+    if (_cache != null) return _cache!;
+    final out = <String, ({DateTime at, PlusNextEpisode? next})>{};
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_key);
+      if (raw != null) {
+        final map = jsonDecode(raw) as Map;
+        for (final entry in map.entries) {
+          final v = entry.value;
+          if (v is Map && v['at'] is num) {
+            out['${entry.key}'] = (
+              at: DateTime.fromMillisecondsSinceEpoch((v['at'] as num).toInt()),
+              next: PlusNextEpisode.fromJson(v['n']),
+            );
+          }
+        }
+      }
+    } catch (_) {}
+    return _cache = out;
+  }
+
+  static Future<void> _save() async {
+    final cache = _cache;
+    if (cache == null) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(
+        _key,
+        jsonEncode({
+          for (final e in cache.entries)
+            e.key: {'at': e.value.at.millisecondsSinceEpoch, 'n': e.value.next?.toJson()},
+        }),
+      );
+    } catch (_) {}
+  }
+
+  /// The next episode for each show in [entries], by url. Shows that
+  /// aren't worked out within [wait] use what was found last time.
+  static Future<Map<String, PlusNextEpisode?>> forShows(
+    List<AggregatedItemLike> entries, {
+    Duration wait = const Duration(seconds: 4),
+  }) async {
+    final cache = await _load();
+    final now = DateTime.now();
+    final out = <String, PlusNextEpisode?>{};
+    final pending = <Future<void>>[];
+    for (final w in entries) {
+      if (w.saved.kind != PlusSavedKind.show) continue;
+      final key = _cacheKey(w.entry);
+      final known = cache[key];
+      if (known != null) out[w.saved.url] = known.next;
+      if (known != null && now.difference(known.at) < _keep) continue;
+      final job = _running.putIfAbsent(key, () async {
+        try {
+          final next = await _work(w.saved, w.entry);
+          cache[key] = (at: DateTime.now(), next: next);
+          unawaited(_save());
+          return next;
+        } finally {
+          _running.remove(key);
+        }
+      });
+      pending.add(
+        job.then((next) => out[w.saved.url] = next).catchError((_) => null),
+      );
+    }
+    if (pending.isNotEmpty) {
+      await Future.wait(pending).timeout(wait, onTimeout: () => const []);
+    }
+    return out;
+  }
+
+  static DateTime? _date(Object? v) =>
+      v is String && v.length >= 10 ? DateTime.tryParse(v) : null;
+
+  static Future<PlusNextEpisode?> _work(
+    PlusSavedTitle saved,
+    PlusWatchingEntry entry,
+  ) async {
+    final tmdb = PlusTmdb.instance;
+    final hit = await tmdb.searchOne(saved.title, show: true, year: saved.year);
+    final id = (hit?['id'] as num?)?.toInt();
+    if (id == null) return null;
+    final show = await tmdb.fetch('/tv/$id', {'language': 'en-GB'});
+    if (show == null) return null;
+
+    final last = RegExp(r'^S(\d+)\s*E(\d+)').firstMatch(entry.episode ?? '');
+    var season = int.tryParse(last?.group(1) ?? '') ?? 1;
+    // Nothing opened yet starts at the first episode.
+    var wanted = last == null ? 1 : (int.tryParse(last.group(2)!) ?? 0) + 1;
+
+    final seasons = [
+      for (final s in show['seasons'] as List? ?? const [])
+        if (s is Map && (s['season_number'] as num? ?? 0) > 0)
+          (s['season_number'] as num).toInt(),
+    ]..sort();
+
+    for (var tries = 0; tries < 2; tries++) {
+      final details = await tmdb.tvSeason(id, season);
+      for (final e in details?['episodes'] as List? ?? const []) {
+        if (e is Map && (e['episode_number'] as num?)?.toInt() == wanted) {
+          return PlusNextEpisode(
+            season: season,
+            episode: wanted,
+            name: e['name'] as String?,
+            airs: _date(e['air_date']),
+          );
+        }
+      }
+      // Past the end of this season, so the first episode of the next.
+      final later = seasons.where((s) => s > season);
+      if (later.isEmpty) break;
+      season = later.first;
+      wanted = 1;
+    }
+
+    // Not listed yet, but TMDB may still know the next one's date.
+    final next = show['next_episode_to_air'];
+    if (next is Map) {
+      return PlusNextEpisode(
+        season: (next['season_number'] as num?)?.toInt() ?? season,
+        episode: (next['episode_number'] as num?)?.toInt() ?? wanted,
+        name: next['name'] as String?,
+        airs: _date(next['air_date']),
+      );
+    }
+    return null;
+  }
+}

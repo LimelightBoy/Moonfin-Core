@@ -109,7 +109,10 @@ class PlusWatching {
 
   /// The saved titles to show in Continue watching, newest first, as items
   /// like the rest of the row.
-  static Future<List<AggregatedItemLike>> items() async {
+  /// [showsFor] keeps shows longer, for ones waiting on a new episode.
+  static Future<List<AggregatedItemLike>> items({
+    Duration showsFor = const Duration(days: 30),
+  }) async {
     final now = DateTime.now();
     final out = <AggregatedItemLike>[];
     for (final e in await _read()) {
@@ -117,7 +120,7 @@ class PlusWatching {
       if (saved == null) continue;
       final age = now.difference(e.at);
       final film = saved.kind == PlusSavedKind.film;
-      if (age > (film ? const Duration(days: 1) : const Duration(days: 30))) {
+      if (age > (film ? const Duration(days: 1) : showsFor)) {
         continue;
       }
       out.add((saved: saved, entry: e));

@@ -38,6 +38,7 @@ import '../viewmodels/live_tv_guide_view_model.dart';
 import 'custom_external_lists_service.dart';
 import 'plugin_sync_service.dart';
 import 'plus_watching.dart';
+import 'plus_next_up.dart';
 
 /// What a home row's See All card opens: the library a Latest row comes from,
 /// or a pinned collection. Null for any other row, merged ones included.
@@ -314,20 +315,51 @@ class RowDataSource {
     // Lenny: saved titles you've pressed Play on, at the front.
     if ((startIndex ?? 0) > 0) return row;
     try {
-      final watching = await PlusWatching.items();
+      // Shows waiting on a new episode stay for up to a year.
+      final all = await PlusWatching.items(showsFor: const Duration(days: 365));
+      if (all.isEmpty) return row;
+      final nextUp = await PlusNextUp.forShows(all);
+      final now = DateTime.now();
+      bool keep(AggregatedItemLike w) {
+        if (now.difference(w.entry.at) <= const Duration(days: 30)) return true;
+        final n = nextUp[w.saved.url];
+        return n != null && (n.isNew(now) || n.upcoming(now));
+      }
+
+      final watching = all.where(keep).toList();
       if (watching.isEmpty) return row;
+      // A new episode, aired in the last five days and not opened yet,
+      // goes to the front, newest first. The rest keep their order.
+      final fresh = [
+        for (final w in watching)
+          if (nextUp[w.saved.url]?.isNew(now) ?? false) w,
+      ]..sort((a, b) => nextUp[b.saved.url]!.airs!.compareTo(nextUp[a.saved.url]!.airs!));
+      final ordered = [
+        ...fresh,
+        for (final w in watching)
+          if (!fresh.contains(w)) w,
+      ];
+      String caption(AggregatedItemLike w) {
+        final n = nextUp[w.saved.url];
+        if (n == null) return w.entry.episode ?? '';
+        if (n.isNew(now)) return 'New ${n.label}';
+        if (n.aired(now)) return 'Next ${n.label}';
+        if (n.airs != null) return '${n.label} ${_lennyDay(n.airs!, now)}';
+        return '${n.label} coming soon';
+      }
+
       return row.copyWith(
         items: [
-          for (final w in watching)
+          for (final w in ordered)
             () {
               final item = w.saved.toItem();
-              final ep = w.entry.episode;
+              final ep = caption(w);
               return AggregatedItem(
                 id: item.id,
                 serverId: item.serverId,
                 rawData: {
                   ...item.rawData,
-                  if (ep != null) 'Name': '${w.saved.title} · $ep',
+                  if (ep.isNotEmpty) 'Name': '${w.saved.title} · $ep',
                   'LennyWatching': true,
                   'LennyUrl': w.saved.url,
                 },
@@ -339,6 +371,19 @@ class RowDataSource {
     } catch (_) {
       return row;
     }
+  }
+
+  /// Lenny: "today", "tomorrow", a weekday within the week, else "12 Dec".
+  static String _lennyDay(DateTime when, DateTime now) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final d = DateTime(when.year, when.month, when.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
+    if (d == 0) return 'today';
+    if (d == 1) return 'tomorrow';
+    if (d < 7) return 'on ${days[when.weekday - 1]}';
+    return 'on ${when.day} ${months[when.month - 1]}';
   }
 
   Future<HomeRow> loadResumeAudio(String serverId) async {
