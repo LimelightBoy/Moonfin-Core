@@ -385,7 +385,9 @@ String? resolveRowImageUrl(
   if (item.serverId == 'lenny') {
     final poster = item.rawData['LennyPoster'] as String?;
     if (imageType == ImageType.poster) return poster;
-    return item.rawData['LennyThumb'] as String? ?? poster;
+    return item.rawData['LennyArt'] as String? ??
+        item.rawData['LennyThumb'] as String? ??
+        poster;
   }
 
   final studioLogo = item.rawData[studioLogoUrlKey];

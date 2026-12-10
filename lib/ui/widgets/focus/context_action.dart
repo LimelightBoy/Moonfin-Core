@@ -35,6 +35,7 @@ import '../merged_copy_picker.dart';
 import '../overlay_sheet.dart';
 import '../plus/plus_save_dialogs.dart';
 import '../plus/plus_genre_editor.dart';
+import '../plus/plus_artwork_picker.dart';
 import '../../../data/services/plus_saved.dart';
 
 class ItemContextAction {
@@ -224,6 +225,14 @@ List<ItemContextAction> contextActionsFor(
           if (!context.mounted) return;
           await plusRenameSaved(context, url: url);
           onChanged?.call();
+        },
+      ),
+      ItemContextAction(
+        icon: Icons.image_outlined,
+        label: 'Change artwork',
+        onSelect: () async {
+          if (!context.mounted) return;
+          if (await plusChangeArtwork(context, url: url)) onChanged?.call();
         },
       ),
       ItemContextAction(

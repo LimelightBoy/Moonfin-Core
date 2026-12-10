@@ -623,7 +623,8 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       // its background comes from TMDB.
       if (item.serverId == 'lenny') {
         unawaited(() async {
-          final url = await PlusTmdb.instance.backdropFor(
+          final url = item.rawData['LennyArt'] as String? ??
+              await PlusTmdb.instance.backdropFor(
             item.name,
             show: item.type == 'Series',
             year: (item.rawData['ProductionYear'] as num?)?.toInt(),

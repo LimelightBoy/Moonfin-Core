@@ -21,7 +21,23 @@ class PlusSavedTitle {
     this.service,
     this.savedAt,
     this.year,
+    this.art,
   });
+
+  /// Lenny: a wide picture chosen with Change artwork, used for its tiles
+  /// and background instead of the automatic one.
+  final String? art;
+
+  PlusSavedTitle withArt(String? art) => PlusSavedTitle(
+    url: url,
+    title: title,
+    kind: kind,
+    poster: poster,
+    service: service,
+    savedAt: savedAt,
+    year: year,
+    art: art,
+  );
 
   /// The page that plays it, or the title's name for a service.
   final String url;
@@ -44,6 +60,7 @@ class PlusSavedTitle {
     's': service,
     'at': savedAt?.millisecondsSinceEpoch,
     'y': year,
+    'a': art,
   };
 
   static PlusSavedTitle? fromJson(Object? j) {
@@ -63,6 +80,7 @@ class PlusSavedTitle {
           ? DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt())
           : null,
       year: (j['y'] as num?)?.toInt(),
+      art: j['a'] as String?,
     );
   }
 
@@ -78,6 +96,7 @@ class PlusSavedTitle {
       'Type': kind == PlusSavedKind.show ? 'Series' : 'Movie',
       'LennySavedUrl': url,
       'LennyPoster': ?poster,
+      'LennyArt': ?art,
       'ProductionYear': ?year,
       'LennyService': ?service,
       'LennyWeb': service == null,
