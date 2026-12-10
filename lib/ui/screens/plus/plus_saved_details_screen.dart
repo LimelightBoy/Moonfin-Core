@@ -11,6 +11,7 @@ import '../../../data/services/plus_tmdb.dart';
 import '../../../data/services/theme_music_service.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
 import 'plus_web_screen.dart';
+import '../playback/trailer_player_screen.dart';
 import '../../../data/services/plus_watching.dart';
 
 /// Lenny: opens a saved title where it plays: its streaming app, or the
@@ -170,6 +171,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
 
   // Seasons: number to name, and the episodes of the one picked.
   int? _tmdbId;
+  String? _trailer;
   int? _tvmazeId;
   List<(int, String)> _seasons = const [];
   int? _season;
@@ -277,8 +279,10 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     }
     final nextEp = d['next_episode_to_air'];
     final tvdb = ((d['external_ids'] as Map?)?['tvdb_id'] as num?)?.toInt();
+    final trailer = PlusTmdb.trailerKey(d);
     setState(() {
       _tmdbId = id;
+      _trailer = trailer;
       _title = '${d['title'] ?? d['name'] ?? saved.title}';
       _year = date.length >= 4 ? int.tryParse(date.substring(0, 4)) : saved.year;
       _backdrop = _img(d['backdrop_path'], 'w1280');
@@ -677,6 +681,19 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     }
   }
 
+  void _playTrailer() {
+    final key = _trailer;
+    if (key == null) return;
+    _theme?.stop();
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TrailerPlayerScreen(videoId: key),
+        ),
+      ),
+    );
+  }
+
   Widget _buttons(PlusSavedTitle saved) => Wrap(
     spacing: 14,
     runSpacing: 12,
@@ -689,6 +706,13 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         onFocus: _toTop,
         onPressed: () => unawaited(plusPlaySaved(context, saved)),
       ),
+      if (_trailer != null)
+        _PillButton(
+          icon: Icons.movie_outlined,
+          label: 'Trailer',
+          onFocus: _toTop,
+          onPressed: _playTrailer,
+        ),
       if (!_isSaved)
         _PillButton(
           icon: Icons.add_rounded,

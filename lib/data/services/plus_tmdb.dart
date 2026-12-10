@@ -414,10 +414,27 @@ class PlusTmdb {
   Future<Map<String, dynamic>?> fullDetails(int id, {required bool show}) =>
       _get('/${show ? 'tv' : 'movie'}/$id', {
         'language': 'en-GB',
+        'include_video_language': 'en,null',
         'append_to_response': show
-            ? 'credits,external_ids,recommendations,content_ratings'
-            : 'credits,external_ids,recommendations,release_dates',
+            ? 'credits,external_ids,recommendations,content_ratings,videos'
+            : 'credits,external_ids,recommendations,release_dates,videos',
       });
+
+  /// Lenny: the best YouTube trailer in [details] (from [fullDetails]):
+  /// an official trailer first, then any trailer, then a teaser.
+  static String? trailerKey(Map<String, dynamic> details) {
+    final videos = [
+      for (final v in (details['videos'] as Map?)?['results'] as List? ?? const [])
+        if (v is Map && v['site'] == 'YouTube' && '${v['key'] ?? ''}'.isNotEmpty) v,
+    ];
+    int score(Map v) =>
+        (v['type'] == 'Trailer' ? 4 : v['type'] == 'Teaser' ? 2 : 0) +
+        (v['official'] == true ? 1 : 0);
+    videos.removeWhere((v) => score(v) < 2);
+    if (videos.isEmpty) return null;
+    videos.sort((a, b) => score(b).compareTo(score(a)));
+    return '${videos.first['key']}';
+  }
 
   Future<Map<String, dynamic>?> searchMulti(String query) =>
       _get('/search/multi', {'query': query, 'language': 'en-GB'});
