@@ -39,6 +39,8 @@ import 'custom_external_lists_service.dart';
 import 'plugin_sync_service.dart';
 import 'plus_watching.dart';
 import 'plus_next_up.dart';
+import 'plus_tmdb.dart';
+import 'plus_saved.dart';
 
 /// What a home row's See All card opens: the library a Latest row comes from,
 /// or a pinned collection. Null for any other row, merged ones included.
@@ -318,7 +320,21 @@ class RowDataSource {
       // Shows waiting on a new episode stay for up to a year.
       final all = await PlusWatching.items(showsFor: const Duration(days: 365));
       if (all.isEmpty) return row;
+      // Wide pictures for the tiles, fetched alongside, never holding Home
+      // up for more than a few seconds.
+      final backdrops = <String, String?>{};
+      final pictures = Future.wait([
+        for (final w in all)
+          PlusTmdb.instance
+              .backdropFor(
+                w.saved.title,
+                show: w.saved.kind == PlusSavedKind.show,
+                year: w.saved.year,
+              )
+              .then((u) => backdrops[w.saved.url] = u),
+      ]).timeout(const Duration(seconds: 4), onTimeout: () => const []);
       final nextUp = await PlusNextUp.forShows(all);
+      await pictures;
       final now = DateTime.now();
       bool keep(AggregatedItemLike w) {
         if (now.difference(w.entry.at) <= const Duration(days: 30)) return true;
@@ -360,6 +376,8 @@ class RowDataSource {
             () {
               final item = w.saved.toItem();
               final ep = caption(w);
+              final thumb = (w.entry.inProgress ? null : nextUp[w.saved.url]?.still) ??
+                  backdrops[w.saved.url];
               return AggregatedItem(
                 id: item.id,
                 serverId: item.serverId,
@@ -376,6 +394,9 @@ class RowDataSource {
                       'Played': false,
                     },
                   },
+                  // The episode's own picture when there's one to show,
+                  // else the show's or film's backdrop.
+                  'LennyThumb': ?thumb,
                   'LennyWatching': true,
                   'LennyUrl': w.saved.url,
                 },

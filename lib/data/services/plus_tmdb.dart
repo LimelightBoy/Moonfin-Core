@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../preference/user_preferences.dart';
 import '../models/aggregated_item.dart';
@@ -422,18 +424,42 @@ class PlusTmdb {
       });
 
   static final _backdrops = <String, Future<String?>>{};
+  static Map<String, String>? _keptBackdrops;
+  static const _backdropsKey = 'lenny_backdrops_v1';
 
-  /// Lenny: a wide background picture for a saved title, looked up once.
-  Future<String?> backdropFor(String title, {required bool show, int? year}) =>
-      _backdrops.putIfAbsent('$show|$title|$year', () async {
-        try {
-          final hit = await searchOne(title, show: show, year: year);
-          final path = hit?['backdrop_path'];
-          return path is String && path.isNotEmpty ? '${imageBase}w1280$path' : null;
-        } catch (_) {
+  /// Lenny: a wide background picture for a saved title, looked up once and
+  /// kept between visits.
+  Future<String?> backdropFor(String title, {required bool show, int? year}) {
+    final key = '$show|$title|$year';
+    return _backdrops.putIfAbsent(key, () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        _keptBackdrops ??= () {
+          try {
+            final raw = prefs.getString(_backdropsKey);
+            return raw == null ? <String, String>{} : (jsonDecode(raw) as Map).cast<String, String>();
+          } catch (_) {
+            return <String, String>{};
+          }
+        }();
+        final kept = _keptBackdrops![key];
+        if (kept != null) return kept;
+        final hit = await searchOne(title, show: show, year: year);
+        final path = hit?['backdrop_path'];
+        if (path is! String || path.isEmpty) {
+          _backdrops.remove(key);
           return null;
         }
-      });
+        final url = '${imageBase}w1280$path';
+        _keptBackdrops![key] = url;
+        await prefs.setString(_backdropsKey, jsonEncode(_keptBackdrops));
+        return url;
+      } catch (_) {
+        _backdrops.remove(key);
+        return null;
+      }
+    });
+  }
 
   /// Lenny: the title's logo in [details] (from [fullDetails]), English
   /// first, as a PNG path for [imageBase], or null when it has none.

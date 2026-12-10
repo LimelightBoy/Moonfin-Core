@@ -380,6 +380,14 @@ String? resolveRowImageUrl(
     }
   }
 
+  // Lenny: a saved title's pictures come from TMDB: its poster for tall
+  // cards, and an episode still or backdrop for wide ones.
+  if (item.serverId == 'lenny') {
+    final poster = item.rawData['LennyPoster'] as String?;
+    if (imageType == ImageType.poster) return poster;
+    return item.rawData['LennyThumb'] as String? ?? poster;
+  }
+
   final studioLogo = item.rawData[studioLogoUrlKey];
   if (studioLogo is String) return studioLogo;
 

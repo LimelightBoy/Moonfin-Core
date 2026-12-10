@@ -14,7 +14,11 @@ class PlusNextEpisode {
     required this.episode,
     this.name,
     this.airs,
+    this.still,
   });
+
+  /// A picture from the episode, when TMDB has one.
+  final String? still;
 
   final int season;
   final int episode;
@@ -39,6 +43,7 @@ class PlusNextEpisode {
     'e': episode,
     'n': name,
     'a': airs?.millisecondsSinceEpoch,
+    't': still,
   };
 
   static PlusNextEpisode? fromJson(Object? j) {
@@ -50,6 +55,7 @@ class PlusNextEpisode {
       airs: j['a'] is num
           ? DateTime.fromMillisecondsSinceEpoch((j['a'] as num).toInt())
           : null,
+      still: j['t'] as String?,
     );
   }
 }
@@ -140,6 +146,9 @@ class PlusNextUp {
     return out;
   }
 
+  static String? _still(Object? p) =>
+      p is String && p.isNotEmpty ? '${PlusTmdb.imageBase}w780$p' : null;
+
   static DateTime? _date(Object? v) =>
       v is String && v.length >= 10 ? DateTime.tryParse(v) : null;
 
@@ -174,6 +183,7 @@ class PlusNextUp {
             episode: wanted,
             name: e['name'] as String?,
             airs: _date(e['air_date']),
+            still: _still(e['still_path']),
           );
         }
       }
@@ -192,6 +202,7 @@ class PlusNextUp {
         episode: (next['episode_number'] as num?)?.toInt() ?? wanted,
         name: next['name'] as String?,
         airs: _date(next['air_date']),
+        still: _still(next['still_path']),
       );
     }
     return null;
