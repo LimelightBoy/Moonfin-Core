@@ -5,6 +5,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 import '../../preference/user_preferences.dart';
 import 'bounded_network_image.dart';
 import 'marquee_text.dart';
+import 'plus/plus_genre_art.dart';
 import '../../util/focus/dpad_keys.dart';
 import '../../util/focus/key_event_utils.dart';
 import '../mixins/focus_state_mixin.dart';
@@ -164,7 +165,11 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (imageUrl != null)
+                      // Lenny: generic artwork for every genre, not a
+                      // picture from the library.
+                      if (widget.genre.name.isNotEmpty)
+                        PlusGenreArt(genre: widget.genre.name)
+                      else if (imageUrl != null)
                         BoundedNetworkImage(
                           imageUrl: imageUrl,
                           fadeInDuration: Duration.zero,
