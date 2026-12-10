@@ -58,6 +58,21 @@ class PlusGenreArt extends StatefulWidget {
     icon: Icons.animation_rounded, glow: Color(0xFFFF8A3D),
     titles: [('Toy Story', 1995, false), ('The Lion King', 1994, false)],
   );
+  static const _anime = _GenreLook(
+    font: 'LennyComedy', ink: Color(0xFFFFE23D), tint: Color(0xFF1E1B4F),
+    icon: Icons.auto_awesome_rounded, glow: Color(0xFFFFB800), size: 1.1, spacing: 1.5,
+    titles: [('Persona 4 the Animation', 2011, true)],
+  );
+  static const _suspense = _GenreLook(
+    font: 'LennyThriller', ink: Colors.white, tint: Color(0xFF14323F),
+    icon: Icons.hourglass_bottom_rounded, upper: true, spacing: 1.5,
+    titles: [('Inception', 2010, false)],
+  );
+  static const _martialArts = _GenreLook(
+    font: 'LennyAction', ink: Colors.white, tint: Color(0xFF9E1B1B),
+    icon: Icons.sports_martial_arts_rounded, upper: true, size: 1.15, spacing: 2,
+    titles: [('The Karate Kid', 1984, false)],
+  );
   static const _comedy = _GenreLook(
     font: 'LennyComedy', ink: Color(0xFFFFE14D), tint: Color(0xFFE0582B),
     icon: Icons.theater_comedy_rounded, size: 1.1, spacing: 1.5,
@@ -204,7 +219,7 @@ class PlusGenreArt extends StatefulWidget {
     'adventure': _adventure,
     'action & adventure': _actionAdventureTv,
     'animation': _animation,
-    'anime': _animation,
+    'anime': _anime,
     'biography': _biography,
     'comedy': _comedy,
     'crime': _crime,
@@ -222,7 +237,8 @@ class PlusGenreArt extends StatefulWidget {
     'sci-fi': _scifi,
     'sci-fi & fantasy': _scifiFantasyTv,
     'thriller': _thriller,
-    'suspense': _thriller,
+    'suspense': _suspense,
+    'martial arts': _martialArts,
     'war': _war,
     'war & politics': _warPolitics,
     'western': _western,
@@ -285,7 +301,9 @@ class PlusGenreArt extends StatefulWidget {
     final key = genre.trim().toLowerCase();
     return _finding.putIfAbsent(key, () async {
       final pictures = await _loadPictures();
-      final kept = pictures[key];
+      final titles = lookFor(genre).titles;
+      final keepKey = titles.isEmpty ? key : '$key|${titles.first.$1}';
+      final kept = pictures[keepKey];
       if (kept != null) return kept;
       final tmdb = PlusTmdb.instance;
       for (final (title, year, show) in lookFor(genre).titles) {
@@ -307,7 +325,7 @@ class PlusGenreArt extends StatefulWidget {
               : hit?['backdrop_path'];
           if (path is! String || path.isEmpty) continue;
           final url = '${PlusTmdb.imageBase}w780$path';
-          pictures[key] = url;
+          pictures[keepKey] = url;
           try {
             final p = await SharedPreferences.getInstance();
             await p.setString(_picturesKey, jsonEncode(pictures));
