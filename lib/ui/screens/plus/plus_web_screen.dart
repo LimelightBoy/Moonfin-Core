@@ -509,6 +509,23 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       if (r.height < innerHeight) pinY = Math.max(0, Math.round(window.scrollY + r.top - (innerHeight - r.height) / 2));
     }
     if (Math.abs(window.scrollY - pinY) > 2 || window.scrollX !== 0) window.scrollTo(0, pinY);
+    // Many players sit in a box of their own that scrolls, not the page, so
+    // if the picture is still part off the screen, every box around it is
+    // scrolled back to show it whole.
+    var r2 = p.getBoundingClientRect();
+    var off = r2.height <= innerHeight + 4 && (r2.top < -4 || r2.bottom > innerHeight + 4);
+    if (off && !p.__lennyFull) {
+      try { p.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); } catch(x) { p.scrollIntoView(); }
+      setTimeout(function(){
+        // Still off (moved by the site's own layout, not scrolling): hold
+        // the picture itself over the whole screen.
+        var r3 = p.getBoundingClientRect();
+        if (r3.top < -4 || r3.bottom > innerHeight + 4) {
+          stretch(p);
+          if (p.tagName === 'VIDEO') p.style.setProperty('object-fit', 'contain', 'important');
+        }
+      }, 400);
+    }
   }
   // Every frame pins its own page, so a player inside another site's frame
   // can't slide either when its menus open.
