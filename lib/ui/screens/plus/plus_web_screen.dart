@@ -466,7 +466,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   function report(t, d, playing){
     if (top && window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
       window.flutter_inappwebview.callHandler('lennyVideo', t, d, playing);
-    } else {
+    } else if (!top) {
       try { window.top.postMessage({lennyVideo: [t, d, playing]}, '*'); } catch(e) {}
     }
   }
@@ -492,6 +492,14 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       var r = playerFrame.getBoundingClientRect();
       if (r.width * r.height > area * 0.45) best = playerFrame;
     }
+    // Before another site's player has said anything, a big frame that's
+    // allowed full screen or looks like a player counts as the player.
+    if (!best) document.querySelectorAll('iframe').forEach(function(f){
+      var r = f.getBoundingClientRect(), a = r.width * r.height;
+      var looks = f.hasAttribute('allowfullscreen') || /fullscreen/.test(f.getAttribute('allow') || '') ||
+        /embed|player|video|stream|watch|play/i.test(f.src || '');
+      if (looks && a > area * 0.45 && a > bestA) { best = f; bestA = a; }
+    });
     return best;
   }
   var pinY = null;
@@ -521,7 +529,16 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
         // the picture itself over the whole screen.
         var r3 = p.getBoundingClientRect();
         if (r3.top < -4 || r3.bottom > innerHeight + 4) {
-          stretch(p);
+          // Hold the whole player box (the picture and the site's own
+          // controls over it), not just the picture, so its buttons and
+          // menus still work on top.
+          var box = p;
+          for (var up = p.parentElement; up && up !== document.body; up = up.parentElement) {
+            var ru = up.getBoundingClientRect();
+            if (ru.width > r3.width * 1.15 + 8 || ru.height > r3.height * 1.15 + 8) break;
+            box = up;
+          }
+          stretch(box);
           if (p.tagName === 'VIDEO') p.style.setProperty('object-fit', 'contain', 'important');
         }
       }, 400);
@@ -540,15 +557,38 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   // (and the frame it sits in) is stretched over the whole page and held
   // there, so the picture can't move. Its full-screen button again undoes it.
   var FULL = ';position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;z-index:2147483647!important;background:#000!important';
+  // Anything above the player that's moved, tilted or filtered would carry
+  // a "fixed" player along with it, so those are set straight while it's held.
+  var straightened = [];
+  function straighten(el){
+    for (var a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      var cs = getComputedStyle(a);
+      if (cs.transform !== 'none' || cs.filter !== 'none' || cs.perspective !== 'none' ||
+          /paint|layout|strict|content/.test(cs.contain || '') || cs.willChange.indexOf('transform') >= 0) {
+        straightened.push([a, a.getAttribute('style')]);
+        a.style.setProperty('transform', 'none', 'important');
+        a.style.setProperty('filter', 'none', 'important');
+        a.style.setProperty('perspective', 'none', 'important');
+        a.style.setProperty('contain', 'none', 'important');
+        a.style.setProperty('will-change', 'auto', 'important');
+      }
+    }
+  }
+  function unstraighten(){
+    straightened.forEach(function(p){ if (p[1] == null) p[0].removeAttribute('style'); else p[0].setAttribute('style', p[1]); });
+    straightened = [];
+  }
   function stretch(el){
     if (!el || el.__lennyFull) return;
     el.__lennyFull = true; el.__lennyStyle = el.getAttribute('style');
     el.setAttribute('style', (el.__lennyStyle || '') + FULL);
+    straighten(el);
   }
   function unstretch(el){
     if (!el || !el.__lennyFull) return;
     el.__lennyFull = false;
     if (el.__lennyStyle == null) el.removeAttribute('style'); else el.setAttribute('style', el.__lennyStyle);
+    unstraighten();
   }
   var fullEl = null;
   function changed(el){
