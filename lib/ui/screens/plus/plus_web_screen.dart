@@ -773,7 +773,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     // Lenny: no screensaver while a website is open; its video can't be
     // seen from here in every player, so the whole visit counts.
     if (GetIt.instance.isRegistered<ScreensaverController>()) {
-      GetIt.instance<ScreensaverController>().setPlaybackActive(true);
+      GetIt.instance<ScreensaverController>().hold(this);
     }
   }
 
@@ -783,7 +783,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       GetIt.instance<ThemeMusicService>().releaseStream(this);
     }
     if (GetIt.instance.isRegistered<ScreensaverController>()) {
-      GetIt.instance<ScreensaverController>().setPlaybackActive(false);
+      GetIt.instance<ScreensaverController>().release(this);
     }
     unawaited(_saveProgress());
     _upNextTimer?.cancel();

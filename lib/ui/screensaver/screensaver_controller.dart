@@ -71,6 +71,26 @@ class ScreensaverController {
     _onStateChanged();
   }
 
+  /// Lenny: screens that keep the screensaver away for as long as they're
+  /// open (websites, split screen). Kept apart from setPlaybackActive, which
+  /// any player can switch off, so another player stopping can't let the
+  /// screensaver in while a website's video is still on.
+  final Set<Object> _lennyHolds = {};
+
+  void hold(Object owner) {
+    if (!_lennyHolds.add(owner)) return;
+    _refreshWakeLock();
+    _onStateChanged();
+  }
+
+  void release(Object owner) {
+    if (!_lennyHolds.remove(owner)) return;
+    _refreshWakeLock();
+    _onStateChanged();
+  }
+
+  bool get _watching => _playbackActive || _lennyHolds.isNotEmpty;
+
   void setPlaybackActive(bool value) {
     if (_playbackActive == value) return;
     _playbackActive = value;
@@ -108,7 +128,7 @@ class ScreensaverController {
       PlatformDetection.isTV &&
       _enabledCache &&
       !_activityPaused &&
-      !_playbackActive &&
+      !_watching &&
       (!_streamPlaying || (_duringAudioCache && _playingAudio)) &&
       !_trailerActive &&
       !_homePreviewActive &&
@@ -292,7 +312,7 @@ class ScreensaverController {
         !_screenHandedBack &&
         wakeLockNeeded(
           activityPaused: _activityPaused,
-          playbackActive: _playbackActive,
+          playbackActive: _watching,
           streamPlaying: _streamPlaying,
           trailerActive: _trailerActive || _homePreviewActive,
           screensaverVisible: visible.value,
