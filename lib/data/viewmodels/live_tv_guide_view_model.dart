@@ -558,7 +558,45 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     });
   }
 
+  // Lenny: a saved website channel borrows "on now" from the channel in
+  // the line-up with the same name (logo and name come from the website).
+  final Map<String, String> _webMatch = {};
+
+  static String _channelKey(String name) => name
+      .toLowerCase()
+      .replaceAll(RegExp(r'\((.*?)\)'), ' ')
+      .replaceAll(RegExp(r'\b(hd|uhd|4k|east|west|us|usa|uk|live|tv|channel|network)\b'), ' ')
+      .replaceAll('&', 'and')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  List<GuideProgram> _webOnNow(String channelId) {
+    final match = _webMatch[channelId];
+    if (match == null) return const [];
+    final t = _now();
+    return [
+      for (final p in _programsByChannel[match] ?? const <GuideProgram>[])
+        if (!t.isBefore(p.startDate) && t.isBefore(p.endDate))
+          GuideProgram(
+            id: p.id,
+            channelId: channelId,
+            name: p.name,
+            startDate: p.startDate,
+            endDate: p.endDate,
+            overview: p.overview,
+            episodeTitle: p.episodeTitle,
+            isMovie: p.isMovie,
+            isSeries: p.isSeries,
+            isSports: p.isSports,
+            isNews: p.isNews,
+            isKids: p.isKids,
+            isPremiere: p.isPremiere,
+            rawData: {...p.rawData, 'ChannelId': channelId},
+          ),
+    ];
+  }
+
   List<GuideProgram> programsForChannel(String channelId) {
+    if (channelId.startsWith('lennyweb:')) return _webOnNow(channelId);
     if (_isCategory(_filter)) return _categoryPrograms[channelId] ?? const [];
     final all = _programsByChannel[channelId] ?? [];
     if (_filter == GuideFilter.all || _filter == GuideFilter.favorites) {
@@ -570,7 +608,9 @@ class LiveTvGuideViewModel extends ChangeNotifier {
   /// The raw cached programs for a channel, unfiltered, so a hole can be told
   /// apart as filtered rather than missing.
   List<GuideProgram> unfilteredProgramsForChannel(String channelId) =>
-      _programsByChannel[channelId] ?? const [];
+      channelId.startsWith('lennyweb:')
+      ? _webOnNow(channelId)
+      : _programsByChannel[channelId] ?? const [];
 
   GuideChannel? channelForId(String channelId) {
     for (final channel in _channels) {
@@ -1104,7 +1144,18 @@ class LiveTvGuideViewModel extends ChangeNotifier {
             .map((channel) => channel.withSyncedUserData())
             .toList()
           ..sort(comparatorFor(_sortBy));
+    _webMatch.clear();
     if (web.isNotEmpty) {
+      final byName = <String, String>{};
+      for (final c in _channels) {
+        final k = _channelKey(c.name);
+        if (k.length >= 2) byName.putIfAbsent(k, () => c.id);
+      }
+      for (final t in web) {
+        final k = _channelKey(t.title);
+        final hit = byName[k];
+        if (hit != null) _webMatch['lennyweb:${t.url.hashCode}'] = hit;
+      }
       final favourites = await PlusWebFavourites.all()
           .catchError((_) => <String>{});
       _channels = [

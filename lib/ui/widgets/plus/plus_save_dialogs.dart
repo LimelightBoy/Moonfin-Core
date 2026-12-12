@@ -182,6 +182,7 @@ Future<bool> plusAskToSave(
   required String url,
   required String title,
   String? poster,
+  String? logo,
   String? service,
   bool allowChannel = false,
   PlusSavedKind? onlyKind,
@@ -236,8 +237,9 @@ Future<bool> plusAskToSave(
           ? _streamName(title, otherTitles)
           : (match?.title ?? title),
       kind: kind,
+      // A live channel keeps its own logo from the page when there is one.
       poster: kind == PlusSavedKind.channel
-          ? poster
+          ? (logo ?? poster)
           : (match?.poster ?? poster),
       service: service,
       savedAt: DateTime.now(),

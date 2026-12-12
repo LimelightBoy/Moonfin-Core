@@ -870,6 +870,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   /// title and its poster image.
   List<String> _otherTitles = const [];
 
+  String? _logo;
+
   Future<(String, String, String?)> _pageInfo() async {
     final web = _web;
     final url = (await web?.getUrl())?.toString() ?? widget.url;
@@ -883,7 +885,24 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   var t=m('og:title')||document.title||'';
   var i=m('og:image')||m('twitter:image')||'';
   var h=document.querySelector('h1');
-  return JSON.stringify({t:t,i:i,d:document.title||'',h:h?h.innerText:''});
+  // Lenny: the channel's logo on the page: a picture named, labelled or
+  // titled like the channel, near the top, preferring ones called a logo.
+  function key(s){return (s||'').toLowerCase().replace(/\b(watch|live|stream|online|free|hd|tv)\b/g,'').replace(/[^a-z0-9]/g,'');}
+  var name=key((h&&h.innerText)||t||document.title);
+  var best='',bestScore=0;
+  if(name.length>=2) document.querySelectorAll('img').forEach(function(im){
+    var r=im.getBoundingClientRect(); if(r.width<24||r.height<12) return;
+    var file=(im.currentSrc||im.src||'').split('/').pop().split('?')[0];
+    var label=key(im.alt)+' '+key(im.title)+' '+key(file)+' '+key(im.getAttribute('aria-label'));
+    if(label.indexOf(name)<0 && !(name.length>3 && label.replace(/ /g,'').indexOf(name.slice(0,Math.max(3,name.length-2)))>=0)) return;
+    var sc=10;
+    if(/logo/i.test((im.className||'')+' '+(im.src||'')+' '+(im.alt||''))) sc+=10;
+    if(/\.(png|svg|webp)/i.test(im.src||'')) sc+=3;
+    if(r.top<innerHeight*1.2) sc+=4;
+    if(r.width>500) sc-=8;
+    if(sc>bestScore){bestScore=sc;best=im.currentSrc||im.src;}
+  });
+  return JSON.stringify({t:t,i:i,d:document.title||'',h:h?h.innerText:'',l:best});
 })();
 ''',
       );
@@ -893,6 +912,8 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
         final i = '${data['i'] ?? ''}'.trim();
         if (t.isNotEmpty) title = t;
         if (i.isNotEmpty) poster = i;
+        final l = '${data['l'] ?? ''}'.trim();
+        _logo = l.isEmpty ? null : l;
         _otherTitles = [
           for (final k in const ['h', 'd'])
             if ('${data[k] ?? ''}'.trim() case final v when v.isNotEmpty) v,
@@ -912,6 +933,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       url: url,
       title: title,
       poster: poster,
+      logo: _logo,
       allowChannel: true,
       otherTitles: _otherTitles,
     );
