@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Lenny: closes the installer (Downloader) after an update. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Lenny: recordings start on time even when Lenny is closed. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
@@ -69,6 +73,16 @@
              9-minute background work limit. A transcode has no declared
              length, so it runs on an in-process engine under Moonfin's own
              foreground notification instead. -->
+        <receiver
+            android:name="org.moonfin.androidtv.lenny.LennyRecordWake"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.moonfin.androidtv.LENNY_RECORD_WAKE"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
         <service
             android:name="org.moonfin.androidtv.lenny.LennyRecordService"
             android:exported="false"

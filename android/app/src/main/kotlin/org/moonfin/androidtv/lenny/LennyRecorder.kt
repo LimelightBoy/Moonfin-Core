@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -86,7 +88,10 @@ object LennyRecorder {
     }
 
     fun init(context: Context) {
-        if (!::app.isInitialized) app = context.applicationContext
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        // Every time Lenny starts, the next recording's alarm is set again.
+        Thread({ try { armAlarm() } catch (_: Throwable) {} }, "lenny-record-arm").start()
     }
 
     private fun prefs() = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -112,6 +117,7 @@ object LennyRecorder {
         val jobs = saved().filter { it.id != job.id }.toMutableList()
         jobs.add(job)
         save(jobs)
+        armAlarm()
         ensureService()
     }
 
@@ -120,6 +126,7 @@ object LennyRecorder {
     fun cancel(id: String) {
         save(saved().filter { it.id != id })
         active.remove(id)?.let { finish(it) }
+        armAlarm()
     }
 
     fun planned(): List<Map<String, Any?>> {
@@ -129,7 +136,64 @@ object LennyRecorder {
 
     fun running(): List<Map<String, Any?>> = active.values.map { it.status() }
 
-    private fun ensureService() {
+    // ---- Waking up for a recording ---------------------------------------
+    //
+    // Between recordings nothing needs to run. Android holds an alarm for the
+    // next start, so the recorder wakes on time even if Lenny was closed,
+    // swiped away or stopped by the TV, and the schedule is armed again when
+    // the TV starts up.
+
+    private const val WAKE_EARLY = 2 * 60_000L
+    private const val STAY_UP_FOR = 10 * 60_000L
+
+    /** The next planned start that isn't recording yet, or 0. */
+    private fun nextStart(): Long = saved()
+        .filter { it.kind != "catchup" && it.id !in active.keys && it.endAt > System.currentTimeMillis() }
+        .minOfOrNull { it.startAt } ?: 0L
+
+    private fun alarmIntent(): PendingIntent {
+        val intent = Intent(app, LennyRecordWake::class.java).setAction(LennyRecordWake.ACTION)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        return PendingIntent.getBroadcast(app, 4712, intent, flags)
+    }
+
+    /** Sets Android's alarm for the next recording, or clears it. */
+    fun armAlarm() {
+        try {
+            val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val next = nextStart()
+            val pi = alarmIntent()
+            if (next <= 0L) {
+                am.cancel(pi)
+                return
+            }
+            val at = maxOf(System.currentTimeMillis() + 5_000, next - WAKE_EARLY)
+            val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+            when {
+                exact && Build.VERSION.SDK_INT >= 23 -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                exact -> am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
+                // Without exact alarms Android may run it a few minutes late,
+                // so it's asked for earlier.
+                Build.VERSION.SDK_INT >= 23 -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(System.currentTimeMillis() + 5_000, at - 8 * 60_000L), pi)
+                else -> am.set(AlarmManager.RTC_WAKEUP, at, pi)
+            }
+            Log.i(TAG, "next recording wake at $at (exact=$exact)")
+        } catch (e: Throwable) {
+            Log.w(TAG, "alarm: $e")
+        }
+    }
+
+    /** From the alarm or the TV starting: run now if something's due soon. */
+    fun wake() {
+        val next = nextStart()
+        val catchup = saved().any { it.kind == "catchup" }
+        if (catchup || (next > 0 && next - System.currentTimeMillis() <= STAY_UP_FOR)) {
+            ensureService()
+        }
+        armAlarm()
+    }
+
+    fun ensureService() {
         try {
             val intent = Intent(app, LennyRecordService::class.java)
             if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(intent) else app.startService(intent)
@@ -169,12 +233,21 @@ object LennyRecorder {
                     }
                     if (changed) save(jobs)
                     if (jobs.isEmpty() && active.isEmpty()) break
+                    // Nothing recording and the next start is a while off:
+                    // the alarm will bring the recorder back in time.
+                    if (active.isEmpty() && jobs.none { it.kind == "catchup" }) {
+                        val next = nextStart()
+                        if (next == 0L || next - System.currentTimeMillis() > STAY_UP_FOR) {
+                            armAlarm()
+                            break
+                        }
+                    }
                     Thread.sleep(15_000)
                 }
             } catch (_: InterruptedException) {
             } finally {
                 schedulerRunning = false
-                LennyRecordService.stopIfIdle()
+                LennyRecordService.stopIfIdle(force = active.isEmpty())
             }
         }, "lenny-scheduler").apply { isDaemon = true; start() }
     }
@@ -458,9 +531,9 @@ class LennyRecordService : Service() {
     companion object {
         @Volatile private var instance: LennyRecordService? = null
 
-        fun stopIfIdle() {
+        fun stopIfIdle(force: Boolean = false) {
             val s = instance ?: return
-            if (LennyRecorder.running().isEmpty() && LennyRecorder.planned().isEmpty()) {
+            if (LennyRecorder.running().isEmpty() && (force || LennyRecorder.planned().isEmpty())) {
                 s.stopForeground(true)
                 s.stopSelf()
             }
@@ -497,5 +570,30 @@ class LennyRecordService : Service() {
     override fun onDestroy() {
         instance = null
         super.onDestroy()
+    }
+}
+
+
+/**
+ * Lenny: wakes the recorder for the next recording (Android's alarm), and
+ * sets the schedule up again after the TV starts or Lenny is updated.
+ */
+class LennyRecordWake : android.content.BroadcastReceiver() {
+    companion object {
+        const val ACTION = "org.moonfin.androidtv.LENNY_RECORD_WAKE"
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        LennyRecorder.init(context)
+        val pending = goAsync()
+        Thread({
+            try {
+                LennyRecorder.wake()
+            } catch (e: Throwable) {
+                Log.w("LennyRecorder", "wake: $e")
+            } finally {
+                pending.finish()
+            }
+        }, "lenny-record-wake").start()
     }
 }
