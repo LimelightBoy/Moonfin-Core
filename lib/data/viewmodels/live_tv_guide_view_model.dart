@@ -1164,6 +1164,12 @@ class LiveTvGuideViewModel extends ChangeNotifier {
           GuideChannel(
             id: 'lennyweb:${t.url.hashCode}',
             name: t.title,
+            // The logo saved from the website, else the same-named channel's.
+            imageTag: t.poster ??
+                _channels
+                    .where((c) => c.id == _webMatch['lennyweb:${t.url.hashCode}'])
+                    .firstOrNull
+                    ?.imageTag,
             isFavorite: favourites.contains(t.url),
             rawData: {
               'Id': 'lennyweb:${t.url.hashCode}',
