@@ -673,6 +673,12 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     );
 
     _applyChannelUpdate(updated);
+    // Lenny: a website stream's star is kept by Lenny, not the server.
+    final webUrl = current.rawData['LennyWebUrl'] as String?;
+    if (channelId.startsWith('lennyweb:') && webUrl != null) {
+      await PlusWebFavourites.set(webUrl, next);
+      return;
+    }
     try {
       await ItemMutationRepository(
         _client,
@@ -1099,18 +1105,22 @@ class LiveTvGuideViewModel extends ChangeNotifier {
             .toList()
           ..sort(comparatorFor(_sortBy));
     if (web.isNotEmpty) {
+      final favourites = await PlusWebFavourites.all()
+          .catchError((_) => <String>{});
       _channels = [
         ..._channels,
         for (final t in web)
           GuideChannel(
             id: 'lennyweb:${t.url.hashCode}',
             name: t.title,
+            isFavorite: favourites.contains(t.url),
             rawData: {
               'Id': 'lennyweb:${t.url.hashCode}',
               'Name': t.title,
               'PlusGenre': 'Web channels',
               'LennyWebUrl': t.url,
               'LennyPoster': ?t.poster,
+              'UserData': {'IsFavorite': favourites.contains(t.url)},
             },
           ),
       ];

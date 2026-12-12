@@ -244,9 +244,11 @@ Future<bool> plusAskToSave(
       year: kind == PlusSavedKind.channel ? null : match?.year,
     ),
   );
+  // Lenny: a live stream saved to Live TV goes in your favourites too.
+  if (kind == PlusSavedKind.channel) await PlusWebFavourites.set(url, true);
   _notice(
     'Added "${kind == PlusSavedKind.channel ? _streamName(title, otherTitles) : shownTitle}" '
-    'to ${_where(kind)}',
+    'to ${kind == PlusSavedKind.channel ? 'your Live TV favourites' : _where(kind)}',
   );
   return true;
 }

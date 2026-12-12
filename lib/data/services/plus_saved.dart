@@ -199,3 +199,28 @@ class PlusSaved {
   static String? urlOfItem(AggregatedItem item) =>
       item.rawData['LennySavedUrl'] as String?;
 }
+
+
+/// Lenny: which Live TV streams saved from websites are favourites. A stream
+/// saved to Live TV starts as a favourite; the star in the guide changes it.
+class PlusWebFavourites {
+  PlusWebFavourites._();
+
+  static const _key = 'lenny_web_channel_favourites';
+
+  static Future<Set<String>> all() async {
+    final p = await SharedPreferences.getInstance();
+    return (p.getStringList(_key) ?? const <String>[]).toSet();
+  }
+
+  static Future<void> set(String url, bool favourite) async {
+    final p = await SharedPreferences.getInstance();
+    final list = (p.getStringList(_key) ?? <String>[]).toSet();
+    if (favourite) {
+      list.add(url);
+    } else {
+      list.remove(url);
+    }
+    await p.setStringList(_key, list.toList());
+  }
+}
