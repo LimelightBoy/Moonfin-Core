@@ -129,6 +129,35 @@ class PlusWatching {
     await _write(all.take(40).toList());
   }
 
+  /// Lenny: marks [episode] (like "S40 E67") of a saved show as watched, so
+  /// its tile moves on to the episode after. Without an episode (a film, or
+  /// a show with nothing new), the title is taken out of Continue watching.
+  static Future<void> markWatched(String url, {String? episode}) async {
+    final all = await _read();
+    final i = all.indexWhere((e) => e.url == url);
+    if (episode == null) {
+      if (i >= 0) {
+        all.removeAt(i);
+        await _write(all);
+      }
+      return;
+    }
+    final old = i >= 0 ? all[i] : null;
+    final entry = PlusWatchingEntry(
+      url: url,
+      at: DateTime.now(),
+      episode: episode,
+      episodeName: null,
+      opened: [...?old?.opened.where((o) => o != episode), episode],
+    );
+    if (i >= 0) {
+      all[i] = entry;
+    } else {
+      all.insert(0, entry);
+    }
+    await _write(all);
+  }
+
   /// Lenny: how far into [url]'s video it got in Lenny's own browser.
   static Future<void> progress(
     String url, {

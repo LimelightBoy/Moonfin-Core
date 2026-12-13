@@ -37,6 +37,7 @@ import '../plus/plus_save_dialogs.dart';
 import '../plus/plus_genre_editor.dart';
 import '../plus/plus_artwork_picker.dart';
 import '../../../data/services/plus_saved.dart';
+import '../../../data/services/plus_watching.dart';
 
 class ItemContextAction {
   final IconData icon;
@@ -218,6 +219,23 @@ List<ItemContextAction> contextActionsFor(
     final url = PlusSaved.urlOfItem(item);
     if (url == null) return const [];
     return [
+      // Lenny: on a Continue watching tile, mark what it's showing as
+      // watched: the episode it names, or the title itself. Not offered for
+      // an episode that hasn't aired yet.
+      if (item.rawData['LennyWatching'] == true && !_lennyUpcoming(item))
+        ItemContextAction(
+          icon: Icons.check_circle_outline_rounded,
+          label: 'Mark as watched',
+          onSelect: () async {
+            final line = '${item.rawData['Subtitle'] ?? ''}';
+            final m = RegExp(r'S(\d+)\s*:?\s*E(\d+)').firstMatch(line);
+            await PlusWatching.markWatched(
+              url,
+              episode: m == null ? null : 'S${m[1]} E${m[2]}',
+            );
+            onChanged?.call();
+          },
+        ),
       ItemContextAction(
         icon: Icons.edit_outlined,
         label: 'Rename and find details',
@@ -702,4 +720,14 @@ Future<bool> _hiddenByServer(Future<void>? Function() hide) async {
   }
   refreshHomeRows();
   return true;
+}
+
+
+/// Lenny: a saved show's tile waiting on an episode that hasn't aired.
+bool _lennyUpcoming(AggregatedItem item) {
+  final line = '${item.rawData['Subtitle'] ?? ''}';
+  if (line.startsWith('New') || line.startsWith('Next') || line.contains('In progress')) {
+    return false;
+  }
+  return RegExp(r' on |today|tomorrow|coming soon').hasMatch(line);
 }
