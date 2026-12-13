@@ -7148,6 +7148,17 @@ class _ContentRowsState extends State<_ContentRows>
         ),
       ];
     }
+    // Lenny: a saved show you're behind on counts what's left to catch up
+    // on; once you're up to date it goes back to when the next one airs.
+    final toGo = item.rawData['LennyToGo'];
+    if (toGo is int && toGo > 0) {
+      return [
+        pill(
+          '$toGo more episode${toGo == 1 ? '' : 's'} to go',
+          color: const Color(0xCCA06CF0),
+        ),
+      ];
+    }
     // Lenny: the time left sits beside the year under the title now.
     if (item.type == 'Series') {
       final next = PlusTmdb.instance.nextEpisode(item);

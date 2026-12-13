@@ -16,7 +16,12 @@ class PlusNextEpisode {
     this.airs,
     this.still,
     this.overview,
+    this.after = 0,
   });
+
+  /// How many episodes have already aired after this one, for "2 more
+  /// episodes to go" while catching up.
+  final int after;
 
   /// What the episode is about, when TMDB has it.
   final String? overview;
@@ -49,6 +54,7 @@ class PlusNextEpisode {
     'a': airs?.millisecondsSinceEpoch,
     't': still,
     'o': overview,
+    'r': after,
   };
 
   static PlusNextEpisode? fromJson(Object? j) {
@@ -62,6 +68,7 @@ class PlusNextEpisode {
           : null,
       still: j['t'] as String?,
       overview: j['o'] as String?,
+      after: (j['r'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -72,7 +79,7 @@ class PlusNextEpisode {
 class PlusNextUp {
   PlusNextUp._();
 
-  static const _key = 'lenny_saved_next_up_v2';
+  static const _key = 'lenny_saved_next_up_v3';
   static const _keep = Duration(hours: 6);
   static Map<String, ({DateTime at, PlusNextEpisode? next})>? _cache;
   static final _running = <String, Future<PlusNextEpisode?>>{};
@@ -183,11 +190,32 @@ class PlusNextUp {
           (s['season_number'] as num).toInt(),
     ]..sort();
 
+    // The newest episode out so far, to count how far behind you are.
+    final last = show['last_episode_to_air'];
+    final lastSeason = last is Map ? (last['season_number'] as num?)?.toInt() : null;
+    final lastEpisode = last is Map ? (last['episode_number'] as num?)?.toInt() : null;
+    final counts = {
+      for (final s in show['seasons'] as List? ?? const [])
+        if (s is Map && s['season_number'] is num)
+          (s['season_number'] as num).toInt(): (s['episode_count'] as num?)?.toInt() ?? 0,
+    };
+    int airedAfter(int season, int episode) {
+      if (lastSeason == null || lastEpisode == null) return 0;
+      if (season > lastSeason) return 0;
+      if (season == lastSeason) return (lastEpisode - episode).clamp(0, 100000);
+      var n = ((counts[season] ?? episode) - episode).clamp(0, 100000);
+      for (var x = season + 1; x < lastSeason; x++) {
+        n += counts[x] ?? 0;
+      }
+      return n + lastEpisode;
+    }
+
     for (var tries = 0; tries < 2; tries++) {
       final details = await tmdb.tvSeason(id, season);
       for (final e in details?['episodes'] as List? ?? const []) {
         if (e is Map && (e['episode_number'] as num?)?.toInt() == wanted) {
           return PlusNextEpisode(
+            after: airedAfter(season, wanted),
             season: season,
             episode: wanted,
             name: e['name'] as String?,

@@ -445,6 +445,11 @@ class RowDataSource {
                   // else the show's or film's backdrop.
                   'LennyThumb': ?thumb,
                   'LennyMeta': meta(w),
+                  // Catching up: how many more have aired after this one.
+                  if (!w.entry.inProgress &&
+                      (nextUp[w.saved.url]?.aired(now) ?? false) &&
+                      (nextUp[w.saved.url]?.after ?? 0) > 0)
+                    'LennyToGo': nextUp[w.saved.url]!.after,
                   // The episode's synopsis, shown like your own shows'.
                   if (!w.entry.inProgress && nextUp[w.saved.url]?.overview != null) ...{
                     'Overview': nextUp[w.saved.url]!.overview,
