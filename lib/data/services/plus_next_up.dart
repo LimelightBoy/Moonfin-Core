@@ -191,9 +191,9 @@ class PlusNextUp {
     ]..sort();
 
     // The newest episode out so far, to count how far behind you are.
-    final last = show['last_episode_to_air'];
-    final lastSeason = last is Map ? (last['season_number'] as num?)?.toInt() : null;
-    final lastEpisode = last is Map ? (last['episode_number'] as num?)?.toInt() : null;
+    final newest = show['last_episode_to_air'];
+    final lastSeason = newest is Map ? (newest['season_number'] as num?)?.toInt() : null;
+    final lastEpisode = newest is Map ? (newest['episode_number'] as num?)?.toInt() : null;
     final counts = {
       for (final s in show['seasons'] as List? ?? const [])
         if (s is Map && s['season_number'] is num)
