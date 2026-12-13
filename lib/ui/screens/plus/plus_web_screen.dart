@@ -503,47 +503,98 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     return best;
   }
   var pinY = null;
+  // The player box: the picture and the site's own controls with it (a bar
+  // under the picture, or one laid over it), but not the rest of the page.
+  function rootOf(p){
+    if (p.tagName !== 'VIDEO') return p;
+    var rv = p.getBoundingClientRect(), root = p;
+    for (var a = p.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      var ra = a.getBoundingClientRect();
+      if (ra.width > rv.width * 1.1 + 10 || ra.height > rv.height * 1.35 + 10) break;
+      // A box that scrolls is the page around the player, not the player.
+      var oy = getComputedStyle(a).overflowY;
+      if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && a.scrollHeight > a.clientHeight + 2) break;
+      root = a;
+    }
+    return root;
+  }
+  // When the picture and a control bar under it don't both fit on the screen,
+  // the picture is made a little shorter so the whole player shows.
+  function fit(root, v){
+    if (v.tagName !== 'VIDEO' || root === v || v.__lennyFit) return;
+    var rr = root.getBoundingClientRect(), rv = v.getBoundingClientRect();
+    var extra = rr.height - rv.height;
+    if (rr.height <= innerHeight + 2 || extra < 8 || extra > innerHeight * 0.35) return;
+    var target = Math.floor(innerHeight - extra);
+    v.__lennyFit = true;
+    for (var el = v; el && el !== root; el = el.parentElement) {
+      if (Math.abs(el.getBoundingClientRect().height - rv.height) > 3) continue;
+      el.style.setProperty('height', target + 'px', 'important');
+      el.style.setProperty('max-height', target + 'px', 'important');
+    }
+    v.style.setProperty('object-fit', 'contain', 'important');
+  }
   function pin(){
     // Channel up/down lets the page move on purpose, until a video plays.
     if (window.__lennyFree) { window.__lennyPinned = false; pinY = null; return; }
     var p = player();
     if (!p) { pinY = null; window.__lennyPinned = false; return; }
     window.__lennyPinned = true;
-    var r = p.getBoundingClientRect();
+    var box = rootOf(p);
+    fit(box, p);
+    var r = box.getBoundingClientRect();
     if (pinY === null) {
-      // Line the player's top up with the screen's, or the page's top when
-      // the player starts nearer than that.
-      pinY = Math.max(0, Math.round(window.scrollY + r.top));
-      if (r.height < innerHeight) pinY = Math.max(0, Math.round(window.scrollY + r.top - (innerHeight - r.height) / 2));
+      // Line the player box up with the screen: its top with the screen's,
+      // or centred when it's shorter than the screen.
+      pinY = Math.max(0, Math.round(window.scrollY + r.top - Math.max(0, (innerHeight - r.height) / 2)));
     }
     if (Math.abs(window.scrollY - pinY) > 2 || window.scrollX !== 0) window.scrollTo(0, pinY);
     // Many players sit in a box of their own that scrolls, not the page, so
-    // if the picture is still part off the screen, every box around it is
+    // if the player is still part off the screen, every box around it is
     // scrolled back to show it whole.
-    var r2 = p.getBoundingClientRect();
+    var r2 = box.getBoundingClientRect();
     var off = r2.height <= innerHeight + 4 && (r2.top < -4 || r2.bottom > innerHeight + 4);
-    if (off && !p.__lennyFull) {
-      try { p.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); } catch(x) { p.scrollIntoView(); }
+    if (off && !box.__lennyFull) {
+      try { box.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); } catch(x) { box.scrollIntoView(); }
       setTimeout(function(){
         // Still off (moved by the site's own layout, not scrolling): hold
-        // the picture itself over the whole screen.
-        var r3 = p.getBoundingClientRect();
-        if (r3.top < -4 || r3.bottom > innerHeight + 4) {
-          // Hold the whole player box (the picture and the site's own
-          // controls over it), not just the picture, so its buttons and
-          // menus still work on top.
-          var box = p;
-          for (var up = p.parentElement; up && up !== document.body; up = up.parentElement) {
-            var ru = up.getBoundingClientRect();
-            if (ru.width > r3.width * 1.15 + 8 || ru.height > r3.height * 1.15 + 8) break;
-            box = up;
-          }
-          stretch(box);
-          if (p.tagName === 'VIDEO') p.style.setProperty('object-fit', 'contain', 'important');
-        }
+        // the whole player box, controls included, over the screen.
+        var r3 = box.getBoundingClientRect();
+        if (r3.top < -4 || r3.bottom > innerHeight + 4) holdFull(p);
       }, 400);
     }
   }
+  // Holds a player over the whole screen: its box in this frame, and the
+  // frames it sits in, all the way up.
+  function holdFull(p){
+    var box = rootOf(p);
+    stretch(box);
+    if (p.tagName === 'VIDEO') p.style.setProperty('object-fit', 'contain', 'important');
+    if (!top) { try { window.parent.postMessage({lennyFull: true}, '*'); } catch(x) {} }
+  }
+  function letGo(){
+    document.querySelectorAll('[style*="2147483647"]').forEach(function(el){ unstretch(el); });
+    if (!top) { try { window.parent.postMessage({lennyFull: false}, '*'); } catch(x) {} }
+  }
+  // Lenny's "fit to screen" (holding OK): every frame holds its own big
+  // picture, or lets it go again, and passes the word to frames inside it.
+  var fitOn = false;
+  function fitAll(on){
+    fitOn = on;
+    var v = null, a = 0;
+    document.querySelectorAll('video').forEach(function(x){
+      var r = x.getBoundingClientRect(); if (r.width * r.height > a) { a = r.width * r.height; v = x; }
+    });
+    if (on && v && a > 20000) holdFull(v);
+    if (!on) letGo();
+    for (var i = 0; i < window.frames.length; i++) {
+      try { window.frames[i].postMessage({lennyFit: on}, '*'); } catch(x) {}
+    }
+  }
+  window.addEventListener('message', function(e){
+    if (e.data && typeof e.data.lennyFit === 'boolean' && e.source === window.parent) fitAll(e.data.lennyFit);
+  });
+  if (top) window.__lennyFitToggle = function(){ fitAll(!fitOn); return fitOn ? 'on' : 'off'; };
   // Every frame pins its own page, so a player inside another site's frame
   // can't slide either when its menus open.
   document.addEventListener('play', function(){ window.__lennyFree = false; pinY = null; }, true);
@@ -622,13 +673,15 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       Object.defineProperty(Document.prototype, k, {configurable: true, get: function(){ return true; }});
     });
   } catch(x) {}
-  if (top) window.addEventListener('message', function(e){
+  window.addEventListener('message', function(e){
     if (!e.data || typeof e.data.lennyFull !== 'boolean') return;
     document.querySelectorAll('iframe').forEach(function(f){
       try {
         if (f.contentWindow !== e.source) return;
         if (e.data.lennyFull) { stretch(f); document.documentElement.style.overflow = 'hidden'; }
         else { unstretch(f); document.documentElement.style.overflow = ''; }
+        // Frames inside frames: the one around this one is held too.
+        if (!top) { try { window.parent.postMessage({lennyFull: e.data.lennyFull}, '*'); } catch(x) {} }
       } catch(x) {}
     });
   });
@@ -787,6 +840,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     }
     unawaited(_saveProgress());
     _upNextTimer?.cancel();
+    _okTimer?.cancel();
     _upNextFocus.dispose();
     SystemUi.release(this);
     _barTimer?.cancel();
@@ -947,7 +1001,50 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     if (mounted) _focus.requestFocus();
   }
 
+  // Lenny: holding OK fits the picture to the screen (or lets it go); a
+  // normal press still clicks, when OK is let go.
+  Timer? _okTimer;
+  bool _okHeld = false;
+
+  Future<void> _toggleFit() async {
+    final r = await _web?.evaluateJavascript(
+      source: 'window.__lennyFitToggle ? window.__lennyFitToggle() : "none"',
+    );
+    PlusStartup.showNotice(
+      r == 'on'
+          ? 'Picture fitted to the screen. Hold OK again to undo.'
+          : r == 'off'
+          ? 'Picture back to normal'
+          : 'No picture found on this page',
+      hideAfter: const Duration(seconds: 3),
+    );
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final okKey = event.logicalKey == LogicalKeyboardKey.select ||
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+        event.logicalKey == LogicalKeyboardKey.gameButtonA;
+    if (okKey && !_upNextShown) {
+      if (event is KeyDownEvent) {
+        _okHeld = false;
+        _okTimer?.cancel();
+        _okTimer = Timer(const Duration(milliseconds: 650), () {
+          _okHeld = true;
+          unawaited(_toggleFit());
+        });
+      } else if (event is KeyUpEvent) {
+        _okTimer?.cancel();
+        if (!_okHeld) {
+          if (_appMode) {
+            unawaited(_appKey('ok'));
+          } else {
+            unawaited(_click());
+          }
+        }
+      }
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     // Lenny: while Up next is showing, its buttons take the keys; Back
     // keeps watching.
