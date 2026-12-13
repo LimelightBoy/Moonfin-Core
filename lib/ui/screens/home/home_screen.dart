@@ -516,6 +516,16 @@ class _HomeShellState extends State<_HomeShell>
 
       if (!preserveBackground) {
         _backdropDebounce = Timer(_backdropDelay, () {
+          // Lenny: a saved title's background is its own wide picture.
+          if (item != null && item.serverId == 'lenny') {
+            final art = item.rawData['LennyArt'] as String? ??
+                item.rawData['LennyThumb'] as String? ??
+                item.rawData['LennyPoster'] as String?;
+            if (art != null) {
+              _backgroundService.setBackgroundUrl(art);
+              return;
+            }
+          }
           _backgroundService.setBackground(
             item,
             context: BlurContext.browsing,
