@@ -326,15 +326,26 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
               (c['id'] as num?)?.toInt(),
             ),
       ];
+      // Lenny: Similar keeps to this title's genres.
+      final genreIds = {
+        for (final g in d['genres'] as List? ?? const [])
+          if (g is Map && g['id'] is num) (g['id'] as num).toInt(),
+      };
+      final recs = [
+        for (final r in ((d['recommendations'] as Map?)?['results'] as List? ?? const []))
+          if (r is Map) r,
+      ];
+      bool sameGenre(Map r) =>
+          genreIds.isEmpty ||
+          (r['genre_ids'] as List? ?? const []).any((g) => genreIds.contains(g));
+      final matching = recs.where(sameGenre).toList();
       _similar = [
-        for (final r in ((d['recommendations'] as Map?)?['results'] as List? ?? const [])
-            .take(15))
-          if (r is Map)
-            _Similar(
-              '${r['title'] ?? r['name'] ?? ''}',
-              _img(r['poster_path'], 'w342'),
-              show,
-            ),
+        for (final r in (matching.isEmpty ? recs : matching).take(15))
+          _Similar(
+            '${r['title'] ?? r['name'] ?? ''}',
+            _img(r['poster_path'], 'w342'),
+            show,
+          ),
       ];
       if (show) {
         _seasons = [

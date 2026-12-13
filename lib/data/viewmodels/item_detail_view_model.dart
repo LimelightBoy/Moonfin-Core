@@ -2815,9 +2815,28 @@ class ItemDetailViewModel extends ChangeNotifier {
         _similarSource = SimilarSource.jellyfin;
       } catch (_) {}
     } finally {
+      _similar = _lennySameGenre(_similar);
       _similarInitialLoadComplete = true;
       notifyListeners();
     }
+  }
+
+  /// Lenny: Similar keeps to the genres of the title you're on. Titles that
+  /// share a genre stay (those sharing most come first); if none share one,
+  /// the list is left as it was rather than emptied.
+  List<AggregatedItem> _lennySameGenre(List<AggregatedItem> list) {
+    final mine = {for (final g in _item?.genres ?? const <String>[]) g.toLowerCase()};
+    if (mine.isEmpty || list.isEmpty) return list;
+    int shared(AggregatedItem i) =>
+        i.genres.where((g) => mine.contains(g.toLowerCase())).length;
+    final kept = [for (final i in list) if (shared(i) > 0) i];
+    if (kept.isEmpty) return list;
+    final order = {for (var n = 0; n < kept.length; n++) kept[n].id: n};
+    kept.sort((a, b) {
+      final c = shared(b).compareTo(shared(a));
+      return c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
+    });
+    return kept;
   }
 
   Future<void> _loadRatings() async {
