@@ -478,13 +478,17 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     if (v && v.length === 3) {
       report(v[0], v[1], v[2]);
       document.querySelectorAll('iframe').forEach(function(f){
-        try { if (f.contentWindow === e.source) playerFrame = f; } catch(x) {}
+        // Only a frame that's playing with sound counts as the player.
+        try { if (f.contentWindow === e.source && v[2]) playerFrame = f; } catch(x) {}
       });
     }
   });
   function player(){
     var area = innerWidth * innerHeight, best = null, bestA = 0;
+    // Only a video you're actually watching: one that's played with sound.
+    // Silent previews and trailers on a show's page don't hold the page.
     document.querySelectorAll('video').forEach(function(v){
+      if (!v.__lennyWatched) return;
       var r = v.getBoundingClientRect(), a = r.width * r.height;
       if (a > area * 0.45 && a > bestA) { best = v; bestA = a; }
     });
@@ -492,14 +496,6 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       var r = playerFrame.getBoundingClientRect();
       if (r.width * r.height > area * 0.45) best = playerFrame;
     }
-    // Before another site's player has said anything, a big frame that's
-    // allowed full screen or looks like a player counts as the player.
-    if (!best) document.querySelectorAll('iframe').forEach(function(f){
-      var r = f.getBoundingClientRect(), a = r.width * r.height;
-      var looks = f.hasAttribute('allowfullscreen') || /fullscreen/.test(f.getAttribute('allow') || '') ||
-        /embed|player|video|stream|watch|play/i.test(f.src || '');
-      if (looks && a > area * 0.45 && a > bestA) { best = f; bestA = a; }
-    });
     return best;
   }
   var pinY = null;
@@ -597,7 +593,18 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   if (top) window.__lennyFitToggle = function(){ fitAll(!fitOn); return fitOn ? 'on' : 'off'; };
   // Every frame pins its own page, so a player inside another site's frame
   // can't slide either when its menus open.
-  document.addEventListener('play', function(){ window.__lennyFree = false; pinY = null; }, true);
+  // A video counts as being watched once it plays with sound. Pausing and
+  // playing again keeps the player exactly where it was held.
+  function watched(e){
+    var v = e.target;
+    if (v && v.tagName === 'VIDEO' && !v.muted && v.volume > 0) v.__lennyWatched = true;
+  }
+  document.addEventListener('play', function(e){
+    watched(e);
+    if (window.__lennyFree) { window.__lennyFree = false; pinY = null; }
+  }, true);
+  document.addEventListener('playing', watched, true);
+  document.addEventListener('volumechange', function(e){ if (!e.target.paused) watched(e); }, true);
   if (top) window.addEventListener('message', function(e){
     if (e.data && e.data.lennyVideo && e.data.lennyVideo[2]) window.__lennyFree = false;
   });
@@ -690,7 +697,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     document.querySelectorAll('video').forEach(function(v){
       if (isFinite(v.duration) && v.duration > 120 && (!best || v.duration > best.duration)) best = v;
     });
-    if (best && best.currentTime > 5) report(Math.floor(best.currentTime), Math.floor(best.duration), !best.paused && !best.ended);
+    if (best && best.currentTime > 5) report(Math.floor(best.currentTime), Math.floor(best.duration), !best.paused && !best.ended && !best.muted);
   }, 5000);
 })();
 ''';
@@ -881,6 +888,13 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     GestureBinding.instance.handlePointerEvent(
       PointerUpEvent(pointer: id, position: at, kind: PointerDeviceKind.touch),
     );
+    // A press can hand the remote to the web page itself, after which Lenny
+    // never hears OK held or the arrows, and the page scrolls on its own.
+    // The remote is taken back straight away.
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    try {
+      await _web?.clearFocus();
+    } catch (_) {}
     _focus.requestFocus();
   }
 
@@ -1182,6 +1196,19 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
           focusNode: _focus,
           autofocus: true,
           onKeyEvent: _onKey,
+          // Lenny: if the web page itself grabs the remote (after a press on
+          // its player), take it back, unless a Lenny box is open on top.
+          onFocusChange: (has) {
+            if (has) return;
+            Future<void>.delayed(const Duration(milliseconds: 250), () async {
+              if (!mounted || _focus.hasFocus || _upNextShown) return;
+              if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+              try {
+                await _web?.clearFocus();
+              } catch (_) {}
+              if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) _focus.requestFocus();
+            });
+          },
           child: Stack(
             children: [
               Positioned.fill(
