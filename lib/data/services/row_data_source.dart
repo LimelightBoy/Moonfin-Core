@@ -379,7 +379,8 @@ class RowDataSource {
               ? 'Aired ${when.replaceFirst('on ', '')}'
               : 'Airs ${when.replaceFirst('on ', '')}');
         }
-        final where = w.saved.service ?? Uri.tryParse(w.saved.url)?.host.replaceFirst('www.', '');
+        // A streaming app's name stays; a website's address doesn't.
+        final where = w.saved.service;
         if (where != null && where.isNotEmpty) parts.add(where);
         return parts.join(' • ');
       }
