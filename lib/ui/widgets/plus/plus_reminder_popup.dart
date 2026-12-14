@@ -36,7 +36,7 @@ void plusListenForReminders() {
                 final web = r.webUrl;
                 if (web != null) {
                   // A channel saved from a website plays in Lenny's browser.
-                  unawaited(PlusWebScreen.open(context, url: web, title: r.channelName));
+                  unawaited(PlusWebScreen.open(context, url: web, title: r.channelName, liveChannel: true));
                   return;
                 }
                 appRouter.push(Destinations.liveTvChannel(r.channelId));

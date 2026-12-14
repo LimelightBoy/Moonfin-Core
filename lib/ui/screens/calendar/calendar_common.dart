@@ -459,7 +459,7 @@ bool _openLennyFollowed(BuildContext context, CalendarEntry e) {
       if (r == null || !context.mounted) return;
       final web = r.webUrl;
       if (web != null) {
-        await PlusWebScreen.open(context, url: web, title: r.channelName);
+        await PlusWebScreen.open(context, url: web, title: r.channelName, liveChannel: true);
       } else {
         await GoRouter.of(context).push(Destinations.liveTvChannel(r.channelId));
       }

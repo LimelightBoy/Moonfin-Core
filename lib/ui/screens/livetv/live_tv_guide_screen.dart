@@ -2738,7 +2738,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           .firstOrNull;
       final url = channel?.rawData['LennyWebUrl'] as String?;
       if (url != null) {
-        await PlusWebScreen.open(context, url: url, title: channel!.name);
+        await PlusWebScreen.open(context, url: url, title: channel!.name, liveChannel: true);
       }
       return;
     }
