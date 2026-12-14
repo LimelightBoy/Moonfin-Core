@@ -174,14 +174,19 @@ class _PlusServiceLogoState extends State<PlusServiceLogo> {
 
 
 /// Lenny: the small square in a card's bottom-right corner that says where a
-/// title plays from, like Game Pass on an Xbox. A service's logo, or a globe
-/// for a website.
+/// title plays from, like Game Pass on an Xbox. A service's logo; for a title
+/// saved from a website (or with no service), the UK service TMDB says it's
+/// on, such as Prime Video; and only when there isn't one, the site's own
+/// logo or a globe.
 class PlusCornerBadge extends StatelessWidget {
   const PlusCornerBadge({
     super.key,
     this.serviceName,
     this.web = false,
     this.siteUrl,
+    this.title,
+    this.show = false,
+    this.year,
   });
 
   final String? serviceName;
@@ -190,8 +195,40 @@ class PlusCornerBadge extends StatelessWidget {
   /// Lenny: the page a title was saved from, for its site's own logo.
   final String? siteUrl;
 
+  /// The title, to look up which UK service it's on when it has none.
+  final String? title;
+  final bool show;
+  final int? year;
+
+  static final _found = <String, Future<String?>>{};
+
   @override
   Widget build(BuildContext context) {
+    Widget inner;
+    if (!web && serviceName != null) {
+      inner = _SmallServiceIcon(serviceName: serviceName!);
+    } else if (title != null && title!.isNotEmpty) {
+      final key = '$show|${title!.toLowerCase()}|$year';
+      final lookup = _found.putIfAbsent(
+        key,
+        () => PlusTmdb.instance
+            .ukServiceFor(title!, show: show, year: year)
+            .catchError((Object _) => null),
+      );
+      inner = FutureBuilder<String?>(
+        future: lookup,
+        builder: (context, snap) {
+          final found = snap.data;
+          if (found != null) return _SmallServiceIcon(serviceName: found);
+          if (snap.connectionState != ConnectionState.done) {
+            return const SizedBox.shrink();
+          }
+          return _siteIcon(siteUrl);
+        },
+      );
+    } else {
+      inner = _siteIcon(siteUrl);
+    }
     return IgnorePointer(
       child: Container(
         width: 36,
@@ -205,9 +242,7 @@ class PlusCornerBadge extends StatelessWidget {
             BoxShadow(color: Colors.black54, blurRadius: 6),
           ],
         ),
-        child: web || serviceName == null
-            ? _siteIcon(siteUrl)
-            : _SmallServiceIcon(serviceName: serviceName!),
+        child: inner,
       ),
     );
   }

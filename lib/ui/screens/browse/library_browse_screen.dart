@@ -651,6 +651,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
           serviceName: item.rawData['LennyService'] as String?,
           web: item.rawData['LennyWeb'] == true,
           siteUrl: PlusSaved.urlOfItem(item),
+          title: item.name,
+          show: item.type == 'Series',
+          year: (item.rawData['ProductionYear'] as num?)?.toInt(),
         ),
       ),
     ];
