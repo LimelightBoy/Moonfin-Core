@@ -289,7 +289,12 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     _guideHorizontalScrollController.addListener(_syncHorizontalFromGuide);
     _scheduleReanchor();
     _displayClockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
+      // Lenny: only while the guide is the screen you're looking at. When a
+      // channel plays over it, the guide stays alive underneath, and
+      // redrawing its whole grid every 15 seconds made the TV stutter the
+      // channel's picture and sound.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      setState(() {});
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

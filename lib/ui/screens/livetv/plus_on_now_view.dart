@@ -160,7 +160,9 @@ class PlusOnNowViewState extends State<PlusOnNowView> {
     if (_vm.filter == GuideFilter.favorites) _picked = _favs;
     // Progress bars and time left move on by themselves.
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+      // Not while a channel is playing over this screen.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      setState(() {});
     });
     _askAround(0);
     unawaited(
