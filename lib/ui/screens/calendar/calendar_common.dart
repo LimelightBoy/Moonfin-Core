@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,8 @@ import '../../widgets/navigation_layout.dart';
 import '../../widgets/settings/settings_preview_scope.dart';
 import '../../widgets/top_toolbar.dart';
 import 'calendar_controller.dart';
+import '../plus/plus_saved_details_screen.dart';
+import '../../../data/services/plus_saved.dart';
 
 const calendarMovieColor = Color(0xFFF2A93B);
 const calendarReadyColor = Color(0xFF5BC46A);
@@ -415,6 +418,7 @@ void calendarPlay(BuildContext context, CalendarEntry e) {
 /// The episode or movie page when it's on the server, the series page for an
 /// episode that isn't yet, and the Seerr page for a title the server lacks.
 void calendarOpenDetails(BuildContext context, CalendarEntry e) {
+  if (_openLennyFollowed(context, e)) return;
   final id = e.episodeId ?? e.itemId;
   if (id != null) {
     context.push(Destinations.item(id));
@@ -424,6 +428,7 @@ void calendarOpenDetails(BuildContext context, CalendarEntry e) {
 }
 
 void calendarOpenSeries(BuildContext context, CalendarEntry e) {
+  if (_openLennyFollowed(context, e)) return;
   if (e.itemId != null) {
     context.push(Destinations.item(e.itemId!));
     return;
@@ -432,9 +437,32 @@ void calendarOpenSeries(BuildContext context, CalendarEntry e) {
 }
 
 bool calendarCanOpen(CalendarEntry e) =>
+    e.key.startsWith('lenny-follow:') ||
     e.itemId != null ||
     e.episodeId != null ||
     (_seerrAvailable && e.tmdbId != null);
+
+/// Lenny: a followed actor's upcoming title opens Lenny's page for it, with
+/// the trailer and Save.
+bool _openLennyFollowed(BuildContext context, CalendarEntry e) {
+  if (!e.key.startsWith('lenny-follow:') || e.tmdbId == null) return false;
+  final isShow = e.kind == CalendarEntryKind.episode;
+  final url = 'tmdb:${isShow ? 'tv' : 'movie'}:${e.tmdbId}';
+  unawaited(
+    PlusSavedDetailsScreen.open(
+      context,
+      url,
+      preview: PlusSavedTitle(
+        url: url,
+        title: e.title,
+        kind: isShow ? PlusSavedKind.show : PlusSavedKind.film,
+        poster: e.posterUrl,
+        year: e.year,
+      ),
+    ),
+  );
+  return true;
+}
 
 /// The request button belongs on titles Sonarr or Radarr won't fetch.
 bool calendarShowsRequest(CalendarEntry e) =>

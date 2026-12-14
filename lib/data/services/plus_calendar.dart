@@ -10,6 +10,7 @@ import 'package:server_plex/server_plex.dart';
 
 import '../../preference/user_preferences.dart';
 import '../models/calendar_entry.dart';
+import 'plus_notify.dart';
 import 'plus_tmdb.dart';
 
 /// Lenny: the calendar for a Plex server with no Moonbase. Every show in the
@@ -29,9 +30,10 @@ class PlusCalendar {
     required DateTime end,
   }) async {
     final plex = plusPlex(client);
-    if (plex == null || !PlusTmdb.instance.hasKey) {
-      return const [];
-    }
+    if (!PlusTmdb.instance.hasKey) return const [];
+    // Lenny: what the actors you follow have coming out.
+    final followed = _forFollowed(start, end);
+    if (plex == null) return followed;
     final shows = [
       for (final m in await plex.plus.library())
         if (m['type'] == 'show') m,
@@ -54,8 +56,121 @@ class PlusCalendar {
     }
 
     await Future.wait([for (var i = 0; i < _parallel; i++) worker()]);
+    // A followed actor's new show can also be one already in the library.
+    final have = {for (final e in entries) if (e.tmdbId != null) '${e.kind.name}:${e.tmdbId}'};
+    entries.addAll([
+      for (final e in await followed)
+        if (!have.contains('${e.kind.name}:${e.tmdbId}')) e,
+    ]);
     unawaited(_scheduleDueReminders(entries));
     return entries;
+  }
+
+  /// Lenny: upcoming films and new shows of the actors you follow (the Follow
+  /// button on an actor's page). Films use their UK cinema, digital and disc
+  /// dates when TMDB has them; shows their first episode.
+  Future<List<CalendarEntry>> _forFollowed(DateTime start, DateTime end) async {
+    final people = await PlusNotify.following();
+    if (people.isEmpty) return const [];
+    final now = DateTime.now();
+    final todayDay = DateTime(now.year, now.month, now.day);
+    final from = start.isBefore(todayDay) ? todayDay : start;
+    bool inWindow(DateTime d) => !d.isBefore(from) && d.isBefore(end);
+    DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+    // Who's in each title, so two followed actors in one film share an entry.
+    final titles = <String, (Map<dynamic, dynamic>, List<String>)>{};
+    await Future.wait([
+      for (final MapEntry(key: id, value: name) in people.entries)
+        PlusTmdb.instance.fetch('/person/$id/combined_credits', {'language': 'en-GB'}).then((d) {
+          for (final c in [
+            ...(d?['cast'] as List?) ?? const [],
+            ...((d?['crew'] as List?) ?? const []).where(
+              (c) => c is Map && (c['job'] == 'Director' || c['job'] == 'Creator'),
+            ),
+          ]) {
+            if (c is! Map) continue;
+            final media = c['media_type'];
+            if (media != 'movie' && media != 'tv') continue;
+            final genres = (c['genre_ids'] as List?) ?? const [];
+            if (genres.any((g) => g == 10767 || g == 10763)) continue;
+            final when = DateTime.tryParse('${c['release_date'] ?? c['first_air_date'] ?? ''}');
+            // Films can have UK dates later than the first one, so anything
+            // from the last few months is checked too.
+            if (when == null || when.isBefore(from.subtract(const Duration(days: 120))) || !when.isBefore(end)) {
+              continue;
+            }
+            final key = '$media:${c['id']}';
+            final had = titles[key];
+            if (had == null) {
+              titles[key] = (c, [name]);
+            } else if (!had.$2.contains(name)) {
+              had.$2.add(name);
+            }
+          }
+        }),
+    ]);
+
+    final out = <CalendarEntry>[];
+    for (final (c, names) in titles.values) {
+      final id = (c['id'] as num?)?.toInt();
+      if (id == null) continue;
+      final isShow = c['media_type'] == 'tv';
+      final title = '${c['title'] ?? c['name'] ?? ''}';
+      final poster = c['poster_path'];
+      final backdrop = c['backdrop_path'];
+      final withWho = 'With ${names.join(' & ')}';
+      CalendarEntry entry(DateTime d, CalendarRelease release) => CalendarEntry(
+        key: 'lenny-follow:${c['media_type']}:$id:${release.name}',
+        kind: isShow ? CalendarEntryKind.episode : CalendarEntryKind.movie,
+        release: release,
+        date: day(d),
+        hasTime: false,
+        title: title,
+        seasonNumber: isShow ? 1 : null,
+        episodeNumber: isShow ? 1 : null,
+        overview: c['overview'] as String?,
+        posterUrl: poster is String ? '${PlusTmdb.imageBase}w342$poster' : null,
+        backdropUrl: backdrop is String ? '${PlusTmdb.imageBase}w780$backdrop' : null,
+        network: withWho,
+        year: (DateTime.tryParse('${c['release_date'] ?? c['first_air_date'] ?? ''}'))?.year,
+        tmdbId: id,
+        badge: isShow ? CalendarBadge.seriesPremiere : null,
+      );
+
+      if (isShow) {
+        final d = DateTime.tryParse('${c['first_air_date'] ?? ''}');
+        if (d != null && inWindow(d)) out.add(entry(d, CalendarRelease.airing));
+        continue;
+      }
+      // UK dates for a film: in cinemas, then digital, then on disc.
+      final dates = await PlusTmdb.instance.fetch('/movie/$id/release_dates');
+      final uk = ((dates?['results'] as List?) ?? const []).whereType<Map>().where(
+        (r) => r['iso_3166_1'] == 'GB',
+      ).firstOrNull;
+      final found = <CalendarRelease, DateTime>{};
+      for (final r in (uk?['release_dates'] as List?) ?? const []) {
+        if (r is! Map) continue;
+        final d = DateTime.tryParse('${r['release_date'] ?? ''}');
+        final release = switch ((r['type'] as num?)?.toInt()) {
+          2 || 3 => CalendarRelease.cinema,
+          4 => CalendarRelease.digital,
+          5 => CalendarRelease.physical,
+          _ => null,
+        };
+        if (d == null || release == null) continue;
+        final local = d.toLocal();
+        if (found[release] == null || local.isBefore(found[release]!)) found[release] = local;
+      }
+      if (found.isEmpty) {
+        final d = DateTime.tryParse('${c['release_date'] ?? ''}');
+        if (d != null) found[CalendarRelease.cinema] = d;
+      }
+      for (final MapEntry(key: release, value: d) in found.entries) {
+        if (inWindow(d)) out.add(entry(d, release));
+      }
+    }
+    return out;
   }
 
   static Map<String, String> _ids(Map<String, dynamic> show) {
