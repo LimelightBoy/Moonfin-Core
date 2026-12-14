@@ -318,7 +318,7 @@ class PlusGenreArt extends StatefulWidget {
   // Pictures found so far, kept between visits so tiles fill at once.
   static Map<String, String>? _pictures;
   static final _finding = <String, Future<String?>>{};
-  static const _picturesKey = 'lenny_genre_pictures_v1';
+  static const _picturesKey = 'lenny_genre_pictures_v2';
 
   static Future<Map<String, String>> _loadPictures() async {
     if (_pictures != null) return _pictures!;
@@ -352,14 +352,20 @@ class PlusGenreArt extends StatefulWidget {
             '/${show ? 'tv' : 'movie'}/$id/images',
             {'include_image_language': 'null'},
           );
-          final backdrops = [
-            for (final b in images?['backdrops'] as List? ?? const [])
-              if (b is Map && b['file_path'] is String) b,
-          ]..sort((a, b) => ((b['vote_average'] as num?) ?? 0)
-              .compareTo((a['vote_average'] as num?) ?? 0));
-          final path = backdrops.isNotEmpty
-              ? backdrops.first['file_path']
-              : hit?['backdrop_path'];
+          List<Map> best(String kind) => [
+                for (final b in images?[kind] as List? ?? const [])
+                  if (b is Map && b['file_path'] is String) b,
+              ]..sort((a, b) => ((b['vote_average'] as num?) ?? 0)
+                  .compareTo((a['vote_average'] as num?) ?? 0));
+          // A tall poster with no words on it fits the tile best, like the
+          // ready-made genre posters. Failing that, a wide still.
+          final posters = best('posters');
+          final backdrops = best('backdrops');
+          final path = posters.isNotEmpty
+              ? posters.first['file_path']
+              : backdrops.isNotEmpty
+                  ? backdrops.first['file_path']
+                  : hit?['backdrop_path'];
           if (path is! String || path.isEmpty) continue;
           final url = '${PlusTmdb.imageBase}w780$path';
           pictures[keepKey] = url;
@@ -445,21 +451,22 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
       );
     }
     final look = PlusGenreArt.lookFor(widget.genre);
-    final name = look.upper ? widget.genre.toUpperCase() : widget.genre;
+    final name = widget.genre.toUpperCase();
     return LayoutBuilder(
       builder: (context, box) {
-        final h = box.maxHeight.isFinite ? box.maxHeight : 160.0;
-        final w = box.maxWidth.isFinite ? box.maxWidth : h * 16 / 9;
+        final h = box.maxHeight.isFinite ? box.maxHeight : 240.0;
+        final w = box.maxWidth.isFinite ? box.maxWidth : h * 2 / 3;
         final dark = Color.lerp(look.tint, Colors.black, 0.6)!;
         return Stack(
           fit: StackFit.expand,
           children: [
-            // The symbol art, underneath until the picture arrives.
+            // The genre's colours and symbol, until the picture arrives or
+            // when there isn't one.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                   colors: [Color.lerp(look.tint, Colors.white, 0.15)!, look.tint, dark],
                   stops: const [0, 0.5, 1],
                 ),
@@ -467,22 +474,19 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
             ),
             ClipRect(
               child: CustomPaint(
-                painter: _Pattern(look.icon, Colors.white.withValues(alpha: 0.06), h * 0.22),
+                painter: _Pattern(look.icon, Colors.white.withValues(alpha: 0.06), w * 0.3),
                 size: Size(w, h),
               ),
             ),
-            Positioned(
-              right: -h * 0.12,
-              top: -h * 0.05,
-              child: Transform.rotate(
-                angle: -0.18,
-                child: Icon(look.icon, size: h * 0.95, color: Colors.white.withValues(alpha: 0.35)),
-              ),
+            Align(
+              alignment: const Alignment(0, -0.25),
+              child: Icon(look.icon, size: w * 0.6, color: Colors.white.withValues(alpha: 0.4)),
             ),
             if (_picture != null)
-              Image.network(
-                _picture!,
+              Image(
+                image: CachedNetworkImageProvider(_picture!),
                 fit: BoxFit.cover,
+                alignment: Alignment.center,
                 gaplessPlayback: true,
                 frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
                   opacity: frame == null ? 0 : 1,
@@ -491,46 +495,44 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
                 ),
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
-            // The genre's colour over the picture, strongest at the bottom
-            // left where the name sits.
+            // Dark fade at the bottom for the name, like the posters.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.bottomLeft,
-                  end: Alignment.topRight,
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
                   colors: [
-                    dark.withValues(alpha: 0.92),
-                    look.tint.withValues(alpha: 0.55),
-                    look.tint.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.9),
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.transparent,
                   ],
-                  stops: const [0, 0.55, 1],
+                  stops: const [0, 0.25, 0.5],
                 ),
               ),
             ),
             Positioned(
-              left: h * 0.09,
-              right: h * 0.09,
-              bottom: h * 0.2,
+              left: w * 0.06,
+              right: w * 0.06,
+              bottom: h * 0.05,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.bottomLeft,
+                alignment: Alignment.bottomCenter,
                 child: Text(
                   name,
                   maxLines: 1,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: look.font,
-                    fontSize: h * 0.26 * look.size,
-                    letterSpacing: look.spacing,
-                    height: 1.05,
-                    color: look.ink,
+                    fontFamily: 'LennyAction',
+                    fontSize: w * 0.2,
+                    letterSpacing: 0.5,
+                    height: 1.0,
+                    color: Colors.white,
                     shadows: [
                       Shadow(
-                        color: Colors.black.withValues(alpha: 0.75),
-                        blurRadius: h * 0.04,
-                        offset: Offset(0, h * 0.012),
+                        color: Colors.black.withValues(alpha: 0.8),
+                        blurRadius: w * 0.03,
+                        offset: Offset(0, w * 0.008),
                       ),
-                      if (look.glow != null)
-                        Shadow(color: look.glow!.withValues(alpha: 0.85), blurRadius: h * 0.09),
                     ],
                   ),
                 ),
