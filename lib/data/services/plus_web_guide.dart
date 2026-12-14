@@ -23,6 +23,7 @@ class PlusWebGuide {
   static const url =
       'https://raw.githubusercontent.com/LimelightBoy/Moonfin-Core/lenny-guide/guide.json.gz';
   static const _lastKey = 'plus_last_web_guide_fetch';
+  static const _forKey = 'plus_last_web_guide_channels';
   static const _picksKey = 'lenny_web_guide_picks';
   static const _cacheName = 'lenny_web_guide.json';
   static const _namesName = 'lenny_web_guide_names.json';
@@ -68,7 +69,12 @@ class PlusWebGuide {
     final p = await SharedPreferences.getInstance();
     final last = p.getInt(_lastKey) ?? 0;
     final age = DateTime.now().millisecondsSinceEpoch - last;
-    if (age < const Duration(hours: 20).inMilliseconds) return;
+    // A website channel saved since the last download gets its listings
+    // straight away, not the next day.
+    final saved = {for (final t in await PlusSaved.ofKind(PlusSavedKind.channel)) t.url};
+    final had = (p.getStringList(_forKey) ?? const <String>[]).toSet();
+    final newChannel = saved.difference(had).isNotEmpty;
+    if (!newChannel && age < const Duration(hours: 20).inMilliseconds) return;
     unawaited(refresh());
   }
 
@@ -107,6 +113,7 @@ class PlusWebGuide {
       await File('${dir.path}/$_cacheName').writeAsString(jsonEncode(result['kept']));
       await File('${dir.path}/$_namesName').writeAsString(jsonEncode(result['names']));
       await p.setInt(_lastKey, DateTime.now().millisecondsSinceEpoch);
+      await p.setStringList(_forKey, [for (final t in saved) t.url]);
       _apply(result['kept'] as Map);
     } catch (e) {
       debugPrint('[PlusWebGuide] $e');
