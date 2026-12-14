@@ -1,0 +1,41 @@
+# Lenny: starts a build at a set time without anyone's computer. The changes
+# wait on the lenny-6am branch; at 6am UK time this merges them into main and
+# starts the TV + iPhone build, then the guide listings.
+name: Lenny 6am build
+
+on:
+  schedule:
+    - cron: '3 6 15 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge the waiting changes into main
+        run: |
+          set -e
+          if ! git ls-remote --exit-code origin lenny-6am >/dev/null; then
+            echo "Nothing waiting."; exit 0
+          fi
+          git fetch origin lenny-6am
+          git config user.name "lenny-6am"
+          git config user.email "lenny-6am@users.noreply.github.com"
+          git merge --no-edit origin/lenny-6am -m "Lenny: 6am build"
+          git push origin HEAD:main
+          git push origin --delete lenny-6am
+      - name: Start the TV and iPhone build, then the guide listings
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run moonfin-plus.yml --ref main -R "${{ github.repository }}"
+          gh workflow run lenny-guide.yml --ref main -R "${{ github.repository }}"

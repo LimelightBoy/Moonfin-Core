@@ -8,6 +8,12 @@ name: Lenny (Android)
 on:
   push:
     branches: [main, lenny-next]
+    # Lenny: changes to the helper jobs alone (guide listings, the 6am
+    # start) don't build the app.
+    paths-ignore:
+      - '.github/workflows/lenny-guide.yml'
+      - '.github/workflows/lenny-6am.yml'
+      - '.github/plus/build_web_guide.py'
   workflow_dispatch:
 
 permissions:
