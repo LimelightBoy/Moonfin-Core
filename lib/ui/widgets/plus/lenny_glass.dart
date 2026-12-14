@@ -1,6 +1,9 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+
+import '../../../preference/user_preferences.dart';
 
 /// Lenny's one look for tags, prompts and cards that sit over pictures:
 /// frosted dark glass, a thin light edge and white text, with white as the
@@ -8,6 +11,9 @@ import 'package:flutter/material.dart';
 /// instead of the theme's purple.
 abstract final class LennyGlass {
   static const tint = Color(0x8C000000);
+  // The same glass without the blur behind it: a little darker, so text on
+  // it reads as well.
+  static const solidTint = Color(0xA6101216);
   static const edge = Color(0x2EFFFFFF);
   static const chosen = Colors.white;
   static const onChosen = Colors.black;
@@ -47,6 +53,12 @@ abstract final class LennyGlass {
 }
 
 /// Frosted dark glass behind [child], rounded by [radius].
+///
+/// Real frosting (blurring what's behind) costs a lot on a TV's graphics
+/// chip, so it's only used for the odd big card, never for the many small
+/// tags on scrolling rows, and not at all in Snappy mode. Without it the
+/// glass is a slightly deeper see-through dark, which looks the same at a
+/// glance.
 class LennyGlassBox extends StatelessWidget {
   const LennyGlassBox({
     super.key,
@@ -54,28 +66,36 @@ class LennyGlassBox extends StatelessWidget {
     this.radius = 12,
     this.padding = EdgeInsets.zero,
     this.blur = 14,
+    this.frosted = true,
   });
 
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry padding;
   final double blur;
+  final bool frosted;
+
+  static bool get _snappy => GetIt.instance.isRegistered<UserPreferences>() &&
+      GetIt.instance<UserPreferences>().get(UserPreferences.plusSnappy);
 
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(radius);
+    final blurNow = frosted && blur > 0 && !_snappy;
+    final box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: blurNow ? LennyGlass.tint : LennyGlass.solidTint,
+        borderRadius: r,
+        border: Border.all(color: LennyGlass.edge, width: 1),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+    if (!blurNow) return box;
     return ClipRRect(
       borderRadius: r,
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: LennyGlass.tint,
-            borderRadius: r,
-            border: Border.all(color: LennyGlass.edge, width: 1),
-          ),
-          child: Padding(padding: padding, child: child),
-        ),
+        child: box,
       ),
     );
   }
@@ -91,7 +111,7 @@ class LennyGlassTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LennyGlassBox(
     radius: 10,
-    blur: 10,
+    frosted: false,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     child: Text(
       text,

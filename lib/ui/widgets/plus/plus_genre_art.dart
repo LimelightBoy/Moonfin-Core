@@ -427,7 +427,8 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
           // The genre's colour while the poster loads.
           ColoredBox(color: Color.lerp(look.tint, Colors.black, 0.4)!),
           Image(
-            image: CachedNetworkImageProvider(poster),
+            // Decoded at tile size, not the poster's full size.
+            image: ResizeImage(CachedNetworkImageProvider(poster), width: 480),
             fit: BoxFit.cover,
             // The genre's name is printed along the poster's bottom, so if
             // the picture is a touch taller than the tile, the top is
@@ -487,7 +488,7 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
             ),
             if (_picture != null)
               Image(
-                image: CachedNetworkImageProvider(_picture!),
+                image: ResizeImage(CachedNetworkImageProvider(_picture!), width: 480),
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
                 gaplessPlayback: true,

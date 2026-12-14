@@ -7076,7 +7076,7 @@ class _ContentRowsState extends State<_ContentRows>
         child: const IgnorePointer(
           child: LennyGlassBox(
             radius: 999,
-            blur: 10,
+            frosted: false,
             padding: EdgeInsets.all(6),
             child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
           ),
