@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 /// Lenny: the studio and network logos on a details screen, cut out and laid
 /// straight onto the picture, like the rating logos on a streaming app. A
-/// logo that's too dark to see on a dark backdrop is drawn in white.
+/// logo that's too dark to see on a dark backdrop is brightened, keeping its
+/// own colours.
 class PlusStudioLogos extends StatelessWidget {
   const PlusStudioLogos({super.key, required this.urls, this.height = 18});
 
@@ -37,25 +38,26 @@ class _CutoutLogo extends StatefulWidget {
 }
 
 class _CutoutLogoState extends State<_CutoutLogo> {
-  // Whether each logo is dark, worked out once per address.
-  static final _dark = <String, bool>{};
+  // How bright each logo is (0 dark to 255 light), worked out once per
+  // address.
+  static final _seen = <String, double>{};
 
-  bool? _isDark;
+  double? _light;
   ImageStream? _stream;
   ImageStreamListener? _listener;
 
   @override
   void initState() {
     super.initState();
-    _isDark = _dark[widget.url];
-    if (_isDark == null) _measure();
+    _light = _seen[widget.url];
+    if (_light == null) _measure();
   }
 
   void _measure() {
     final stream = NetworkImage(widget.url).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener(
       (info, _) => unawaited(_judge(info.image)),
-      onError: (_, _) => _settle(false),
+      onError: (_, _) => _settle(255),
     );
     _stream = stream;
     _listener = listener;
@@ -65,7 +67,7 @@ class _CutoutLogoState extends State<_CutoutLogo> {
   Future<void> _judge(ui.Image image) async {
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (data == null) {
-      _settle(false);
+      _settle(255);
       return;
     }
     // Average brightness of the parts of the logo you can actually see.
@@ -79,12 +81,12 @@ class _CutoutLogoState extends State<_CutoutLogo> {
           0.0722 * data.getUint8(i + 2);
       count++;
     }
-    _settle(count > 0 && sum / count < 90);
+    _settle(count > 0 ? sum / count : 255);
   }
 
-  void _settle(bool dark) {
-    _dark[widget.url] = dark;
-    if (mounted && _isDark != dark) setState(() => _isDark = dark);
+  void _settle(double light) {
+    _seen[widget.url] = light;
+    if (mounted && _light != light) setState(() => _light = light);
   }
 
   @override
@@ -103,12 +105,22 @@ class _CutoutLogoState extends State<_CutoutLogo> {
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
-    if (_isDark ?? false) {
+    final light = _light;
+    if (light != null && light < 110) {
+      // Lifted until it reads clearly on a dark picture, its colours kept:
+      // a navy logo comes out a brighter blue, a black one a light grey.
+      const gain = 1.4;
+      final lift = (175 - light * gain).clamp(0.0, 175.0);
       logo = ColorFiltered(
-        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+        colorFilter: ColorFilter.matrix([
+          gain, 0, 0, 0, lift, //
+          0, gain, 0, 0, lift, //
+          0, 0, gain, 0, lift, //
+          0, 0, 0, 1, 0, //
+        ]),
         child: logo,
       );
     }
-    return Opacity(opacity: _isDark == null ? 0.0 : 1.0, child: logo);
+    return Opacity(opacity: light == null ? 0.0 : 1.0, child: logo);
   }
 }
