@@ -14,6 +14,7 @@ import '../../../util/platform_detection.dart';
 import '../adaptive/adaptive_glass.dart';
 import '../anime_marker_badge.dart';
 import '../focus/focus_theme.dart';
+import '../plus/lenny_glass.dart';
 
 class SkipSegmentOverlay extends StatefulWidget {
   final MediaSegment segment;
@@ -150,7 +151,6 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
     final bool showDismissButton = !PlatformDetection.isTV;
 
     final effectiveRadius = AppColorScheme.isPixel ? 0.0 : _capsuleRadius;
-    final borders = ThemeRegistry.active.borders;
 
     return Positioned(
       right: widget.rightInset,
@@ -190,6 +190,7 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                     isFocused: true,
                     radius: effectiveRadius,
                     color: null,
+                    suppressFocusGlow: true,
                   ),
                   child: Stack(
                     clipBehavior: Clip.none,
@@ -199,10 +200,8 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                         context: context,
                         cornerRadius: effectiveRadius,
                         blur: 24,
-                        fallbackColor: AppColorScheme.surface.withValues(
-                          alpha: 0.55,
-                        ),
-                        tint: AppColorScheme.surface.withValues(alpha: 0.18),
+                        fallbackColor: LennyGlass.chosen,
+                        tint: LennyGlass.chosen,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
                           child: Row(
@@ -210,7 +209,7 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                             children: [
                               Icon(
                                 Icons.skip_next_rounded,
-                                color: AppColorScheme.accent,
+                                color: LennyGlass.onChosen,
                                 size: 20,
                               ),
                               const SizedBox(width: 9),
@@ -220,7 +219,7 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                                       widget.segment.type.displayName,
                                     ),
                                 style: TextStyle(
-                                  color: AppColorScheme.onSurface,
+                                  color: LennyGlass.onChosen,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -237,7 +236,7 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                                 Text(
                                   l10n.endsIn(timerText),
                                   style: TextStyle(
-                                    color: AppColorScheme.onSurface.withValues(
+                                    color: LennyGlass.onChosen.withValues(
                                       alpha: 0.5,
                                     ),
                                     fontSize: 14,
@@ -251,12 +250,13 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                               if (showRing) ...[
                                 const SizedBox(width: 13),
                                 _CountdownRing(
+                                  dark: true,
                                   progress: progress,
                                   center: numberInRing
                                       ? Text(
                                           '$remainingSec',
                                           style: TextStyle(
-                                            color: AppColorScheme.onSurface,
+                                            color: LennyGlass.onChosen,
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600,
                                             fontFeatures: const [
@@ -266,7 +266,7 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                                         )
                                       : Icon(
                                           Icons.skip_next_rounded,
-                                          color: AppColorScheme.accent,
+                                          color: LennyGlass.onChosen,
                                           size: 15,
                                         ),
                                 ),
@@ -281,8 +281,8 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                             decoration: BoxDecoration(
                               borderRadius: AppRadius.circular(effectiveRadius),
                               border: Border.fromBorderSide(
-                                borders.focusBorder.copyWith(
-                                  color: AppColorScheme.accent,
+                                const BorderSide(
+                                  color: LennyGlass.edge,
                                 ),
                               ),
                             ),
@@ -302,9 +302,14 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
 }
 
 class _CountdownRing extends StatelessWidget {
-  const _CountdownRing({required this.progress, this.center});
+  const _CountdownRing({
+    required this.progress,
+    this.center,
+    this.dark = false,
+  });
 
   final double progress;
+  final bool dark;
   final Widget? center;
 
   @override
@@ -319,8 +324,12 @@ class _CountdownRing extends StatelessWidget {
             child: CircularProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               strokeWidth: 3,
-              backgroundColor: AppColorScheme.onSurface.withValues(alpha: 0.16),
-              valueColor: AlwaysStoppedAnimation<Color>(AppColorScheme.accent),
+              backgroundColor: dark
+                  ? Colors.black12
+                  : AppColorScheme.onSurface.withValues(alpha: 0.16),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                dark ? Colors.black : AppColorScheme.accent,
+              ),
             ),
           ),
           ?center,
@@ -358,15 +367,15 @@ class _SkipDismissButton extends StatelessWidget {
               context: context,
               cornerRadius: dismissRadius,
               blur: 24,
-              fallbackColor: AppColorScheme.surface.withValues(alpha: 0.55),
-              tint: AppColorScheme.surface.withValues(alpha: 0.18),
+              fallbackColor: LennyGlass.tint,
+              tint: LennyGlass.tint,
               child: SizedBox(
                 width: _dismissChipSize,
                 height: _dismissChipSize,
                 child: Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: AppColorScheme.onSurface,
+                  color: LennyGlass.text,
                 ),
               ),
             ),

@@ -19,6 +19,7 @@ import '../../widgets/plus/plus_split_screen.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../../data/services/plus_websites.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../widgets/plus/lenny_glass.dart';
 
 /// Lenny: a website inside the app, driven with the TV remote. The arrows
 /// move a pointer, OK clicks, the pointer scrolls the page at the edges, and
@@ -755,9 +756,9 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     right: 40,
     bottom: 40,
     child: Material(
-      color: const Color(0xEE15121C),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
+      type: MaterialType.transparency,
+      child: LennyGlassBox(
+        radius: 18,
         padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -765,7 +766,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
           children: [
             const Text(
               'UP NEXT',
-              style: TextStyle(color: Colors.white60, fontSize: 13, letterSpacing: 1.2),
+              style: TextStyle(color: LennyGlass.softText, fontSize: 13, letterSpacing: 1.2),
             ),
             const SizedBox(height: 4),
             ConstrainedBox(
@@ -783,12 +784,14 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
               children: [
                 FilledButton.icon(
                   focusNode: _upNextFocus,
+                  style: LennyGlass.button(),
                   onPressed: _playNext,
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: Text('Play now ($_upNextCount)'),
                 ),
                 const SizedBox(width: 12),
                 OutlinedButton(
+                  style: LennyGlass.button(),
                   onPressed: _dismissUpNext,
                   child: const Text('Keep watching'),
                 ),

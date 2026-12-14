@@ -19,6 +19,7 @@ import '../../../util/date_format_util.dart';
 import '../../../util/platform_detection.dart';
 import '../adaptive/adaptive_glass.dart';
 import '../anime_marker_badge.dart';
+import '../plus/lenny_glass.dart';
 
 class NextUpOverlay extends StatefulWidget {
   final AggregatedItem? nextItem;
@@ -223,25 +224,7 @@ class _NextUpOverlayState extends State<NextUpOverlay>
     );
 
     final episodePill = (epInfo != null && epInfo.isNotEmpty)
-        ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColorScheme.accent.withValues(alpha: 0.22),
-              borderRadius: AppRadius.circular(6),
-              border: Border.all(
-                color: AppColorScheme.accent.withValues(alpha: 0.4),
-                width: 0.5,
-              ),
-            ),
-            child: Text(
-              epInfo,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          )
+        ? LennyGlassTag(text: epInfo, fontSize: 11)
         : null;
 
     final title = Text(
@@ -326,8 +309,8 @@ class _NextUpOverlayState extends State<NextUpOverlay>
             context: context,
             cornerRadius: cardRadius,
             blur: 18,
-            fallbackColor: AppColorScheme.surface.withValues(alpha: 0.55),
-            tint: AppColorScheme.surface.withValues(alpha: 0.22),
+            fallbackColor: LennyGlass.tint,
+            tint: LennyGlass.tint,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -421,19 +404,15 @@ class _NextUpOverlayState extends State<NextUpOverlay>
                                   autofocus: widget.focusNode == null,
                                   onPressed: primaryAction,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: tvFocusMode
-                                        ? (_playFocused
-                                              ? AppColorScheme.accent
-                                              : AppColorScheme.surfaceVariant
-                                                    .scaleAlpha(0.9))
-                                        : AppColorScheme.accent,
-                                    foregroundColor: Colors.white,
-                                    side: _playFocused
-                                        ? ThemeRegistry
-                                              .active
-                                              .borders
-                                              .focusBorder
-                                        : BorderSide.none,
+                                    backgroundColor:
+                                        !tvFocusMode || _playFocused
+                                        ? LennyGlass.chosen
+                                        : LennyGlass.idle,
+                                    foregroundColor:
+                                        !tvFocusMode || _playFocused
+                                        ? LennyGlass.onChosen
+                                        : LennyGlass.text,
+                                    side: BorderSide.none,
                                     padding: EdgeInsets.symmetric(
                                       vertical: widget.isMinimal ? 8 : 11,
                                       horizontal: widget.isMinimal ? 10 : 16,
@@ -453,6 +432,9 @@ class _NextUpOverlayState extends State<NextUpOverlay>
                                           animation: _countdownController,
                                           builder: (context, _) =>
                                               _PlayButtonRing(
+                                                dark:
+                                                    !tvFocusMode ||
+                                                    _playFocused,
                                                 progress:
                                                     1.0 -
                                                     _countdownController.value,
@@ -505,15 +487,15 @@ class _NextUpOverlayState extends State<NextUpOverlay>
                               child: OutlinedButton(
                                 onPressed: widget.onDismiss,
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: _dismissFocused
+                                      ? LennyGlass.onChosen
+                                      : LennyGlass.text,
                                   backgroundColor: _dismissFocused
-                                      ? AppColorScheme.accent.withValues(
-                                          alpha: 0.24,
-                                        )
-                                      : Colors.white.withValues(alpha: 0.08),
-                                  side: _dismissFocused
-                                      ? ThemeRegistry.active.borders.focusBorder
-                                      : ThemeRegistry.active.borders.chipBorder,
+                                      ? LennyGlass.chosen
+                                      : LennyGlass.idle,
+                                  side: const BorderSide(
+                                    color: LennyGlass.edge,
+                                  ),
                                   padding: EdgeInsets.all(
                                     widget.isMinimal ? 8 : 11,
                                   ),
@@ -537,17 +519,18 @@ class _NextUpOverlayState extends State<NextUpOverlay>
               ],
             ),
           ),
-          if (hasCardBorder)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.circular(cardRadius),
-                    border: Border.fromBorderSide(cardBorder),
-                  ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: AppRadius.circular(cardRadius),
+                  border: hasCardBorder
+                      ? Border.fromBorderSide(cardBorder)
+                      : Border.all(color: LennyGlass.edge),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -580,9 +563,10 @@ String _airsText(
 }
 
 class _PlayButtonRing extends StatelessWidget {
-  const _PlayButtonRing({required this.progress});
+  const _PlayButtonRing({required this.progress, this.dark = false});
 
   final double progress;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -596,11 +580,17 @@ class _PlayButtonRing extends StatelessWidget {
             child: CircularProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               strokeWidth: 2.5,
-              backgroundColor: Colors.white24,
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              backgroundColor: dark ? Colors.black26 : Colors.white24,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                dark ? Colors.black : Colors.white,
+              ),
             ),
           ),
-          const Icon(Icons.play_arrow_rounded, size: 12, color: Colors.white),
+          Icon(
+            Icons.play_arrow_rounded,
+            size: 12,
+            color: dark ? Colors.black : Colors.white,
+          ),
         ],
       ),
     );

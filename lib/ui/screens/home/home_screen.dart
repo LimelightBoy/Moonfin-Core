@@ -127,6 +127,7 @@ import '../../../data/services/plus_startup.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_watching.dart';
 import '../../../data/services/plus_saved.dart';
+import '../../widgets/plus/lenny_glass.dart';
 
 Color get _homeBackground => AppColorScheme.background;
 
@@ -7060,26 +7061,12 @@ class _ContentRowsState extends State<_ContentRows>
   /// and films, "Airs Fri" on shows with a new episode coming, the day on
   /// upcoming and CBS episodes, and a coloured mark on service tiles.
   List<Widget> _lennyCardTags(AggregatedItem item, String rowId) {
+    // Lenny: a frosted dark tag with a thin light edge, like the streaming
+    // apps' "Airs in 3 Days".
     Widget pill(String text, {Color? color}) => Positioned(
       top: 8,
       right: 8,
-      child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: color ?? Colors.black.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
+      child: IgnorePointer(child: LennyGlassTag(text: text)),
     );
     if (item.rawData['Type'] == 'PlusTile') {
       final external = item.rawData['PlusExternal'];
@@ -7154,8 +7141,7 @@ class _ContentRowsState extends State<_ContentRows>
     if (toGo is int && toGo > 0) {
       return [
         pill(
-          '$toGo more episode${toGo == 1 ? '' : 's'} to go',
-          color: const Color(0xCCA06CF0),
+          '$toGo More Episode${toGo == 1 ? '' : 's'} To Go',
         ),
       ];
     }
@@ -7172,9 +7158,9 @@ class _ContentRowsState extends State<_ContentRows>
             .inDays;
         if (days >= 0 && days <= 7) {
           final label = days == 0
-              ? 'New today'
-              : 'Airs ${plusDayBadge(next.date).toLowerCase() == 'tomorrow' ? 'tomorrow' : plusDayBadge(next.date)}';
-          return [pill(label, color: const Color(0xCCA06CF0))];
+              ? 'New Today'
+              : 'Airs ${plusDayBadge(next.date).toLowerCase() == 'tomorrow' ? 'Tomorrow' : plusDayBadge(next.date)}';
+          return [pill(label)];
         }
       }
     }
