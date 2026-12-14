@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import '../playback/plus_direct_player_screen.dart';
+import '../../../data/services/plus_saved.dart';
 
 /// Lenny: recordings on the NAS, the planner (reminders, recordings and
 /// series to come, catch-up channels) and the NAS and live TV settings.
@@ -396,12 +397,110 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
       ),
   ];
 
+  /// Lenny: a reminder you set by hand, for a website channel the guide has
+  /// no schedule for. Lenny pops up at the time, and your phone gets it too.
+  Future<void> _newWebReminder() async {
+    final channels = [
+      for (final t in await PlusSaved.all())
+        if (t.kind == PlusSavedKind.channel) t,
+    ];
+    if (!mounted) return;
+    if (channels.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Save a live channel from a website first.')),
+      );
+      return;
+    }
+    final channel = await showDialog<PlusSavedTitle>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Which channel?'),
+        children: [
+          for (final c in channels)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, c),
+              child: Text(c.title),
+            ),
+        ],
+      ),
+    );
+    if (channel == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(DateTime.now().add(const Duration(hours: 1))),
+      helpText: 'When does it start?',
+    );
+    if (time == null || !mounted) return;
+    final name = TextEditingController();
+    final title = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("What's on?"),
+        content: TextField(
+          controller: name,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'e.g. Match of the Day'),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context, name.text),
+            child: const Text('Next'),
+          ),
+        ],
+      ),
+    );
+    if (title == null || !mounted) return;
+    final lead = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Remind me'),
+        children: [
+          for (final m in const [0, 5, 10, 15])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, m),
+              child: Text(m == 0 ? 'When it starts' : '$m minutes before'),
+            ),
+        ],
+      ),
+    );
+    if (lead == null) return;
+    final now = DateTime.now();
+    var start = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+    // A time earlier than now means tomorrow.
+    if (!start.isAfter(now)) start = start.add(const Duration(days: 1));
+    final shown = title.trim().isEmpty ? channel.title : title.trim();
+    await _rec.addReminder(
+      PlusReminder(
+        id: 'lennyweb:${channel.url.hashCode}|${start.millisecondsSinceEpoch}',
+        title: shown,
+        channelName: channel.title,
+        channelId: 'lennyweb:${channel.url.hashCode}',
+        start: start,
+        leadMinutes: lead,
+        webUrl: channel.url,
+      ),
+    );
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Lenny will remind you about $shown, here and on your phone.")),
+    );
+  }
+
   List<Widget> _plannerTab() {
     final reminders = [..._reminders]..sort((a, b) => a.start.compareTo(b.start));
     final planned = [..._planned.where((p) => p['kind'] != 'catchup')]
       ..sort((a, b) => (a['startAt'] as num).compareTo(b['startAt'] as num));
     return [
       _section('Reminders'),
+      // Lenny: for a website channel with no schedule in the guide.
+      ListTile(
+        leading: const Icon(Icons.add_alarm_rounded),
+        title: const Text('Remind me at…'),
+        subtitle: const Text('For a channel saved from a website: pick a time and name it'),
+        onTap: _newWebReminder,
+      ),
       if (reminders.isEmpty)
         const ListTile(title: Text('None set'), subtitle: Text('Use Remind me in the TV guide')),
       for (final r in reminders)

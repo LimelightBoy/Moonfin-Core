@@ -2973,7 +2973,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const PlusRecordLabel('Record series'),
               ),
-            if (lennyIptv && program.startDate.isAfter(DateTime.now()))
+            if ((lennyIptv || program.channelId.startsWith('lennyweb:')) &&
+                program.startDate.isAfter(DateTime.now()))
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -3001,13 +3002,14 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                       channelId: program.channelId,
                       start: program.startDate,
                       leadMinutes: lead,
+                      webUrl: channel?.rawData['LennyWebUrl'] as String?,
                     ),
                   );
                   if (!pageContext.mounted) return;
                   ScaffoldMessenger.of(pageContext).showSnackBar(
                     SnackBar(
                       content: Text(
-                        "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before ${program.name}.",
+                        "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before ${program.name}, here and on your phone.",
                       ),
                     ),
                   );

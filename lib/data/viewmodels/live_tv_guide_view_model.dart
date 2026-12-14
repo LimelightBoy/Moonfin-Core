@@ -574,8 +574,10 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     if (match == null) return const [];
     final t = _now();
     return [
+      // What's on now and everything after it, so later programmes can
+      // have reminders.
       for (final p in _programsByChannel[match] ?? const <GuideProgram>[])
-        if (!t.isBefore(p.startDate) && t.isBefore(p.endDate))
+        if (t.isBefore(p.endDate))
           GuideProgram(
             id: p.id,
             channelId: channelId,

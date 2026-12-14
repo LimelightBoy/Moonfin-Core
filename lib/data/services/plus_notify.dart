@@ -33,13 +33,24 @@ class PlusNotify {
   /// The ntfy topic for this home, made up once. It works like a password:
   /// anyone who knows it can read the alerts, so it's long and random.
   static Future<String> topic() async {
+    // The topic set in Phone notifications (Live TV settings) wins, so all
+    // of Lenny's alerts reach the one subscription on your phone.
+    final prefs = GetIt.instance.isRegistered<UserPreferences>()
+        ? GetIt.instance<UserPreferences>()
+        : null;
+    final set = prefs?.get(UserPreferences.plusNtfyTopic).trim() ?? '';
+    if (set.isNotEmpty) return set;
     final p = await SharedPreferences.getInstance();
     final had = p.getString(_topicKey);
-    if (had != null && had.isNotEmpty) return had;
+    if (had != null && had.isNotEmpty) {
+      await prefs?.set(UserPreferences.plusNtfyTopic, had);
+      return had;
+    }
     const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
     final r = Random.secure();
     final made = 'lenny-${List.generate(18, (_) => chars[r.nextInt(chars.length)]).join()}';
     await p.setString(_topicKey, made);
+    await prefs?.set(UserPreferences.plusNtfyTopic, made);
     return made;
   }
 
