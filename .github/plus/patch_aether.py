@@ -83,5 +83,7 @@ for path in root.glob("checkouts/*/Sources/AetherEngine/AetherEngine+HeldPicture
     new = re.sub(r"(?m)^(\s*)static func heldPictureFrameWait\(", r"\1nonisolated static func heldPictureFrameWait(", text)
     new = re.sub(r"(?m)^(\s*)static let (heldPicture\w+|defaultHeldPicture\w+)", r"\1nonisolated static let \2", new)
     if new != text:
+        # SwiftPM leaves its checkouts read-only.
+        path.chmod(0o644)
         path.write_text(new)
         print("Patched", path.name, "(nonisolated held-picture wait)")

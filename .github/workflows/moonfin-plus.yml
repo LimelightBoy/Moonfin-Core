@@ -177,6 +177,8 @@ jobs:
           flutter build ios --config-only --release --no-codesign 2>&1 | tee -a "$LOG"
           xcodebuild -resolvePackageDependencies -workspace ios/Runner.xcworkspace -scheme Runner \
             -clonedSourcePackagesDirPath build/ios/SourcePackages 2>&1 | tail -5 | tee -a "$LOG"
+          # SwiftPM checks packages out read-only; the patches need to write.
+          chmod -R u+w build/ios/SourcePackages/checkouts
           python3 .github/plus/patch_aether.py build/ios/SourcePackages | tee -a "$LOG"
 
       - name: Build unsigned IPA
