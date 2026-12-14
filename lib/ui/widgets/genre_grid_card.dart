@@ -5,6 +5,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 import '../../preference/user_preferences.dart';
 import 'bounded_network_image.dart';
 import 'marquee_text.dart';
+import 'plus/lenny_glass.dart';
 import 'plus/plus_genre_art.dart';
 import '../../util/focus/dpad_keys.dart';
 import '../../util/focus/key_event_utils.dart';
@@ -77,8 +78,10 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
       height: 1.08,
       color: AppColorScheme.onSurface,
     );
-    final hasPoster = widget.genre.name.isNotEmpty &&
-        PlusGenreArt.posterFor(widget.genre.name) != null;
+    // Lenny: every named genre's artwork carries its name at the bottom,
+    // the gallery posters and the drawn ones alike, so the count always
+    // goes in a frosted tag at the top.
+    final hasPoster = widget.genre.name.isNotEmpty;
     final subtitleStyle = TextStyle(
       fontSize: 12 * desktopScale,
       height: 1.0,
@@ -191,20 +194,9 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
                           Positioned(
                             top: 8 * desktopScale,
                             right: 8 * desktopScale,
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8 * desktopScale,
-                                vertical: 3 * desktopScale,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '${widget.genre.itemCount}',
-                                maxLines: 1,
-                                style: subtitleStyle.copyWith(color: Colors.white),
-                              ),
+                            child: LennyGlassTag(
+                              text: '${widget.genre.itemCount}',
+                              fontSize: 12 * desktopScale,
                             ),
                           ),
                       ] else ...[

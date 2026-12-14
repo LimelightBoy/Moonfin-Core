@@ -429,7 +429,10 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
           Image(
             image: CachedNetworkImageProvider(poster),
             fit: BoxFit.cover,
-            alignment: Alignment.center,
+            // The genre's name is printed along the poster's bottom, so if
+            // the picture is a touch taller than the tile, the top is
+            // trimmed instead of the name.
+            alignment: Alignment.bottomCenter,
             gaplessPlayback: true,
             frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
               opacity: frame == null ? 0 : 1,
