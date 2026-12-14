@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'plus_notify.dart';
 import 'plus_recorder.dart';
 import 'plus_quiet.dart';
 
@@ -68,12 +69,19 @@ class PlusBackup {
       } catch (_) {}
       await _keyFromFile();
     }));
-    unawaited(Future<void>.delayed(const Duration(minutes: 2), backup));
+    unawaited(Future<void>.delayed(const Duration(minutes: 2), _both));
     _timer ??= Timer.periodic(const Duration(minutes: 30), (_) {
       // Lenny: waits while split screen is on.
-      if (PlusQuiet.hold('backup', () => unawaited(backup()))) return;
-      unawaited(backup());
+      if (PlusQuiet.hold('backup', () => unawaited(_both()))) return;
+      unawaited(_both());
     });
+  }
+
+  /// The settings backup, then the new-episode alerts' copy of your saved
+  /// shows, so the NAS knows what to check.
+  static Future<void> _both() async {
+    await backup();
+    await PlusNotify.sync();
   }
 
   /// A TMDB key in a text file called lenny-tmdb-key.txt in the NAS's Lenny

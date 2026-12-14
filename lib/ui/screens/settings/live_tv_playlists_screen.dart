@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../data/services/plus_plex.dart';
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_plex/server_plex.dart';
 
@@ -33,6 +34,8 @@ import '../../../preference/preference_constants.dart';
 import '../../../data/services/plus_trending.dart';
 import '../../../data/services/plus_country.dart';
 import '../../../data/services/plus_backup.dart';
+import '../../../data/services/plus_notify.dart';
+import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_channel_check.dart';
 import '../../../data/services/plus_streaming.dart';
 
@@ -420,6 +423,121 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     setState(() {});
   }
 
+  Future<void> _phoneAlerts(BuildContext context) async {
+    final topic = await PlusNotify.topic();
+    // The NAS gets the script and your shows now, not in half an hour.
+    final synced = await PlusNotify.sync(force: true);
+    if (!context.mounted) return;
+    String? status = synced == null
+        ? 'The NAS is ready. Set up the scheduled task once, below.'
+        : synced;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: const Text('Phone alerts for new episodes'),
+          content: SizedBox(
+            width: 640,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(8),
+                        child: QrImageView(
+                          data: '${PlusNotify.server}/$topic',
+                          size: 150,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '1. On your phone, install the free ntfy app, '
+                              'tap +, and subscribe to this topic (or scan '
+                              'the code with your camera):',
+                            ),
+                            const SizedBox(height: 8),
+                            SelectableText(
+                              topic,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Keep it to yourself: anyone with the topic can '
+                              'read the alerts.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    '2. On the NAS (DSM in a browser): Control Panel, Task '
+                    'Scheduler, Create, Scheduled Task, User-defined script. '
+                    'Call it Lenny alerts, user root. On Schedule pick Daily, '
+                    'first run 00:00, Frequency every 30 minutes, last run '
+                    '23:30. On Task Settings, paste this as the script:',
+                  ),
+                  const SizedBox(height: 8),
+                  FutureBuilder(
+                    future: PlusRecorder.instance.nas(),
+                    builder: (_, snap) {
+                      final nas = snap.data;
+                      final share = (nas?.share ?? '').isEmpty ? 'YourShare' : nas!.share;
+                      final folder = (nas?.folder ?? '').isEmpty ? 'Lenny' : nas!.folder;
+                      return SelectableText(
+                        'python3 /volume1/$share/$folder/${PlusNotify.scriptName}',
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 16),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'To try it, select the task and press Run. Add --test on '
+                    'the end once to get a test alert from the NAS.',
+                  ),
+                  if (status != null) ...[
+                    const SizedBox(height: 14),
+                    Text(status!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                final err = await PlusNotify.test();
+                setDialog(() => status = err ??
+                    'Sent from the TV. If your phone showed it, step 1 is done.');
+              },
+              child: const Text('Send a test alert'),
+            ),
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _header(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
     child: Text(
@@ -481,6 +599,15 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 'Checks for a newer Lenny and installs it, without Downloader',
               ),
               onTap: () => PlusUpdater.run(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications_active_rounded),
+              title: const Text('Phone alerts for new episodes'),
+              subtitle: const Text(
+                'Your NAS checks every half hour and sends a notification '
+                'to the ntfy app on your phone',
+              ),
+              onTap: () => _phoneAlerts(context),
             ),
             _header('Look and speed'),
             SwitchListTile(
