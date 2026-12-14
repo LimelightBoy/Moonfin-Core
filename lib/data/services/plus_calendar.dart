@@ -69,12 +69,36 @@ class PlusCalendar {
   /// Lenny: upcoming films and new shows of the actors you follow (the Follow
   /// button on an actor's page). Films use their UK cinema, digital and disc
   /// dates when TMDB has them; shows their first episode.
-  Future<List<CalendarEntry>> _forFollowed(DateTime start, DateTime end) async {
+  /// Lenny: followed actors' titles out in the last five days or coming in
+  /// the next week, one entry per title (its nearest date), for the
+  /// Continue watching row.
+  Future<List<CalendarEntry>> followedSoon() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final all = await _forFollowed(
+      today.subtract(const Duration(days: 5)),
+      today.add(const Duration(days: 8)),
+      past: true,
+    );
+    final best = <String, CalendarEntry>{};
+    for (final e in all) {
+      final id = '${e.kind.name}:${e.tmdbId}';
+      final had = best[id];
+      if (had == null || e.date.isBefore(had.date)) best[id] = e;
+    }
+    return best.values.toList()..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  Future<List<CalendarEntry>> _forFollowed(
+    DateTime start,
+    DateTime end, {
+    bool past = false,
+  }) async {
     final people = await PlusNotify.following();
     if (people.isEmpty) return const [];
     final now = DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
-    final from = start.isBefore(todayDay) ? todayDay : start;
+    final from = past || !start.isBefore(todayDay) ? start : todayDay;
     bool inWindow(DateTime d) => !d.isBefore(from) && d.isBefore(end);
     DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
 

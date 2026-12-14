@@ -41,6 +41,9 @@ import 'plus_watching.dart';
 import 'plus_next_up.dart';
 import 'plus_tmdb.dart';
 import 'plus_saved.dart';
+import 'plus_calendar.dart';
+import 'plus_followed_tiles.dart';
+import '../models/calendar_entry.dart';
 
 /// What a home row's See All card opens: the library a Latest row comes from,
 /// or a pinned collection. Null for any other row, merged ones included.
@@ -302,6 +305,90 @@ class RowDataSource {
   }
 
   Future<HomeRow> loadResume(String serverId, {int? startIndex}) async {
+    final row = await _loadResumeAndSaved(serverId, startIndex: startIndex);
+    if ((startIndex ?? 0) > 0) return row;
+    try {
+      return await _withFollowed(row);
+    } catch (_) {
+      return row;
+    }
+  }
+
+  /// Lenny: films and shows of actors you follow, from a week before they
+  /// come out until five days after (or until you open one). They sit with
+  /// the "coming up" tiles: after new episodes and part-watched titles,
+  /// soonest first, and ahead of everything else.
+  Future<HomeRow> _withFollowed(HomeRow row) async {
+    final soon = await PlusCalendar.instance.followedSoon().timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => const [],
+    );
+    if (soon.isEmpty) return row;
+    final opened = await PlusFollowedTiles.opened();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Where the "coming up" tiles end: just after the last front tile.
+    final frontLine = now.add(const Duration(days: 1000)).toUtc().toIso8601String();
+    final fronts = [
+      for (final i in row.items)
+        if (_lastPlayedOf(i).compareTo(frontLine) > 0) _lastPlayedOf(i),
+    ]..sort();
+    final anchor = fronts.isEmpty
+        ? now.add(const Duration(days: 3000))
+        : DateTime.parse(fronts.first);
+    const verbs = {
+      CalendarRelease.cinema: ('In cinemas', 'In cinemas'),
+      CalendarRelease.digital: ('On digital', 'Out on digital'),
+      CalendarRelease.physical: ('On Blu-ray', 'Out on Blu-ray'),
+      CalendarRelease.airing: ('Premieres', 'New show'),
+    };
+    final tiles = <AggregatedItem>[];
+    for (final e in soon) {
+      final key = PlusFollowedTiles.keyOf(e.kind == CalendarEntryKind.episode, e.tmdbId);
+      if (opened.contains(key)) continue;
+      final days = e.date.difference(today).inDays;
+      final (soonWord, outWord) = verbs[e.release]!;
+      final tag = days > 0
+          ? '$soonWord ${_lennyDay(e.date, now).replaceFirst('on ', '')}'
+          : days == 0
+          ? '$outWord today'
+          : '$outWord now';
+      final isShow = e.kind == CalendarEntryKind.episode;
+      tiles.add(
+        AggregatedItem(
+          id: 'lenny-follow-$key',
+          serverId: 'lenny',
+          rawData: {
+            'Id': 'lenny-follow-$key',
+            'Name': e.title,
+            'Type': isShow ? 'Series' : 'Movie',
+            'Subtitle': e.network ?? '',
+            'Overview': e.overview,
+            'LennyThumb': ?e.backdropUrl,
+            'LennyPoster': ?e.posterUrl,
+            'LennyMeta': e.network ?? '',
+            'LennyFollowTag': tag,
+            'LennyFollowKey': key,
+            'LennyFollowYear': e.year,
+            'LennyUrl': 'tmdb:${isShow ? 'tv' : 'movie'}:${e.tmdbId}',
+            'UserData': {
+              'LastPlayedDate': anchor
+                  .subtract(Duration(minutes: tiles.length + 1))
+                  .toUtc()
+                  .toIso8601String(),
+            },
+          },
+        ),
+      );
+    }
+    if (tiles.isEmpty) return row;
+    // Slotted in after the front tiles, the rest left exactly as they were.
+    final line = anchor.toUtc().toIso8601String();
+    final at = row.items.where((i) => _lastPlayedOf(i).compareTo(line) >= 0).length;
+    return row.copyWith(items: [...row.items.take(at), ...tiles, ...row.items.skip(at)]);
+  }
+
+  Future<HomeRow> _loadResumeAndSaved(String serverId, {int? startIndex}) async {
     final response = await _getResumeItemsWithFallback(
       mediaTypes: 'Video',
       startIndex: startIndex,

@@ -128,6 +128,7 @@ import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_watching.dart';
 import '../../../data/services/plus_saved.dart';
 import '../../widgets/plus/lenny_glass.dart';
+import '../../../data/services/plus_followed_tiles.dart';
 
 Color get _homeBackground => AppColorScheme.background;
 
@@ -7068,6 +7069,9 @@ class _ContentRowsState extends State<_ContentRows>
       right: 8,
       child: IgnorePointer(child: LennyGlassTag(text: text)),
     );
+    // Lenny: a followed actor's title, "In cinemas Fri" or "Out today".
+    final followTag = item.rawData['LennyFollowTag'] as String?;
+    if (followTag != null) return [pill(followTag)];
     if (item.rawData['Type'] == 'PlusTile') {
       final external = item.rawData['PlusExternal'];
       final badge = item.rawData['LennyBadge'] as String?;
@@ -7319,6 +7323,27 @@ class _ContentRowsState extends State<_ContentRows>
   /// Opens [item]'s details, first asking which server when several hold it.
   void _openItem(AggregatedItem item) {
     // Lenny: a saved title opens its own details page.
+    // Lenny: a followed actor's new title opens its page, and its tile
+    // steps aside from Continue watching once you've seen it.
+    final followKey = item.rawData['LennyFollowKey'] as String?;
+    if (item.serverId == 'lenny' && followKey != null) {
+      final url = item.rawData['LennyUrl'] as String;
+      unawaited(PlusFollowedTiles.markOpened(followKey));
+      unawaited(
+        PlusSavedDetailsScreen.open(
+          context,
+          url,
+          preview: PlusSavedTitle(
+            url: url,
+            title: item.name,
+            kind: item.type == 'Series' ? PlusSavedKind.show : PlusSavedKind.film,
+            poster: item.rawData['LennyPoster'] as String?,
+            year: item.rawData['LennyFollowYear'] as int?,
+          ),
+        ),
+      );
+      return;
+    }
     if (item.serverId == 'lenny') {
       final url = PlusSaved.urlOfItem(item) ?? item.rawData['LennyUrl'] as String?;
       if (url != null) unawaited(PlusSavedDetailsScreen.open(context, url));
