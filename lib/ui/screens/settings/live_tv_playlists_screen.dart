@@ -37,6 +37,8 @@ import '../../../data/services/plus_notify.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_channel_check.dart';
 import '../../../data/services/plus_streaming.dart';
+import '../../../data/services/plus_web_guide.dart';
+import '../../../data/services/plus_saved.dart';
 
 /// Lenny's own settings: Live TV playlists, games, library scans, phone
 /// alerts, phone typing and the sync between TVs.
@@ -422,6 +424,114 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
     setState(() {});
   }
 
+  /// Lenny: each website live channel and the listings it uses, with a way
+  /// to choose different ones ("Use guide from…").
+  Future<void> _webListings(BuildContext context) async {
+    final channels = await PlusSaved.ofKind(PlusSavedKind.channel);
+    await PlusWebGuide.start();
+    if (!context.mounted) return;
+    if (channels.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Save a live channel from a website first (green button).')),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: const Text('Website channel listings'),
+          content: SizedBox(
+            width: 620,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final c in channels)
+                  ListTile(
+                    title: Text(c.title),
+                    subtitle: Text(
+                      PlusWebGuide.usingFor(c.url) == null
+                          ? 'No listings found. Press to choose some'
+                          : 'Using: ${PlusWebGuide.usingFor(c.url)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      await _chooseListing(dialogContext, c);
+                      setDialog(() {});
+                    },
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseListing(BuildContext context, PlusSavedTitle channel) async {
+    final names = await PlusWebGuide.allNames();
+    if (!context.mounted) return;
+    final search = TextEditingController(text: channel.title.split(' ').first);
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) {
+          final q = PlusWebGuide.key(search.text);
+          final hits = q.isEmpty
+              ? <String>[]
+              : names.where((n) => PlusWebGuide.key(n).contains(q)).take(40).toList();
+          return AlertDialog(
+            title: Text('Use guide from… (${channel.title})'),
+            content: SizedBox(
+              width: 620,
+              height: 440,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: search,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search_rounded),
+                      hintText: 'Type a channel name, e.g. CBS',
+                    ),
+                    onChanged: (_) => setDialog(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    leading: const Icon(Icons.auto_fix_high_rounded),
+                    title: const Text('Match by name (automatic)'),
+                    onTap: () => Navigator.pop(dialogContext, ''),
+                  ),
+                  Expanded(
+                    child: names.isEmpty
+                        ? const Center(child: Text("Couldn't load the listings right now."))
+                        : ListView(
+                            children: [
+                              for (final n in hits)
+                                ListTile(
+                                  title: Text(n),
+                                  onTap: () => Navigator.pop(dialogContext, n),
+                                ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (picked == null) return;
+    await PlusWebGuide.choose(channel.url, picked.isEmpty ? null : picked);
+  }
+
   Future<void> _phoneAlerts(BuildContext context) async {
     final topic = await PlusNotify.topic();
     // The NAS gets the script and your shows now, not in half an hour.
@@ -591,6 +701,14 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               ),
             ),
             _header('Lenny'),
+            ListTile(
+              leading: const Icon(Icons.view_list_rounded),
+              title: const Text('Website channel listings'),
+              subtitle: const Text(
+                "Which TV listings each live channel from a website uses in the guide",
+              ),
+              onTap: () => _webListings(context),
+            ),
             ListTile(
               leading: const Icon(Icons.notifications_active_rounded),
               title: const Text('Phone alerts for new episodes'),

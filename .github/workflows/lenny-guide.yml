@@ -1,0 +1,35 @@
+# Lenny: once a day, a small TV guide for website channels (see
+# .github/plus/build_web_guide.py). It's kept on its own branch, lenny-guide,
+# so it never starts an app build. The TV downloads it from there.
+name: Lenny guide listings
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/plus
+      - name: Make the guide
+        run: python3 .github/plus/build_web_guide.py "$RUNNER_TEMP/guide.json.gz"
+      - name: Publish to the lenny-guide branch
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          rm -rf out && mkdir out && cd out
+          git init -q -b lenny-guide
+          cp ../guide.json.gz .
+          git config user.name "lenny-guide"
+          git config user.email "lenny-guide@users.noreply.github.com"
+          git add guide.json.gz
+          git commit -qm "Guide listings $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" lenny-guide
