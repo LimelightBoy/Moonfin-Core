@@ -342,6 +342,27 @@ class RowDataSource {
       CalendarRelease.physical: ('On Blu-ray', 'Out on Blu-ray'),
       CalendarRelease.airing: ('Premieres', 'New show'),
     };
+    // A wide picture with the title on it (TMDB's English-language
+    // backdrops are the landscape posters), else the plain backdrop.
+    final titled = <int, String>{};
+    await Future.wait([
+      for (final e in soon)
+        if (e.tmdbId != null)
+          PlusTmdb.instance
+              .fetch(
+                '/${e.kind == CalendarEntryKind.episode ? 'tv' : 'movie'}/${e.tmdbId}/images',
+                {'include_image_language': 'en'},
+              )
+              .then((d) {
+                final pick = ((d?['backdrops'] as List?) ?? const [])
+                    .whereType<Map>()
+                    .where((b) => b['iso_639_1'] == 'en' && b['file_path'] is String)
+                    .firstOrNull;
+                if (pick != null) {
+                  titled[e.tmdbId!] = '${PlusTmdb.imageBase}w780${pick['file_path']}';
+                }
+              }),
+    ]).timeout(const Duration(seconds: 4), onTimeout: () => const []);
     final tiles = <AggregatedItem>[];
     for (final e in soon) {
       final key = PlusFollowedTiles.keyOf(e.kind == CalendarEntryKind.episode, e.tmdbId);
@@ -364,7 +385,7 @@ class RowDataSource {
             'Type': isShow ? 'Series' : 'Movie',
             'Subtitle': e.network ?? '',
             'Overview': e.overview,
-            'LennyThumb': ?e.backdropUrl,
+            'LennyThumb': ?(titled[e.tmdbId] ?? e.backdropUrl),
             'LennyPoster': ?e.posterUrl,
             'LennyMeta': e.network ?? '',
             'LennyFollowTag': tag,
