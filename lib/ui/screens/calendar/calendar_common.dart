@@ -172,7 +172,8 @@ class CalendarArt extends StatelessWidget {
             ? fallback
             : BoundedNetworkImage(
                 imageUrl: url!,
-                fit: BoxFit.cover,
+                // Lenny: a channel logo is shown whole, not cropped.
+                fit: url!.endsWith(calendarLogoMark) ? BoxFit.contain : BoxFit.cover,
                 errorBuilder: (_, _, _) => fallback,
               ),
       ),

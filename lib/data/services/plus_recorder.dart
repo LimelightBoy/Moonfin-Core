@@ -69,6 +69,7 @@ class PlusReminder {
     required this.leadMinutes,
     this.webUrl,
     this.phoneBooked = false,
+    this.logo,
   });
 
   final String id;
@@ -86,6 +87,9 @@ class PlusReminder {
   /// to arrive on time even with the TV off, so it isn't sent again.
   final bool phoneBooked;
 
+  /// Lenny: the channel's logo, for the calendar.
+  final String? logo;
+
   PlusReminder booked() => PlusReminder(
     id: id,
     title: title,
@@ -95,6 +99,7 @@ class PlusReminder {
     leadMinutes: leadMinutes,
     webUrl: webUrl,
     phoneBooked: true,
+    logo: logo,
   );
 
   Map<String, dynamic> toJson() => {
@@ -106,6 +111,7 @@ class PlusReminder {
     'lead': leadMinutes,
     'webUrl': ?webUrl,
     if (phoneBooked) 'phone': true,
+    'logo': ?logo,
   };
 
   static PlusReminder fromJson(Map<String, dynamic> j) => PlusReminder(
@@ -117,6 +123,7 @@ class PlusReminder {
     leadMinutes: (j['lead'] as num?)?.toInt() ?? 5,
     webUrl: j['webUrl'] as String?,
     phoneBooked: j['phone'] == true,
+    logo: j['logo'] as String?,
   );
 }
 

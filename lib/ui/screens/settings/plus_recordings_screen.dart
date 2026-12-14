@@ -479,6 +479,7 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
         start: start,
         leadMinutes: lead,
         webUrl: channel.url,
+        logo: channel.poster,
       ),
     );
     await _load();

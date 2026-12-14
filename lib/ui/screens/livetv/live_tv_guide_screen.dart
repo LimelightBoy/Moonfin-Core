@@ -3008,6 +3008,17 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                       start: program.startDate,
                       leadMinutes: lead,
                       webUrl: channel?.rawData['LennyWebUrl'] as String?,
+                      logo: channel == null
+                          ? null
+                          : channel.rawData['LennyPoster'] as String? ??
+                                (channel.imageTag != null &&
+                                        !channel.id.startsWith('lennyweb:')
+                                    ? _vm.imageApi.getPrimaryImageUrl(
+                                        channel.id,
+                                        maxHeight: 240,
+                                        tag: channel.imageTag,
+                                      )
+                                    : null),
                     ),
                   );
                   if (!pageContext.mounted) return;
