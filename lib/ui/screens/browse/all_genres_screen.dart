@@ -58,7 +58,8 @@ class _AllGenresScreenState extends State<AllGenresScreen> {
   String? _backdropUrl;
   bool _disposed = false;
 
-  ImageType get _imageType => _prefs.get(UserPreferences.allGenresImageType);
+  // Lenny: genre tiles are always tall posters, to fit their artwork.
+  ImageType get _imageType => ImageType.poster;
 
   PosterSize get _posterSize =>
       _prefs.resolveScreenPosterSize(UserPreferences.allGenresPosterSize);
@@ -351,7 +352,6 @@ class _AllGenresScreenState extends State<AllGenresScreen> {
       context: context,
       builder: (_) => PosterSizeSettingsDialog(
         prefs: _prefs,
-        imageTypePreference: UserPreferences.allGenresImageType,
         posterSizePreference: UserPreferences.allGenresPosterSize,
       ),
     );

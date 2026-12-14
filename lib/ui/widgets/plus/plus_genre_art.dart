@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -258,6 +259,42 @@ class PlusGenreArt extends StatefulWidget {
     'film-noir': _crime,
   };
 
+  // Lenny: ready-made poster artwork for these genres (portrait, with the
+  // name already on it). It's loaded from the web and kept on the device.
+  // Genres not listed keep the drawn artwork below.
+  static const _p = 'https://i.postimg.cc/';
+  static const _posters = <String, String>{
+    'action': '${_p}23HDzhgW/Action.png',
+    'adventure': '${_p}23HDzhgh/Adventure.png',
+    'anime': '${_p}hhCBSTNv/Anime.jpg',
+    'bollywood': '${_p}G9MCcG6J/Bollywood.jpg',
+    'comedy': '${_p}bssjddj3/Comedy.png',
+    'cooking': '${_p}jLLrCCrk/Cooking.png',
+    'food': '${_p}jLLrCCrk/Cooking.png',
+    'crime': '${_p}PPPkNNkS/Crime.png',
+    'drama': '${_p}bssjddj4/Drama.png',
+    'fantasy': '${_p}xqpwrYb8/Fantasy.png',
+    'horror': '${_p}YhZBFkpZ/Horror.png',
+    'martial arts': '${_p}RNyxt9Sz/Martial-Arts.png',
+    'mystery': '${_p}fJpQdZzZ/Mystery.png',
+    'pandemic': '${_p}RNyxt9Sv/Pandemic.png',
+    'romance': '${_p}pp4MjxWT/Romance.png',
+    'romantic drama': '${_p}8j9gvDp6/Romantic-Drama.png',
+    'science fiction': '${_p}k2S3FZG5/SCI-FI.png',
+    'sci-fi': '${_p}k2S3FZG5/SCI-FI.png',
+    'stand-up comedy': '${_p}v4nFLjTD/Stand-up-Comedy.png',
+    'stand-up': '${_p}v4nFLjTD/Stand-up-Comedy.png',
+    'standup comedy': '${_p}v4nFLjTD/Stand-up-Comedy.png',
+    'thriller': '${_p}9D95tS09/Thriller.png',
+    'travel': '${_p}RWt5Q8hn/Travel.jpg',
+    'war': '${_p}YvFKfV0D/War.png',
+  };
+
+  /// The poster for [genre], if it has one. Exact names only, so
+  /// "Romantic Comedy" doesn't get the Comedy poster.
+  static String? posterFor(String genre) =>
+      _posters[genre.trim().toLowerCase().replaceAll('_', ' ')];
+
   static _GenreLook lookFor(String genre) {
     final key = genre.trim().toLowerCase();
     final found = _looks[key];
@@ -345,6 +382,7 @@ class PlusGenreArt extends StatefulWidget {
 
 class _PlusGenreArtState extends State<PlusGenreArt> {
   String? _picture;
+  bool _posterFailed = false;
 
   @override
   void initState() {
@@ -357,12 +395,14 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
     super.didUpdateWidget(old);
     if (old.genre != widget.genre) {
       _picture = null;
+      _posterFailed = false;
       _find();
     }
   }
 
   void _find() {
     final genre = widget.genre;
+    if (!_posterFailed && PlusGenreArt.posterFor(genre) != null) return;
     unawaited(PlusGenreArt.pictureFor(genre).then((url) {
       if (mounted && widget.genre == genre && url != null) {
         setState(() => _picture = url);
@@ -372,6 +412,38 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
 
   @override
   Widget build(BuildContext context) {
+    final poster = _posterFailed ? null : PlusGenreArt.posterFor(widget.genre);
+    if (poster != null) {
+      final look = PlusGenreArt.lookFor(widget.genre);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          // The genre's colour while the poster loads.
+          ColoredBox(color: Color.lerp(look.tint, Colors.black, 0.4)!),
+          Image(
+            image: CachedNetworkImageProvider(poster),
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            gaplessPlayback: true,
+            frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 300),
+              child: child,
+            ),
+            errorBuilder: (_, _, _) {
+              // Couldn't load it: draw the usual artwork instead.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && !_posterFailed) {
+                  setState(() => _posterFailed = true);
+                  _find();
+                }
+              });
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      );
+    }
     final look = PlusGenreArt.lookFor(widget.genre);
     final name = look.upper ? widget.genre.toUpperCase() : widget.genre;
     return LayoutBuilder(

@@ -62,8 +62,8 @@ class _LibraryGenresScreenState extends State<LibraryGenresScreen> {
 
   bool _disposed = false;
 
-  ImageType get _imageType =>
-      _prefs.get(UserPreferences.libraryImageType(widget.libraryId));
+  // Lenny: genre tiles are always tall posters, to fit their artwork.
+  ImageType get _imageType => ImageType.poster;
 
   PosterSize get _posterSize => _prefs.resolveLibraryPosterSize();
 
