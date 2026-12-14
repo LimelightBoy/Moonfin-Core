@@ -14,6 +14,7 @@ import 'plus_web_screen.dart';
 import '../../../data/services/youtube_stream_resolver.dart';
 import '../playback/trailer_player_screen.dart';
 import '../../../data/services/plus_watching.dart';
+import 'plus_person_screen.dart';
 
 /// Lenny: opens a saved title where it plays: its streaming app, or the
 /// website in Lenny's browser.
@@ -1002,60 +1003,9 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     ),
   );
 
-  /// Lenny: OK on a cast member shows what else they've been in, under the
-  /// cast row. OK on them again hides it.
+  /// Lenny: OK on a cast member opens their actor page.
   Future<void> _showPerson(_Person p) async {
-    if (_person == p) {
-      setState(() {
-        _person = null;
-        _personTitles = null;
-      });
-      return;
-    }
-    setState(() {
-      _person = p;
-      _personTitles = null;
-    });
-    var id = p.tmdbId;
-    if (id == null) {
-      final found = await PlusTmdb.instance.fetch('/search/person', {'query': p.name});
-      final first = (found?['results'] as List?)?.firstOrNull;
-      id = first is Map ? (first['id'] as num?)?.toInt() : null;
-    }
-    final credits = id == null
-        ? null
-        : await PlusTmdb.instance.fetch(
-            '/person/$id/combined_credits',
-            {'language': 'en-GB'},
-          );
-    final seen = <String>{};
-    final raw = [
-      for (final c in credits?['cast'] as List? ?? const [])
-        if (c is Map &&
-            (c['media_type'] == 'movie' || c['media_type'] == 'tv') &&
-            c['poster_path'] != null &&
-            // Talk shows and awards nights aren't what they're known for.
-            !((c['genre_ids'] as List?)?.any((g) => g == 10767 || g == 10763) ?? false))
-          c,
-    ]..sort((a, b) => ((b['popularity'] as num?) ?? 0).compareTo((a['popularity'] as num?) ?? 0));
-    final titles = <_Similar>[];
-    for (final c in raw) {
-      final title = '${c['title'] ?? c['name'] ?? ''}';
-      if (title.isEmpty || title == _title || !seen.add(title.toLowerCase())) continue;
-      final date = '${c['release_date'] ?? c['first_air_date'] ?? ''}';
-      titles.add(
-        _Similar(
-          title,
-          _img(c['poster_path'], 'w342'),
-          c['media_type'] == 'tv',
-          (c['id'] as num?)?.toInt(),
-          date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
-        ),
-      );
-      if (titles.length >= 25) break;
-    }
-    if (!mounted || _person != p) return;
-    setState(() => _personTitles = titles);
+    await PlusPersonScreen.open(context, name: p.name, tmdbId: p.tmdbId, photo: p.photo);
   }
 
   Widget _personTitleCard(_Similar s) => _Focusable(

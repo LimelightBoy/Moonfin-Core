@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -25,6 +26,7 @@ class PlusNotify {
   static const scriptName = 'lenny-notify.py';
   static const _topicKey = 'lenny_ntfy_topic';
   static const _idsKey = 'lenny_notify_tmdb_ids';
+  static const _followKey = 'lenny_followed_people';
   // plus_last_ settings stay out of the NAS backup.
   static const _lastKey = 'plus_last_notify_files';
 
@@ -39,6 +41,37 @@ class PlusNotify {
     final made = 'lenny-${List.generate(18, (_) => chars[r.nextInt(chars.length)]).join()}';
     await p.setString(_topicKey, made);
     return made;
+  }
+
+  /// Actors you follow, by TMDB number, with their names.
+  static Future<Map<int, String>> following() async {
+    final p = await SharedPreferences.getInstance();
+    try {
+      final raw = jsonDecode(p.getString(_followKey) ?? '{}') as Map;
+      return {
+        for (final e in raw.entries)
+          if (int.tryParse('${e.key}') != null) int.parse('${e.key}'): '${e.value}',
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<bool> isFollowing(int id) async => (await following()).containsKey(id);
+
+  /// Follows or unfollows an actor, then tells the NAS straight away.
+  /// Returns whether they're followed now.
+  static Future<bool> setFollowing(int id, String name, bool on) async {
+    final all = await following();
+    if (on) {
+      all[id] = name;
+    } else {
+      all.remove(id);
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_followKey, jsonEncode({for (final e in all.entries) '${e.key}': e.value}));
+    unawaited(sync());
+    return on;
   }
 
   /// Sends a test alert straight from the TV. Returns an error, or null.
@@ -83,6 +116,9 @@ class PlusNotify {
         'plexUrl': 'http://127.0.0.1:32400',
         'plexToken': plusPlex()?.accessToken ?? '',
         'shows': await _shows(p),
+        'people': [
+          for (final e in (await following()).entries) {'tmdb': e.key, 'name': e.value},
+        ],
       });
       final stamp = '${script.hashCode}:${config.hashCode}';
       if (!force && p.getString(_lastKey) == stamp) return null;

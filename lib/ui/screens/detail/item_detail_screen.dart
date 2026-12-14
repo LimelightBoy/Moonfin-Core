@@ -156,6 +156,7 @@ import '../../../util/platform_detection.dart';
 import '../../../util/signed_in_server_features.dart';
 import 'detail_layout_metrics.dart';
 import 'play_item_on_screen.dart';
+import '../plus/plus_person_screen.dart';
 
 const _textShadows = [Shadow(blurRadius: 4, color: Colors.black54)];
 
@@ -680,6 +681,16 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
   @override
   Widget build(BuildContext context) {
     final type = _viewModel.item?.type;
+    // Lenny: a cast member opens Lenny's actor page, with their Plex titles
+    // marked so those play from here.
+    final person = _viewModel.item;
+    if (type == 'Person' && person != null && !widget.quickLook) {
+      return PlusPersonScreen(
+        key: ValueKey('lenny-person-${person.id}'),
+        name: person.name,
+        library: _viewModel.filmography,
+      );
+    }
     final useTargetNode = type != null && type != 'Photo';
     final node = useTargetNode ? _ensureInitialFocusNode() : null;
     final lastCollapse = ExpandableBiography.lastCollapseTime;

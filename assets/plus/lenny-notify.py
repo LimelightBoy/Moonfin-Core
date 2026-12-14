@@ -7,6 +7,7 @@ key, and the ntfy topic your phone listens to. Each run this:
 
   * asks TMDB whether any saved show has a new episode out, and
   * asks Plex whether any episodes were added since the last run,
+  * and, for actors you follow, whether a new film or show of theirs is out,
 
 and sends one ntfy notification per new episode, never the same one twice.
 The first run only notes what's already out, so you aren't sent old ones.
@@ -116,6 +117,57 @@ def check_tmdb(cfg, state, send):
         send("New episode: " + name, msg)
 
 
+def check_people(cfg, state, send):
+    key = cfg.get("tmdbKey") or ""
+    seen = state.setdefault("people", {})
+    if not key:
+        return
+    today = date.today()
+    for person in cfg.get("people", []):
+        pid = person.get("tmdb")
+        if not pid:
+            continue
+        try:
+            d = get_json(
+                "https://api.themoviedb.org/3/person/%s/combined_credits?api_key=%s&language=en-GB"
+                % (pid, urllib.parse.quote(key))
+            )
+        except Exception as e:
+            print("TMDB %s: %s" % (person.get("name"), e))
+            continue
+        out = []
+        for c in (d.get("cast") or []) + [
+            c for c in (d.get("crew") or []) if c.get("job") in ("Director", "Creator")
+        ]:
+            if c.get("media_type") not in ("movie", "tv"):
+                continue
+            # Talk shows, news and awards nights aren't news.
+            if set(c.get("genre_ids") or []) & {10767, 10763}:
+                continue
+            when = c.get("release_date") or c.get("first_air_date") or ""
+            try:
+                on = datetime.strptime(when, "%Y-%m-%d").date()
+            except ValueError:
+                continue
+            if on <= today:
+                out.append(("%s:%s" % (c["media_type"], c.get("id")), on, c))
+        had = seen.get(str(pid))
+        now = sorted({k for k, _, _ in out})
+        if had is not None and set(had) == set(now):
+            continue
+        seen[str(pid)] = now
+        state["_changed"] = True
+        if had is None:
+            continue  # First look: just note what's already out.
+        name = person.get("name") or "Someone you follow"
+        for k, on, c in out:
+            if k in had or on < today - timedelta(days=3):
+                continue
+            title = c.get("title") or c.get("name") or "Something new"
+            kind = "film" if c.get("media_type") == "movie" else "show"
+            send("New from " + name, "%s, a %s, is out now." % (title, kind))
+
+
 def check_plex(cfg, state):
     token = cfg.get("plexToken") or ""
     base = (cfg.get("plexUrl") or "http://127.0.0.1:32400").rstrip("/")
@@ -177,6 +229,7 @@ def main():
     if "--test" in sys.argv:
         send("Lenny", "Notifications from your NAS are working.")
     check_tmdb(cfg, state, send)
+    check_people(cfg, state, send)
     for show, code, name in check_plex(cfg, state):
         send("New on Plex: " + show, code + (", “%s”" % name if name else "") + " was added.")
 
