@@ -77,6 +77,8 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
       height: 1.08,
       color: AppColorScheme.onSurface,
     );
+    final hasPoster = widget.genre.name.isNotEmpty &&
+        PlusGenreArt.posterFor(widget.genre.name) != null;
     final subtitleStyle = TextStyle(
       fontSize: 12 * desktopScale,
       height: 1.0,
@@ -181,6 +183,31 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
                         Container(
                           color: AppColorScheme.surface.withValues(alpha: 0.35),
                         ),
+                      // Lenny: a poster already has the name at the
+                      // bottom, so its count sits in a small badge at the
+                      // top instead, with no dark wash over the picture.
+                      if (hasPoster) ...[
+                        if (widget.genre.itemCount > 0)
+                          Positioned(
+                            top: 8 * desktopScale,
+                            right: 8 * desktopScale,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8 * desktopScale,
+                                vertical: 3 * desktopScale,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '${widget.genre.itemCount}',
+                                maxLines: 1,
+                                style: subtitleStyle.copyWith(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                      ] else ...[
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -237,6 +264,7 @@ class _GenreGridCardState extends State<GenreGridCard> with FocusStateMixin {
                           ],
                         ),
                       ),
+                      ],
                     ],
                   ),
                 ),

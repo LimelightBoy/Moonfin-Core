@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -258,6 +259,42 @@ class PlusGenreArt extends StatefulWidget {
     'film-noir': _crime,
   };
 
+  // Lenny: ready-made poster artwork for these genres (portrait, with the
+  // name already on it). It's loaded from the web and kept on the device.
+  // Genres not listed keep the drawn artwork below.
+  static const _p = 'https://i.postimg.cc/';
+  static const _posters = <String, String>{
+    'action': '${_p}23HDzhgW/Action.png',
+    'adventure': '${_p}23HDzhgh/Adventure.png',
+    'anime': '${_p}hhCBSTNv/Anime.jpg',
+    'bollywood': '${_p}G9MCcG6J/Bollywood.jpg',
+    'comedy': '${_p}bssjddj3/Comedy.png',
+    'cooking': '${_p}jLLrCCrk/Cooking.png',
+    'food': '${_p}jLLrCCrk/Cooking.png',
+    'crime': '${_p}PPPkNNkS/Crime.png',
+    'drama': '${_p}bssjddj4/Drama.png',
+    'fantasy': '${_p}xqpwrYb8/Fantasy.png',
+    'horror': '${_p}YhZBFkpZ/Horror.png',
+    'martial arts': '${_p}RNyxt9Sz/Martial-Arts.png',
+    'mystery': '${_p}fJpQdZzZ/Mystery.png',
+    'pandemic': '${_p}RNyxt9Sv/Pandemic.png',
+    'romance': '${_p}pp4MjxWT/Romance.png',
+    'romantic drama': '${_p}8j9gvDp6/Romantic-Drama.png',
+    'science fiction': '${_p}k2S3FZG5/SCI-FI.png',
+    'sci-fi': '${_p}k2S3FZG5/SCI-FI.png',
+    'stand-up comedy': '${_p}v4nFLjTD/Stand-up-Comedy.png',
+    'stand-up': '${_p}v4nFLjTD/Stand-up-Comedy.png',
+    'standup comedy': '${_p}v4nFLjTD/Stand-up-Comedy.png',
+    'thriller': '${_p}9D95tS09/Thriller.png',
+    'travel': '${_p}RWt5Q8hn/Travel.jpg',
+    'war': '${_p}YvFKfV0D/War.png',
+  };
+
+  /// The poster for [genre], if it has one. Exact names only, so
+  /// "Romantic Comedy" doesn't get the Comedy poster.
+  static String? posterFor(String genre) =>
+      _posters[genre.trim().toLowerCase().replaceAll('_', ' ')];
+
   static _GenreLook lookFor(String genre) {
     final key = genre.trim().toLowerCase();
     final found = _looks[key];
@@ -281,7 +318,7 @@ class PlusGenreArt extends StatefulWidget {
   // Pictures found so far, kept between visits so tiles fill at once.
   static Map<String, String>? _pictures;
   static final _finding = <String, Future<String?>>{};
-  static const _picturesKey = 'lenny_genre_pictures_v1';
+  static const _picturesKey = 'lenny_genre_pictures_v2';
 
   static Future<Map<String, String>> _loadPictures() async {
     if (_pictures != null) return _pictures!;
@@ -315,14 +352,20 @@ class PlusGenreArt extends StatefulWidget {
             '/${show ? 'tv' : 'movie'}/$id/images',
             {'include_image_language': 'null'},
           );
-          final backdrops = [
-            for (final b in images?['backdrops'] as List? ?? const [])
-              if (b is Map && b['file_path'] is String) b,
-          ]..sort((a, b) => ((b['vote_average'] as num?) ?? 0)
-              .compareTo((a['vote_average'] as num?) ?? 0));
-          final path = backdrops.isNotEmpty
-              ? backdrops.first['file_path']
-              : hit?['backdrop_path'];
+          List<Map> best(String kind) => [
+                for (final b in images?[kind] as List? ?? const [])
+                  if (b is Map && b['file_path'] is String) b,
+              ]..sort((a, b) => ((b['vote_average'] as num?) ?? 0)
+                  .compareTo((a['vote_average'] as num?) ?? 0));
+          // A tall poster with no words on it fits the tile best, like the
+          // ready-made genre posters. Failing that, a wide still.
+          final posters = best('posters');
+          final backdrops = best('backdrops');
+          final path = posters.isNotEmpty
+              ? posters.first['file_path']
+              : backdrops.isNotEmpty
+                  ? backdrops.first['file_path']
+                  : hit?['backdrop_path'];
           if (path is! String || path.isEmpty) continue;
           final url = '${PlusTmdb.imageBase}w780$path';
           pictures[keepKey] = url;
@@ -345,6 +388,7 @@ class PlusGenreArt extends StatefulWidget {
 
 class _PlusGenreArtState extends State<PlusGenreArt> {
   String? _picture;
+  bool _posterFailed = false;
 
   @override
   void initState() {
@@ -357,12 +401,14 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
     super.didUpdateWidget(old);
     if (old.genre != widget.genre) {
       _picture = null;
+      _posterFailed = false;
       _find();
     }
   }
 
   void _find() {
     final genre = widget.genre;
+    if (!_posterFailed && PlusGenreArt.posterFor(genre) != null) return;
     unawaited(PlusGenreArt.pictureFor(genre).then((url) {
       if (mounted && widget.genre == genre && url != null) {
         setState(() => _picture = url);
@@ -372,22 +418,55 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
 
   @override
   Widget build(BuildContext context) {
+    final poster = _posterFailed ? null : PlusGenreArt.posterFor(widget.genre);
+    if (poster != null) {
+      final look = PlusGenreArt.lookFor(widget.genre);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          // The genre's colour while the poster loads.
+          ColoredBox(color: Color.lerp(look.tint, Colors.black, 0.4)!),
+          Image(
+            image: CachedNetworkImageProvider(poster),
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            gaplessPlayback: true,
+            frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 300),
+              child: child,
+            ),
+            errorBuilder: (_, _, _) {
+              // Couldn't load it: draw the usual artwork instead.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && !_posterFailed) {
+                  setState(() => _posterFailed = true);
+                  _find();
+                }
+              });
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      );
+    }
     final look = PlusGenreArt.lookFor(widget.genre);
-    final name = look.upper ? widget.genre.toUpperCase() : widget.genre;
+    final name = widget.genre.toUpperCase();
     return LayoutBuilder(
       builder: (context, box) {
-        final h = box.maxHeight.isFinite ? box.maxHeight : 160.0;
-        final w = box.maxWidth.isFinite ? box.maxWidth : h * 16 / 9;
+        final h = box.maxHeight.isFinite ? box.maxHeight : 240.0;
+        final w = box.maxWidth.isFinite ? box.maxWidth : h * 2 / 3;
         final dark = Color.lerp(look.tint, Colors.black, 0.6)!;
         return Stack(
           fit: StackFit.expand,
           children: [
-            // The symbol art, underneath until the picture arrives.
+            // The genre's colours and symbol, until the picture arrives or
+            // when there isn't one.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                   colors: [Color.lerp(look.tint, Colors.white, 0.15)!, look.tint, dark],
                   stops: const [0, 0.5, 1],
                 ),
@@ -395,22 +474,19 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
             ),
             ClipRect(
               child: CustomPaint(
-                painter: _Pattern(look.icon, Colors.white.withValues(alpha: 0.06), h * 0.22),
+                painter: _Pattern(look.icon, Colors.white.withValues(alpha: 0.06), w * 0.3),
                 size: Size(w, h),
               ),
             ),
-            Positioned(
-              right: -h * 0.12,
-              top: -h * 0.05,
-              child: Transform.rotate(
-                angle: -0.18,
-                child: Icon(look.icon, size: h * 0.95, color: Colors.white.withValues(alpha: 0.35)),
-              ),
+            Align(
+              alignment: const Alignment(0, -0.25),
+              child: Icon(look.icon, size: w * 0.6, color: Colors.white.withValues(alpha: 0.4)),
             ),
             if (_picture != null)
-              Image.network(
-                _picture!,
+              Image(
+                image: CachedNetworkImageProvider(_picture!),
                 fit: BoxFit.cover,
+                alignment: Alignment.center,
                 gaplessPlayback: true,
                 frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
                   opacity: frame == null ? 0 : 1,
@@ -419,46 +495,44 @@ class _PlusGenreArtState extends State<PlusGenreArt> {
                 ),
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
-            // The genre's colour over the picture, strongest at the bottom
-            // left where the name sits.
+            // Dark fade at the bottom for the name, like the posters.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.bottomLeft,
-                  end: Alignment.topRight,
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
                   colors: [
-                    dark.withValues(alpha: 0.92),
-                    look.tint.withValues(alpha: 0.55),
-                    look.tint.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.9),
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.transparent,
                   ],
-                  stops: const [0, 0.55, 1],
+                  stops: const [0, 0.25, 0.5],
                 ),
               ),
             ),
             Positioned(
-              left: h * 0.09,
-              right: h * 0.09,
-              bottom: h * 0.2,
+              left: w * 0.06,
+              right: w * 0.06,
+              bottom: h * 0.05,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.bottomLeft,
+                alignment: Alignment.bottomCenter,
                 child: Text(
                   name,
                   maxLines: 1,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: look.font,
-                    fontSize: h * 0.26 * look.size,
-                    letterSpacing: look.spacing,
-                    height: 1.05,
-                    color: look.ink,
+                    fontFamily: 'LennyAction',
+                    fontSize: w * 0.2,
+                    letterSpacing: 0.5,
+                    height: 1.0,
+                    color: Colors.white,
                     shadows: [
                       Shadow(
-                        color: Colors.black.withValues(alpha: 0.75),
-                        blurRadius: h * 0.04,
-                        offset: Offset(0, h * 0.012),
+                        color: Colors.black.withValues(alpha: 0.8),
+                        blurRadius: w * 0.03,
+                        offset: Offset(0, w * 0.008),
                       ),
-                      if (look.glow != null)
-                        Shadow(color: look.glow!.withValues(alpha: 0.85), blurRadius: h * 0.09),
                     ],
                   ),
                 ),
