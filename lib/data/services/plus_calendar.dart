@@ -11,6 +11,7 @@ import 'package:server_plex/server_plex.dart';
 import '../../preference/user_preferences.dart';
 import '../models/calendar_entry.dart';
 import 'plus_notify.dart';
+import 'plus_saved.dart';
 import 'plus_tmdb.dart';
 
 /// Lenny: the calendar for a Plex server with no Moonbase. Every show in the
@@ -56,6 +57,12 @@ class PlusCalendar {
     }
 
     await Future.wait([for (var i = 0; i < _parallel; i++) worker()]);
+    // Lenny: saved shows (from websites and services) that are still
+    // running, unless the same show is on Plex already.
+    final onPlex = {for (final e in entries) if (e.tmdbId != null) e.tmdbId!};
+    for (final e in await _forSaved(from, end)) {
+      if (!onPlex.contains(e.tmdbId)) entries.add(e);
+    }
     // A followed actor's new show can also be one already in the library.
     final have = {for (final e in entries) if (e.tmdbId != null) '${e.kind.name}:${e.tmdbId}'};
     entries.addAll([
@@ -67,8 +74,7 @@ class PlusCalendar {
   }
 
   /// Lenny: upcoming films and new shows of the actors you follow (the Follow
-  /// button on an actor's page). Films use their UK cinema, digital and disc
-  /// dates when TMDB has them; shows their first episode.
+  /// button on an actor's page) are added by [_forFollowed].
   /// Lenny: followed actors' titles out in the last five days or coming in
   /// the next week, one entry per title (its nearest date), for the
   /// Continue watching row.
@@ -207,6 +213,37 @@ class PlusCalendar {
     return ids;
   }
 
+  /// Lenny: which saved title each saved show's TMDB number belongs to, so
+  /// its calendar entries open its own page.
+  static final savedUrls = <int, String>{};
+
+  Future<List<CalendarEntry>> _forSaved(DateTime from, DateTime end) async {
+    final shows = [
+      for (final t in await PlusSaved.all())
+        if (t.kind == PlusSavedKind.show) t,
+    ];
+    final ids = await PlusNotify.tmdbIdsFor(shows);
+    final out = <CalendarEntry>[];
+    await Future.wait([
+      for (final t in shows)
+        if (ids[t.url] != null)
+          () async {
+            savedUrls[ids[t.url]!] = t.url;
+            try {
+              out.addAll(await _forShow({
+                'title': t.title,
+                'Guid': [
+                  {'id': 'tmdb://${ids[t.url]}'},
+                ],
+              }, from, end));
+            } catch (e) {
+              debugPrint('[PlusCalendar] ${t.title}: $e');
+            }
+          }(),
+    ]);
+    return out;
+  }
+
   Future<List<CalendarEntry>> _forShow(
     Map<String, dynamic> show,
     DateTime from,
@@ -281,7 +318,7 @@ class PlusCalendar {
           tvdbId: externalTvdb,
           tmdbId: tmdb,
           imdbId: ids['imdb'],
-          itemId: '${show['ratingKey']}',
+          itemId: show['ratingKey'] == null ? null : '${show['ratingKey']}',
           libraryIds: [
             if (show['librarySectionID'] != null)
               '${show['librarySectionID']}',

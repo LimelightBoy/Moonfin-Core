@@ -24,6 +24,7 @@ import '../../widgets/top_toolbar.dart';
 import 'calendar_controller.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_saved.dart';
+import '../../../data/services/plus_calendar.dart';
 
 const calendarMovieColor = Color(0xFFF2A93B);
 const calendarReadyColor = Color(0xFF5BC46A);
@@ -438,6 +439,7 @@ void calendarOpenSeries(BuildContext context, CalendarEntry e) {
 
 bool calendarCanOpen(CalendarEntry e) =>
     e.key.startsWith('lenny-follow:') ||
+    (e.itemId == null && PlusCalendar.savedUrls.containsKey(e.tmdbId)) ||
     e.itemId != null ||
     e.episodeId != null ||
     (_seerrAvailable && e.tmdbId != null);
@@ -445,6 +447,14 @@ bool calendarCanOpen(CalendarEntry e) =>
 /// Lenny: a followed actor's upcoming title opens Lenny's page for it, with
 /// the trailer and Save.
 bool _openLennyFollowed(BuildContext context, CalendarEntry e) {
+  // A saved show's episode opens that saved show's own page.
+  final savedUrl = e.itemId == null && e.tmdbId != null
+      ? PlusCalendar.savedUrls[e.tmdbId]
+      : null;
+  if (savedUrl != null) {
+    unawaited(PlusSavedDetailsScreen.open(context, savedUrl));
+    return true;
+  }
   if (!e.key.startsWith('lenny-follow:') || e.tmdbId == null) return false;
   final isShow = e.kind == CalendarEntryKind.episode;
   final url = 'tmdb:${isShow ? 'tv' : 'movie'}:${e.tmdbId}';

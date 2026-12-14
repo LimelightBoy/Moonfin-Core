@@ -138,8 +138,22 @@ class PlusNotify {
     }
   }
 
+  /// TMDB numbers for saved shows, by saved address, from the same kept
+  /// list the alerts use (looked up once, then remembered).
+  static Future<Map<String, int>> tmdbIdsFor(List<PlusSavedTitle> shows) async {
+    final p = await SharedPreferences.getInstance();
+    final list = await _shows(p, only: shows);
+    return {
+      for (final m in list)
+        if (m['url'] is String && m['tmdb'] is int) m['url']! as String: m['tmdb']! as int,
+    };
+  }
+
   /// Saved shows with their TMDB numbers, looked up once and kept.
-  static Future<List<Map<String, Object?>>> _shows(SharedPreferences p) async {
+  static Future<List<Map<String, Object?>>> _shows(
+    SharedPreferences p, {
+    List<PlusSavedTitle>? only,
+  }) async {
     final ids = <String, int>{};
     try {
       final raw = p.getString(_idsKey);
@@ -151,7 +165,7 @@ class PlusNotify {
     } catch (_) {}
     final out = <Map<String, Object?>>[];
     var learned = false;
-    for (final t in await PlusSaved.all()) {
+    for (final t in only ?? await PlusSaved.all()) {
       if (t.kind != PlusSavedKind.show) continue;
       final key = '${t.title.toLowerCase()}|${t.year ?? ''}';
       var id = ids[key];
@@ -164,7 +178,7 @@ class PlusNotify {
         }
       }
       if (id == null) continue;
-      out.add({'tmdb': id, 'name': t.title, 'service': t.service});
+      out.add({'tmdb': id, 'name': t.title, 'service': t.service, 'url': t.url});
     }
     if (learned) await p.setString(_idsKey, jsonEncode(ids));
     return out;
