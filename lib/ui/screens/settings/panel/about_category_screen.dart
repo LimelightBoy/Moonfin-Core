@@ -35,8 +35,16 @@ class _AboutCategoryScreen extends StatelessWidget {
                 trailing: const SizedBox.shrink(),
                 onTap: () => AfterHoursTrigger.press(context),
               ),
-              if (AppDistribution.supportsInAppUpdates)
-                const _CheckForUpdatesTile(),
+              // Lenny: Lenny's own updater (no Downloader), the same as
+              // Update Lenny in the Lenny settings.
+              _TvSettingsListTile(
+                leading: const Icon(Icons.system_update_rounded),
+                title: const Text('Update Lenny'),
+                subtitle: const Text(
+                  'Checks for a newer Lenny and installs it, without Downloader',
+                ),
+                onTap: () => PlusUpdater.run(context),
+              ),
               _TvSettingsListTile(
                 leading: const Icon(Icons.code),
                 title: Text(l10n.sourceCode),
