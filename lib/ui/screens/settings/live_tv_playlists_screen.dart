@@ -489,8 +489,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                     '2. On the NAS (DSM in a browser): Control Panel, Task '
                     'Scheduler, Create, Scheduled Task, User-defined script. '
                     'Call it Lenny alerts, user root. On Schedule pick Daily, '
-                    'first run 00:00, Frequency every 30 minutes, last run '
-                    '23:30. On Task Settings, paste this as the script:',
+                    'first run 00:00, Frequency every 2 hours, last run '
+                    '22:00. On Task Settings, paste this as the script:',
                   ),
                   const SizedBox(height: 8),
                   FutureBuilder(
@@ -604,7 +604,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               leading: const Icon(Icons.notifications_active_rounded),
               title: const Text('Phone alerts for new episodes'),
               subtitle: const Text(
-                'Your NAS checks every half hour and sends a notification '
+                'Your NAS checks every 2 hours and sends a notification '
                 'to the ntfy app on your phone',
               ),
               onTap: () => _phoneAlerts(context),
