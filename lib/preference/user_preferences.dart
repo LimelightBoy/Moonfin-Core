@@ -944,6 +944,10 @@ class UserPreferences extends ChangeNotifier {
   }
 
   T get<T>(Preference<T> pref) {
+    // Lenny: no green watched ticks on cards, whatever the setting says.
+    if (identical(pref, watchedIndicatorBehavior)) {
+      return WatchedIndicatorBehavior.never as T;
+    }
     if (_isScopedPreference(pref)) {
       final scoped = _scopedPreference(pref);
       if (scoped != null && _store.containsKey(scoped.key)) {

@@ -27,7 +27,6 @@ import '../../../data/services/plus_calendar.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import '../../../data/services/plus_settings_sync.dart';
 import '../../../data/services/plus_look.dart';
-import '../../../data/services/plus_updater.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../theme/app_theme_controller.dart';
 import '../../../preference/preference_constants.dart';
@@ -592,14 +591,6 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               ),
             ),
             _header('Lenny'),
-            ListTile(
-              leading: const Icon(Icons.system_update_rounded),
-              title: const Text('Update Lenny'),
-              subtitle: const Text(
-                'Checks for a newer Lenny and installs it, without Downloader',
-              ),
-              onTap: () => PlusUpdater.run(context),
-            ),
             ListTile(
               leading: const Icon(Icons.notifications_active_rounded),
               title: const Text('Phone alerts for new episodes'),
