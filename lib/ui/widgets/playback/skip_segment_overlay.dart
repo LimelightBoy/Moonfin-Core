@@ -11,7 +11,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../util/platform_detection.dart';
-import '../adaptive/adaptive_glass.dart';
 import '../anime_marker_badge.dart';
 import '../focus/focus_theme.dart';
 import '../plus/lenny_glass.dart';
@@ -196,7 +195,7 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                     clipBehavior: Clip.none,
                     fit: StackFit.passthrough,
                     children: [
-                      adaptiveGlass(
+                      LennyGlass.panel(
                         context: context,
                         cornerRadius: effectiveRadius,
                         blur: 24,
@@ -363,7 +362,7 @@ class _SkipDismissButton extends StatelessWidget {
               : const CircleBorder(),
           child: Padding(
             padding: const EdgeInsets.all(_dismissTapPadding),
-            child: adaptiveGlass(
+            child: LennyGlass.panel(
               context: context,
               cornerRadius: dismissRadius,
               blur: 24,

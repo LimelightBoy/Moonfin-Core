@@ -759,6 +759,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       type: MaterialType.transparency,
       child: LennyGlassBox(
         radius: 18,
+        frosted: false,
         padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,

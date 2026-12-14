@@ -17,7 +17,6 @@ import '../../../preference/user_preferences.dart';
 import '../../../util/calendar_days.dart';
 import '../../../util/date_format_util.dart';
 import '../../../util/platform_detection.dart';
-import '../adaptive/adaptive_glass.dart';
 import '../anime_marker_badge.dart';
 import '../plus/lenny_glass.dart';
 
@@ -305,7 +304,7 @@ class _NextUpOverlayState extends State<NextUpOverlay>
         clipBehavior: Clip.none,
         fit: StackFit.passthrough,
         children: [
-          adaptiveGlass(
+          LennyGlass.panel(
             context: context,
             cornerRadius: cardRadius,
             blur: 18,

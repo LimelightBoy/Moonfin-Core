@@ -21,6 +21,28 @@ abstract final class LennyGlass {
   static const text = Colors.white;
   static const softText = Color(0xD9FFFFFF);
 
+  /// A see-through panel with no live blur behind it, for prompts over a
+  /// playing video (Skip, Up next): the same look as the tags, and nothing
+  /// for the TV to redraw every frame. Takes the same settings as the old
+  /// frosted panel so it drops straight in.
+  static Widget panel({
+    BuildContext? context,
+    required double cornerRadius,
+    double blur = 0,
+    required Color fallbackColor,
+    Color? tint,
+    required Widget child,
+  }) {
+    final colour = tint ?? fallbackColor;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(cornerRadius),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: colour == LennyGlass.tint ? solidTint : colour),
+        child: child,
+      ),
+    );
+  }
+
   /// A button that turns white with black writing when the remote is on it
   /// (or always, for the main button on a touch screen).
   static ButtonStyle button({bool main = false}) => ButtonStyle(
