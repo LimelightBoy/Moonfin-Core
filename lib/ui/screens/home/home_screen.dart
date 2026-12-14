@@ -7062,6 +7062,48 @@ class _ContentRowsState extends State<_ContentRows>
   /// and films, "Airs Fri" on shows with a new episode coming, the day on
   /// upcoming and CBS episodes, and a coloured mark on service tiles.
   List<Widget> _lennyCardTags(AggregatedItem item, String rowId) {
+    final tags = _lennyCardTagsOnly(item, rowId);
+    if (!_lennyPlayableNow(item, rowId)) return tags;
+    // Lenny: a small frosted play button, bottom right, on what you can
+    // watch right now; kept above a part-watched tile's progress bar.
+    final partWatched =
+        ((item.rawData['UserData'] as Map?)?['PlaybackPositionTicks'] as num? ?? 0) > 0;
+    return [
+      ...tags,
+      Positioned(
+        right: 8,
+        bottom: partWatched ? 16 : 8,
+        child: const IgnorePointer(
+          child: LennyGlassBox(
+            radius: 999,
+            blur: 10,
+            padding: EdgeInsets.all(6),
+            child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Lenny: whether a Continue watching / Next up tile can be played now.
+  /// Not for anything still to come, a film that's only in cinemas, or a
+  /// show whose next episode hasn't aired.
+  bool _lennyPlayableNow(AggregatedItem item, String rowId) {
+    if (!(rowId.startsWith('resume') || rowId.startsWith('nextUp')) ||
+        rowId.startsWith('resumeAudio')) {
+      return false;
+    }
+    if (item.serverId == 'lenny') return item.rawData['LennyPlayable'] == true;
+    final type = item.type;
+    if (type == 'Episode' || type == 'Movie' || type == 'Video') return true;
+    if (type == 'Series') {
+      final next = PlusTmdb.instance.nextEpisode(item);
+      return next == null || !next.date.isAfter(DateTime.now());
+    }
+    return false;
+  }
+
+  List<Widget> _lennyCardTagsOnly(AggregatedItem item, String rowId) {
     // Lenny: a frosted dark tag with a thin light edge, like the streaming
     // apps' "Airs in 3 Days".
     Widget pill(String text, {Color? color}) => Positioned(

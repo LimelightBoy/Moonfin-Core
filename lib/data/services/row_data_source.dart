@@ -389,6 +389,9 @@ class RowDataSource {
             'LennyPoster': ?e.posterUrl,
             'LennyMeta': e.network ?? '',
             'LennyFollowTag': tag,
+            // Out now at home: not before release day, and not a film
+            // that's only in cinemas.
+            'LennyPlayable': days <= 0 && e.release != CalendarRelease.cinema,
             'LennyFollowKey': key,
             'LennyFollowYear': e.year,
             'LennyUrl': 'tmdb:${isShow ? 'tv' : 'movie'}:${e.tmdbId}',
@@ -565,6 +568,12 @@ class RowDataSource {
                   },
                   'LennyWatching': true,
                   'LennyUrl': w.saved.url,
+                  // Something to watch now: part-watched, or the next
+                  // episode has aired (or there's no date to wait for).
+                  'LennyPlayable': w.entry.inProgress ||
+                      nextUp[w.saved.url] == null ||
+                      nextUp[w.saved.url]!.airs == null ||
+                      nextUp[w.saved.url]!.aired(now),
                 },
               );
             }(),
