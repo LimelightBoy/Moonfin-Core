@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Lenny: a small TV guide for website channels, made once a day on GitHub.
 
-Downloads free listings (EPGTalk's XMLTV file for US and UK channels, and
-Pluto TV's US guide), keeps the next 36 hours, drops descriptions, artwork
+Downloads free listings (EPGTalk's XMLTV files for US and UK channels and
+US local stations, and Pluto TV's US guide), keeps the next 36 hours, drops descriptions, artwork
 and everything else Lenny doesn't show, and writes one small gzipped JSON
 file. The TV downloads that instead of the 48 MB original, so it costs the
 TV almost nothing.
@@ -22,6 +22,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 EPGTALK = "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/guide.xml.gz"
+# US local stations (CBS Washington, ABC Chicago...) in 140+ markets.
+EPGTALK_LOCAL = "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_local_guide.xml.gz"
 HOURS = 36
 
 
@@ -104,6 +106,7 @@ def main():
     end = now + HOURS * 3600
     out = {}
     for label, job in (("EPGTalk", lambda: from_xmltv(fetch(EPGTALK), now, end, out)),
+                       ("EPGTalk US local", lambda: from_xmltv(fetch(EPGTALK_LOCAL), now, end, out)),
                        ("Pluto US", lambda: from_pluto(now, end, out))):
         try:
             before = len(out)
