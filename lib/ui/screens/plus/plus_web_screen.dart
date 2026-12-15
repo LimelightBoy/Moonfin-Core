@@ -35,7 +35,12 @@ class PlusWebScreen extends StatefulWidget {
     this.watchEpisode,
     this.nextLabel,
     this.onPlayNext,
+    this.liveChannel = false,
   });
+
+  /// Lenny: opened as a saved live channel, so its stream always plays with
+  /// sound.
+  final bool liveChannel;
 
   /// Lenny: the next episode, for the Up next card near the end, and what
   /// opens it.
@@ -67,6 +72,7 @@ class PlusWebScreen extends StatefulWidget {
     String? watchEpisode,
     String? nextLabel,
     VoidCallback? onPlayNext,
+    bool liveChannel = false,
   }) {
     // Lenny: over everything (the top bar and menus too), full screen.
     return Navigator.of(context, rootNavigator: true).push(
@@ -81,6 +87,7 @@ class PlusWebScreen extends StatefulWidget {
           watchEpisode: watchEpisode,
           nextLabel: nextLabel,
           onPlayNext: onPlayNext,
+          liveChannel: liveChannel,
         ),
       ),
     );
@@ -611,6 +618,31 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   });
   window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
   setInterval(pin, 1000);
+
+  // Lenny: live channels sometimes start muted (sites mute autoplay). A big
+  // video that's live (a saved live channel, or a stream with no end) gets
+  // its sound turned on once; if you mute it yourself after that, it stays
+  // muted. Small or silent background clips are left alone.
+  function soundOn(v){
+    if (!v || v.tagName !== 'VIDEO' || v.__lennySoundOn) return;
+    if (!(window.__lennyLive || v.duration === Infinity)) return;
+    var r = v.getBoundingClientRect();
+    if (r.width * r.height < innerWidth * innerHeight * 0.2) return;
+    v.__lennySoundOn = true;
+    function unmute(){
+      try { v.muted = false; if (v.volume < 0.05) v.volume = 1; } catch(x) {}
+    }
+    unmute();
+    // Some players put their own mute back; try once more, and press the
+    // player's own unmute button if it has one.
+    setTimeout(function(){
+      if (!v.muted && v.volume > 0.05) return;
+      unmute();
+      var b = document.querySelector('[aria-label*="unmute" i],[title*="unmute" i],[aria-label*="sound on" i],[class*="unmute" i]');
+      if (b) { try { b.click(); } catch(x) {} }
+    }, 1500);
+  }
+  document.addEventListener('playing', function(e){ soundOn(e.target); }, true);
 
   // Lenny's own full screen: when a player asks for full screen, the player
   // (and the frame it sits in) is stretched over the whole page and held
@@ -1258,6 +1290,13 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                         action: PermissionResponseAction.GRANT,
                       ),
                   initialUserScripts: UnmodifiableListView([
+                    // Lenny: a live channel, so its stream gets its sound on.
+                    if (widget.liveChannel)
+                      UserScript(
+                        source: 'window.__lennyLive = true;',
+                        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                        forMainFrameOnly: false,
+                      ),
                     UserScript(
                       source: _progressJs,
                       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../preference/user_preferences.dart';
 import 'plus_calendar.dart';
+import 'plus_notify.dart';
 import 'plus_plex.dart';
 import 'plus_quiet.dart';
 
@@ -66,6 +67,9 @@ class PlusReminder {
     required this.channelId,
     required this.start,
     required this.leadMinutes,
+    this.webUrl,
+    this.phoneBooked = false,
+    this.logo,
   });
 
   final String id;
@@ -75,6 +79,29 @@ class PlusReminder {
   final DateTime start;
   final int leadMinutes;
 
+  /// Lenny: for a channel saved from a website, its page, so Watch now
+  /// opens it.
+  final String? webUrl;
+
+  /// Lenny: the phone alert was handed to ntfy when the reminder was set,
+  /// to arrive on time even with the TV off, so it isn't sent again.
+  final bool phoneBooked;
+
+  /// Lenny: the channel's logo, for the calendar.
+  final String? logo;
+
+  PlusReminder booked() => PlusReminder(
+    id: id,
+    title: title,
+    channelName: channelName,
+    channelId: channelId,
+    start: start,
+    leadMinutes: leadMinutes,
+    webUrl: webUrl,
+    phoneBooked: true,
+    logo: logo,
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
@@ -82,6 +109,9 @@ class PlusReminder {
     'channelId': channelId,
     'start': start.millisecondsSinceEpoch,
     'lead': leadMinutes,
+    'webUrl': ?webUrl,
+    if (phoneBooked) 'phone': true,
+    'logo': ?logo,
   };
 
   static PlusReminder fromJson(Map<String, dynamic> j) => PlusReminder(
@@ -91,6 +121,9 @@ class PlusReminder {
     channelId: '${j['channelId'] ?? ''}',
     start: DateTime.fromMillisecondsSinceEpoch((j['start'] as num).toInt()),
     leadMinutes: (j['lead'] as num?)?.toInt() ?? 5,
+    webUrl: j['webUrl'] as String?,
+    phoneBooked: j['phone'] == true,
+    logo: j['logo'] as String?,
   );
 }
 
@@ -643,6 +676,11 @@ class PlusRecorder {
   }
 
   Future<void> addReminder(PlusReminder reminder) async {
+    // Lenny: the phone alert is booked with ntfy now, for the right time, so
+    // it arrives even if the TV is off by then.
+    if (!reminder.phoneBooked && await _bookPhone(reminder)) {
+      reminder = reminder.booked();
+    }
     final list = await reminders()
       ..removeWhere((r) => r.id == reminder.id)
       ..add(reminder);
@@ -666,26 +704,45 @@ class PlusRecorder {
     });
   }
 
-  Future<void> _fire(PlusReminder r) async {
+  static String _reminderText(PlusReminder r) {
     final when = r.leadMinutes <= 0
         ? 'is starting now'
         : 'starts in ${r.leadMinutes} minute${r.leadMinutes == 1 ? '' : 's'}';
-    final text = '${r.title} $when on ${r.channelName}.';
+    return '${r.title} $when on ${r.channelName}.';
+  }
+
+  /// Hands the phone alert to ntfy to deliver at the reminder's time.
+  Future<bool> _bookPhone(PlusReminder r) async {
+    try {
+      final topic = await PlusNotify.topic();
+      final at = r.start.subtract(Duration(minutes: r.leadMinutes));
+      if (!at.isAfter(DateTime.now().add(const Duration(seconds: 30)))) return false;
+      // ntfy holds messages for up to about three days.
+      if (at.isAfter(DateTime.now().add(const Duration(days: 3)))) return false;
+      return await sendNtfy(
+        topic,
+        title: 'Lenny reminder',
+        message: _reminderText(r),
+        at: at,
+        tags: 'alarm_clock',
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _fire(PlusReminder r) async {
+    final text = _reminderText(r);
     try {
       await _platform.invokeMethod<void>('lennySpeak', {'text': text});
     } catch (_) {}
     due.add(r);
-    await _tellPhone(text);
+    if (!r.phoneBooked) await _tellPhone(text);
   }
 
   Future<void> _tellPhone(String text) async {
     try {
-      final topic = GetIt.instance<UserPreferences>()
-          .get(UserPreferences.plusNtfyTopic)
-          .trim();
-      if (topic.isNotEmpty) {
-        await sendNtfy(topic, title: 'Lenny', message: text);
-      }
+      await sendNtfy(await PlusNotify.topic(), title: 'Lenny', message: text);
     } catch (_) {}
   }
 }

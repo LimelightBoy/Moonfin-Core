@@ -17,6 +17,7 @@ import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/settings/settings_preview_scope.dart';
 import 'calendar_common.dart';
 import 'calendar_controller.dart';
+import '../../../data/services/plus_calendar.dart';
 
 /// The day by day list. Phones get one column, TV and desktop a list with a
 /// preview of the focused entry beside it.
@@ -674,7 +675,8 @@ class _Preview extends StatelessWidget {
             BoundedNetworkImage(
               key: ValueKey(art),
               imageUrl: art,
-              fit: BoxFit.cover,
+              // Lenny: a channel logo is shown whole, not cropped.
+                fit: art.endsWith(calendarLogoMark) ? BoxFit.contain : BoxFit.cover,
               errorBuilder: (_, _, _) =>
                   ColoredBox(color: AppColorScheme.surface),
             )

@@ -12,6 +12,7 @@ import '../../preference/user_preferences.dart';
 import '../repositories/item_mutation_repository.dart';
 import '../services/user_data_sync.dart';
 import '../services/plus_saved.dart';
+import '../services/plus_web_guide.dart';
 import '../services/media_server_client_factory.dart' show plusIptvStore;
 import '../models/live_tv_recording_state.dart';
 import '../models/series_recording_episodes.dart';
@@ -336,7 +337,9 @@ class LiveTvGuideViewModel extends ChangeNotifier {
        _now = now ?? DateTime.now,
        _guideDate = (now ?? DateTime.now)(),
        _windowStart = (now ?? DateTime.now)(),
-       _windowEnd = (now ?? DateTime.now)();
+       _windowEnd = (now ?? DateTime.now)() {
+    PlusWebGuide.changed.addListener(_webGuideChanged);
+  }
 
   /// Clock the boundary refresh reads, injectable so tests can advance it.
   final DateTime Function() _now;
@@ -569,13 +572,40 @@ class LiveTvGuideViewModel extends ChangeNotifier {
       .replaceAll('&', 'and')
       .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
+  /// Lenny: each website channel's page, by its guide id.
+  final Map<String, String> _webUrls = {};
+
+  void _webGuideChanged() {
+    if (!_disposed) notifyListeners();
+  }
+
   List<GuideProgram> _webOnNow(String channelId) {
     final match = _webMatch[channelId];
-    if (match == null) return const [];
+    final local = match == null ? const <GuideProgram>[] : _programsByChannel[match] ?? const <GuideProgram>[];
+    if (local.isEmpty) {
+      // Lenny: no same-named channel in Lenny's own guide, so the daily
+      // website-channel listings (CBS, BET, Court TV...) fill it in.
+      final url = _webUrls[channelId];
+      if (url == null) return const [];
+      return [
+        for (final (start, stop, title, sub) in PlusWebGuide.programmesFor(url))
+          GuideProgram(
+            id: '$channelId|${start.millisecondsSinceEpoch}',
+            channelId: channelId,
+            name: title,
+            startDate: start,
+            endDate: stop,
+            episodeTitle: sub.isEmpty ? null : sub,
+            rawData: {'ChannelId': channelId, 'Name': title},
+          ),
+      ];
+    }
     final t = _now();
     return [
+      // What's on now and everything after it, so later programmes can
+      // have reminders.
       for (final p in _programsByChannel[match] ?? const <GuideProgram>[])
-        if (!t.isBefore(p.startDate) && t.isBefore(p.endDate))
+        if (t.isBefore(p.endDate))
           GuideProgram(
             id: p.id,
             channelId: channelId,
@@ -1151,11 +1181,16 @@ class LiveTvGuideViewModel extends ChangeNotifier {
         final k = _channelKey(c.name);
         if (k.length >= 2) byName.putIfAbsent(k, () => c.id);
       }
+      _webUrls.clear();
       for (final t in web) {
+        _webUrls['lennyweb:${t.url.hashCode}'] = t.url;
         final k = _channelKey(t.title);
         final hit = byName[k];
         if (hit != null) _webMatch['lennyweb:${t.url.hashCode}'] = hit;
       }
+      // Lenny: the daily listings for website channels, fetched in the
+      // background at most once a day.
+      unawaited(PlusWebGuide.start());
       final favourites = await PlusWebFavourites.all()
           .catchError((_) => <String>{});
       _channels = [
@@ -1401,6 +1436,7 @@ class LiveTvGuideViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    PlusWebGuide.changed.removeListener(_webGuideChanged);
     _disposed = true;
     _programGeneration++;
     _loadGeneration++;

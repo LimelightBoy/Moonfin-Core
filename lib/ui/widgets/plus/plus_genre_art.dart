@@ -259,41 +259,10 @@ class PlusGenreArt extends StatefulWidget {
     'film-noir': _crime,
   };
 
-  // Lenny: ready-made poster artwork for these genres (portrait, with the
-  // name already on it). It's loaded from the web and kept on the device.
-  // Genres not listed keep the drawn artwork below.
-  static const _p = 'https://i.postimg.cc/';
-  static const _posters = <String, String>{
-    'action': '${_p}23HDzhgW/Action.png',
-    'adventure': '${_p}23HDzhgh/Adventure.png',
-    'anime': '${_p}hhCBSTNv/Anime.jpg',
-    'bollywood': '${_p}G9MCcG6J/Bollywood.jpg',
-    'comedy': '${_p}bssjddj3/Comedy.png',
-    'cooking': '${_p}jLLrCCrk/Cooking.png',
-    'food': '${_p}jLLrCCrk/Cooking.png',
-    'crime': '${_p}PPPkNNkS/Crime.png',
-    'drama': '${_p}bssjddj4/Drama.png',
-    'fantasy': '${_p}xqpwrYb8/Fantasy.png',
-    'horror': '${_p}YhZBFkpZ/Horror.png',
-    'martial arts': '${_p}RNyxt9Sz/Martial-Arts.png',
-    'mystery': '${_p}fJpQdZzZ/Mystery.png',
-    'pandemic': '${_p}RNyxt9Sv/Pandemic.png',
-    'romance': '${_p}pp4MjxWT/Romance.png',
-    'romantic drama': '${_p}8j9gvDp6/Romantic-Drama.png',
-    'science fiction': '${_p}k2S3FZG5/SCI-FI.png',
-    'sci-fi': '${_p}k2S3FZG5/SCI-FI.png',
-    'stand-up comedy': '${_p}v4nFLjTD/Stand-up-Comedy.png',
-    'stand-up': '${_p}v4nFLjTD/Stand-up-Comedy.png',
-    'standup comedy': '${_p}v4nFLjTD/Stand-up-Comedy.png',
-    'thriller': '${_p}9D95tS09/Thriller.png',
-    'travel': '${_p}RWt5Q8hn/Travel.jpg',
-    'war': '${_p}YvFKfV0D/War.png',
-  };
-
-  /// The poster for [genre], if it has one. Exact names only, so
-  /// "Romantic Comedy" doesn't get the Comedy poster.
-  static String? posterFor(String genre) =>
-      _posters[genre.trim().toLowerCase().replaceAll('_', ' ')];
+  /// Lenny: the gallery posters are gone. Every genre is drawn by Lenny in
+  /// one style (a famous film's picture with the name in big capitals along
+  /// the bottom), so the name is always set to fit the tile.
+  static String? posterFor(String genre) => null;
 
   static _GenreLook lookFor(String genre) {
     final key = genre.trim().toLowerCase();

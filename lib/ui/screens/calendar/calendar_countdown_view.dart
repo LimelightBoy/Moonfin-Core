@@ -17,6 +17,7 @@ import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/settings/settings_preview_scope.dart';
 import 'calendar_common.dart';
 import 'calendar_controller.dart';
+import '../../../data/services/plus_calendar.dart';
 
 /// A hero for the next thing to air, with a countdown, over rows of what's
 /// coming this week and what's ready now. With nothing coming up, the newest
@@ -358,7 +359,8 @@ class _Hero extends StatelessWidget {
         : BoundedNetworkImage(
             key: ValueKey(art),
             imageUrl: art,
-            fit: BoxFit.cover,
+            // Lenny: a channel logo is shown whole, not cropped.
+                fit: art.endsWith(calendarLogoMark) ? BoxFit.contain : BoxFit.cover,
             errorBuilder: (_, _, _) =>
                 ColoredBox(color: AppColorScheme.surface),
           );

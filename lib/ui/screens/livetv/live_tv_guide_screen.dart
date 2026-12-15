@@ -289,7 +289,12 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     _guideHorizontalScrollController.addListener(_syncHorizontalFromGuide);
     _scheduleReanchor();
     _displayClockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
+      // Lenny: only while the guide is the screen you're looking at. When a
+      // channel plays over it, the guide stays alive underneath, and
+      // redrawing its whole grid every 15 seconds made the TV stutter the
+      // channel's picture and sound.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      setState(() {});
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2733,7 +2738,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           .firstOrNull;
       final url = channel?.rawData['LennyWebUrl'] as String?;
       if (url != null) {
-        await PlusWebScreen.open(context, url: url, title: channel!.name);
+        await PlusWebScreen.open(context, url: url, title: channel!.name, liveChannel: true);
       }
       return;
     }
@@ -2973,7 +2978,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const PlusRecordLabel('Record series'),
               ),
-            if (lennyIptv && program.startDate.isAfter(DateTime.now()))
+            if ((lennyIptv || program.channelId.startsWith('lennyweb:')) &&
+                program.startDate.isAfter(DateTime.now()))
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -3001,13 +3007,25 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                       channelId: program.channelId,
                       start: program.startDate,
                       leadMinutes: lead,
+                      webUrl: channel?.rawData['LennyWebUrl'] as String?,
+                      logo: channel == null
+                          ? null
+                          : channel.rawData['LennyPoster'] as String? ??
+                                (channel.imageTag != null &&
+                                        !channel.id.startsWith('lennyweb:')
+                                    ? _vm.imageApi.getPrimaryImageUrl(
+                                        channel.id,
+                                        maxHeight: 240,
+                                        tag: channel.imageTag,
+                                      )
+                                    : null),
                     ),
                   );
                   if (!pageContext.mounted) return;
                   ScaffoldMessenger.of(pageContext).showSnackBar(
                     SnackBar(
                       content: Text(
-                        "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before ${program.name}.",
+                        "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before ${program.name}, here and on your phone.",
                       ),
                     ),
                   );

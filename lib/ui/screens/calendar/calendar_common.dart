@@ -25,6 +25,8 @@ import 'calendar_controller.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_saved.dart';
 import '../../../data/services/plus_calendar.dart';
+import '../../../data/services/plus_recorder.dart';
+import '../plus/plus_web_screen.dart';
 
 const calendarMovieColor = Color(0xFFF2A93B);
 const calendarReadyColor = Color(0xFF5BC46A);
@@ -170,7 +172,8 @@ class CalendarArt extends StatelessWidget {
             ? fallback
             : BoundedNetworkImage(
                 imageUrl: url!,
-                fit: BoxFit.cover,
+                // Lenny: a channel logo is shown whole, not cropped.
+                fit: url!.endsWith(calendarLogoMark) ? BoxFit.contain : BoxFit.cover,
                 errorBuilder: (_, _, _) => fallback,
               ),
       ),
@@ -439,6 +442,7 @@ void calendarOpenSeries(BuildContext context, CalendarEntry e) {
 
 bool calendarCanOpen(CalendarEntry e) =>
     e.key.startsWith('lenny-follow:') ||
+    e.key.startsWith('lenny-reminder:') ||
     (e.itemId == null && PlusCalendar.savedUrls.containsKey(e.tmdbId)) ||
     e.itemId != null ||
     e.episodeId != null ||
@@ -447,6 +451,21 @@ bool calendarCanOpen(CalendarEntry e) =>
 /// Lenny: a followed actor's upcoming title opens Lenny's page for it, with
 /// the trailer and Save.
 bool _openLennyFollowed(BuildContext context, CalendarEntry e) {
+  // A live TV reminder opens its channel (or the website it was saved from).
+  if (e.key.startsWith('lenny-reminder:')) {
+    final id = e.key.substring('lenny-reminder:'.length);
+    unawaited(() async {
+      final r = (await PlusRecorder.instance.reminders()).where((r) => r.id == id).firstOrNull;
+      if (r == null || !context.mounted) return;
+      final web = r.webUrl;
+      if (web != null) {
+        await PlusWebScreen.open(context, url: web, title: r.channelName, liveChannel: true);
+      } else {
+        await GoRouter.of(context).push(Destinations.liveTvChannel(r.channelId));
+      }
+    }());
+    return true;
+  }
   // A saved show's episode opens that saved show's own page.
   final savedUrl = e.itemId == null && e.tmdbId != null
       ? PlusCalendar.savedUrls[e.tmdbId]

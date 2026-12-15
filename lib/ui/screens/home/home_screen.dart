@@ -7111,6 +7111,19 @@ class _ContentRowsState extends State<_ContentRows>
       right: 8,
       child: IgnorePointer(child: LennyGlassTag(text: text)),
     );
+    // Lenny: part-watched, so how long is left ("42m left", "1h 12m
+    // left"), in place of the old watched tick.
+    final userData = item.rawData['UserData'] as Map?;
+    final position = (userData?['PlaybackPositionTicks'] as num?)?.toInt() ?? 0;
+    final runtime = (item.rawData['RunTimeTicks'] as num?)?.toInt() ?? 0;
+    if (position > 0 && runtime > position && userData?['Played'] != true) {
+      final minutes = ((runtime - position) / 600000000).ceil();
+      if (minutes > 0) {
+        final h = minutes ~/ 60, m = minutes % 60;
+        final left = h == 0 ? '${m}m' : (m == 0 ? '${h}h' : '${h}h ${m}m');
+        return [pill('$left left')];
+      }
+    }
     // Lenny: a followed actor's title, "In cinemas Fri" or "Out today".
     final followTag = item.rawData['LennyFollowTag'] as String?;
     if (followTag != null) return [pill(followTag)];

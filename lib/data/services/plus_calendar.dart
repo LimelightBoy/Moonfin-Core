@@ -11,6 +11,7 @@ import 'package:server_plex/server_plex.dart';
 import '../../preference/user_preferences.dart';
 import '../models/calendar_entry.dart';
 import 'plus_notify.dart';
+import 'plus_recorder.dart';
 import 'plus_saved.dart';
 import 'plus_tmdb.dart';
 
@@ -31,9 +32,11 @@ class PlusCalendar {
     required DateTime end,
   }) async {
     final plex = plusPlex(client);
-    if (!PlusTmdb.instance.hasKey) return const [];
+    // Lenny: your live TV reminders, on their day and time.
+    final reminders = await _forReminders(start, end);
+    if (!PlusTmdb.instance.hasKey) return reminders;
     // Lenny: what the actors you follow have coming out.
-    final followed = _forFollowed(start, end);
+    final followed = _forFollowed(start, end).then((f) => [...f, ...reminders]);
     if (plex == null) return followed;
     final shows = [
       for (final m in await plex.plus.library())
@@ -211,6 +214,33 @@ class PlusCalendar {
       if (parts.length == 2) ids[parts[0]] = parts[1];
     }
     return ids;
+  }
+
+  /// Lenny: live TV reminders as calendar entries, "8:00pm · Match of the
+  /// Day · BBC One". Their key carries the reminder's id, so pressing one
+  /// opens its channel.
+  Future<List<CalendarEntry>> _forReminders(DateTime start, DateTime end) async {
+    try {
+      return [
+        for (final r in await PlusRecorder.instance.reminders())
+          if (!r.start.isBefore(start) && r.start.isBefore(end))
+            CalendarEntry(
+              key: 'lenny-reminder:${r.id}',
+              kind: CalendarEntryKind.episode,
+              release: CalendarRelease.airing,
+              date: r.start,
+              hasTime: true,
+              title: r.title,
+              episodeTitle: 'Reminder · ${r.channelName}',
+              network: r.channelName,
+              // The channel's logo, shown whole (the calendar fits pictures
+              // marked this way instead of cropping them).
+              stillUrl: r.logo == null ? null : '${r.logo}$calendarLogoMark',
+            ),
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Lenny: which saved title each saved show's TMDB number belongs to, so
@@ -427,6 +457,10 @@ class PlusCalendar {
 
 /// Sends a push alert to the ntfy topic the phone is subscribed to. [at]
 /// holds it back until then, up to three days ahead.
+/// Lenny: added to a picture's address to say it's a logo, to be shown whole
+/// on a dark tile rather than cropped to fill.
+const calendarLogoMark = '#lenny-logo';
+
 Future<bool> sendNtfy(
   String topic, {
   required String title,
