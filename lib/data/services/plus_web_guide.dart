@@ -238,6 +238,7 @@ Map<String, Object> _pick(Map<String, Object> job) {
           }
         }
       }
+    }
     if (name == null) continue;
     kept['${c['url']}'] = {'name': name, 'progs': all[name]};
   }

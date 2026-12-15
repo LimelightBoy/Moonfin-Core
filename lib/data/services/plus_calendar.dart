@@ -455,12 +455,12 @@ class PlusCalendar {
   }
 }
 
-/// Sends a push alert to the ntfy topic the phone is subscribed to. [at]
-/// holds it back until then, up to three days ahead.
 /// Lenny: added to a picture's address to say it's a logo, to be shown whole
 /// on a dark tile rather than cropped to fill.
 const calendarLogoMark = '#lenny-logo';
 
+/// Sends a push alert to the ntfy topic the phone is subscribed to. [at]
+/// holds it back until then, up to three days ahead.
 Future<bool> sendNtfy(
   String topic, {
   required String title,
