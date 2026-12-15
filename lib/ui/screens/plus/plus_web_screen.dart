@@ -983,7 +983,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     String? poster;
     try {
       final r = await web?.evaluateJavascript(
-        source: '''
+        source: r'''
 (function(){
   function m(n){var e=document.querySelector('meta[property="'+n+'"],meta[name="'+n+'"]');return e?e.content:'';}
   var t=m('og:title')||document.title||'';
@@ -1006,14 +1006,38 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     if(r.width>500) sc-=8;
     if(sc>bestScore){bestScore=sc;best=im.currentSrc||im.src;}
   });
-  return JSON.stringify({t:t,i:i,d:document.title||'',h:h?h.innerText:'',l:best});
+  // Lenny: the best guess at the channel's (or title's) own name, for pages
+  // whose title is just the website's name ("TV · watched"). Parts naming
+  // the site, or plain words like "Live TV", are skipped; then the heading,
+  // the logo's label, the rest of the title, and the address's last part.
+  var site=key(location.hostname.replace(/^www\./,'').split('.')[0]);
+  function ok(s){var k=key(s);return k.length>=2&&(!site||(k.indexOf(site)<0&&site.indexOf(k)<0));}
+  var cands=[];
+  if(h&&h.innerText) cands.push(h.innerText.trim());
+  var logoEl=best?document.querySelector('img[src="'+best.replace(/"/g,'\\"')+'"]'):null;
+  if(logoEl&&logoEl.alt) cands.push(logoEl.alt.replace(/\blogo\b/i,'').trim());
+  (t+' | '+(document.title||'')).split(/\s*[|\u00b7\u2013\u2014:]\s*|\s-\s/).forEach(function(p){if(p.trim())cands.push(p.trim());});
+  var seg=location.pathname.split('/').filter(function(x){return x&&!/^\d+$/.test(x);}).pop()||'';
+  seg=decodeURIComponent(seg).replace(/\.[a-z0-9]+$/i,'').replace(/[-_+]+/g,' ').trim();
+  if(seg) cands.push(seg.length<=4?seg.toUpperCase():seg.replace(/\b\w/g,function(c){return c.toUpperCase();}));
+  var n='';for(var ci=0;ci<cands.length;ci++){if(ok(cands[ci])&&cands[ci].length<=60){n=cands[ci];break;}}
+  return JSON.stringify({t:t,i:i,d:document.title||'',h:h?h.innerText:'',l:best,n:n,site:site});
 })();
 ''',
       );
       final data = r is String ? jsonDecode(r) : r;
       if (data is Map) {
-        final t = '${data['t'] ?? ''}'.trim();
+        var t = '${data['t'] ?? ''}'.trim();
         final i = '${data['i'] ?? ''}'.trim();
+        // Lenny: a title that's only the website's name gives way to the
+        // page's own name (heading, logo label or address).
+        final guess = '${data['n'] ?? ''}'.trim();
+        final site = '${data['site'] ?? ''}';
+        String k(String v) => v.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+        final siteOnly = t.isEmpty ||
+            (site.isNotEmpty &&
+                k(t.split(RegExp(r'\s*[|·–—:]\s*|\s-\s')).first).contains(site));
+        if (guess.isNotEmpty && siteOnly) t = guess;
         if (t.isNotEmpty) title = t;
         if (i.isNotEmpty) poster = i;
         final l = '${data['l'] ?? ''}'.trim();

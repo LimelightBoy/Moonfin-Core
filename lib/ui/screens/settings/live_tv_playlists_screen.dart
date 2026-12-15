@@ -428,7 +428,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
   /// Lenny: each website live channel and the listings it uses, with a way
   /// to choose different ones ("Use guide from…").
   Future<void> _webListings(BuildContext context) async {
-    final channels = await PlusSaved.ofKind(PlusSavedKind.channel);
+    var channels = await PlusSaved.ofKind(PlusSavedKind.channel);
     await PlusWebGuide.start();
     if (!context.mounted) return;
     if (channels.isEmpty) {
@@ -449,6 +449,9 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               children: [
                 for (final c in channels)
                   ListTile(
+                    // Lenny: the remote's position shows as a light band.
+                    focusColor: Colors.white.withValues(alpha: 0.28),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     title: Text(c.title),
                     subtitle: Text(
                       PlusWebGuide.usingFor(c.url) == null
@@ -457,7 +460,56 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
-                      await _chooseListing(dialogContext, c);
+                      final what = await showDialog<String>(
+                        context: dialogContext,
+                        builder: (ctx) => SimpleDialog(
+                          title: Text(c.title),
+                          children: [
+                            for (final (id, label, icon) in const [
+                              ('rename', 'Rename', Icons.edit_rounded),
+                              ('guide', 'Use guide from…', Icons.view_list_rounded),
+                            ])
+                              ListTile(
+                                autofocus: id == 'rename',
+                                focusColor: Colors.white.withValues(alpha: 0.28),
+                                leading: Icon(icon),
+                                title: Text(label),
+                                onTap: () => Navigator.pop(ctx, id),
+                              ),
+                          ],
+                        ),
+                      );
+                      if (!dialogContext.mounted) return;
+                      if (what == 'rename') {
+                        final name = TextEditingController(text: c.title);
+                        final newName = await showDialog<String>(
+                          context: dialogContext,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Channel name'),
+                            content: TextField(
+                              controller: name,
+                              autofocus: true,
+                              textInputAction: TextInputAction.done,
+                              decoration: const InputDecoration(hintText: 'e.g. BET'),
+                              onSubmitted: (v) => Navigator.pop(ctx, v),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, name.text),
+                                child: const Text('Save'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (newName != null && newName.trim().isNotEmpty) {
+                          await PlusSaved.save(c.renamed(newName.trim()));
+                          // The new name may match listings by itself.
+                          await PlusWebGuide.refresh(force: true);
+                          channels = await PlusSaved.ofKind(PlusSavedKind.channel);
+                        }
+                      } else if (what == 'guide') {
+                        await _chooseListing(dialogContext, c);
+                      }
                       setDialog(() {});
                     },
                   ),
@@ -521,6 +573,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                   ),
                   const SizedBox(height: 8),
                   ListTile(
+                    focusColor: Colors.white.withValues(alpha: 0.28),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     leading: const Icon(Icons.auto_fix_high_rounded),
                     title: const Text('Match by name (automatic)'),
                     onTap: () => Navigator.pop(dialogContext, ''),
@@ -532,6 +586,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                             children: [
                               for (final n in hits)
                                 ListTile(
+                                  focusColor: Colors.white.withValues(alpha: 0.28),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   title: Text(n),
                                   onTap: () => Navigator.pop(dialogContext, n),
                                 ),

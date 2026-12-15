@@ -39,6 +39,18 @@ class PlusSavedTitle {
     art: art,
   );
 
+  /// Lenny: the same title under a new name.
+  PlusSavedTitle renamed(String newTitle) => PlusSavedTitle(
+    url: url,
+    title: newTitle,
+    kind: kind,
+    poster: poster,
+    service: service,
+    savedAt: savedAt,
+    year: year,
+    art: art,
+  );
+
   /// The page that plays it, or the title's name for a service.
   final String url;
   final String title;
