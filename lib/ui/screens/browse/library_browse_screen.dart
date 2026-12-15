@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import '../../widgets/offline_aware_image.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get_it/get_it.dart';
@@ -228,6 +229,8 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
 
   Future<void> _lennyLoadCollections() async {
     if (!_vm.lennyIsFilms) return;
+    // Lenny: no collection suggestions on iPhone.
+    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     // Lets your films load first; the suggestions are only extras.
     await Future<void>.delayed(const Duration(seconds: 4));
     if (!mounted) return;
