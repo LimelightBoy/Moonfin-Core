@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:server_core/server_core.dart';
 
@@ -25,6 +26,15 @@ typedef PlexUserConfigurationStore = ({
   Future<void> Function(String userId, Map<String, dynamic> json) write,
 });
 
+/// Lenny: running on an iPhone or iPad.
+final bool _phone = () {
+  try {
+    return Platform.isIOS;
+  } catch (_) {
+    return false;
+  }
+}();
+
 class PlexImageApi implements ImageApi {
   final String Function() _baseUrl;
   final String? Function() _accessToken;
@@ -40,6 +50,17 @@ class PlexImageApi implements ImageApi {
     final path = tag != null && tag.startsWith('/') ? tag : fallback;
     final token = _accessToken();
     final auth = token == null ? '' : 'X-Plex-Token=$token';
+    // Lenny: on iPhone, Plex sends smaller pictures (and never the full-size
+    // original), so they arrive quicker; the phone's screen hardly shows
+    // the difference.
+    if (_phone) {
+      if (width == null && height == null) {
+        width = 1080;
+      } else {
+        width = width == null ? null : (width * 0.7).round();
+        height = height == null ? null : (height * 0.7).round();
+      }
+    }
     if (width == null && height == null) {
       return '${_baseUrl()}$path${auth.isEmpty ? '' : '?$auth'}';
     }

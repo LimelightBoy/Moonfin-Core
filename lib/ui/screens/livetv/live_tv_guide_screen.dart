@@ -2791,6 +2791,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   void _showProgramDetails(GuideProgram program) {
     _cancelPendingVerticalMove();
     final lennyIptv = plexIptvKeyFromChannelId(program.channelId) != null;
+    // Lenny: no recording or reminders on iPhone.
+    final phone = defaultTargetPlatform == TargetPlatform.iOS;
     final pageContext = context;
     final channel = _vm.channelForId(program.channelId);
     final isFavoriteChannel = channel?.isFavorite ?? false;
@@ -2909,7 +2911,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             // Lenny: playlist channels record to the NAS, with reminders and
             // catch-up, in place of the server's own recording.
             // Plex's own free channels record to the NAS too.
-            if ((lennyIptv || plexIsCloudChannel(program.channelId)) && !isEnded)
+            if (!phone && (lennyIptv || plexIsCloudChannel(program.channelId)) && !isEnded)
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -2955,7 +2957,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                     ? const PlusRecordLabel('Cancel recording', stop: true)
                     : const PlusRecordLabel('Record'),
               ),
-            if (lennyIptv && !isEnded)
+            if (!phone && lennyIptv && !isEnded)
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -2978,7 +2980,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const PlusRecordLabel('Record series'),
               ),
-            if ((lennyIptv || program.channelId.startsWith('lennyweb:')) &&
+            if (!phone && (lennyIptv || program.channelId.startsWith('lennyweb:')) &&
                 program.startDate.isAfter(DateTime.now()))
               adaptiveDialogAction(
                 onPressed: () async {
@@ -3032,7 +3034,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const Text('Remind me'),
               ),
-            if (lennyIptv)
+            if (!phone && lennyIptv)
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
@@ -3060,7 +3062,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 child: const Text('Catch-up on or off'),
               ),
             // That airing is over. Single-episode recording no longer applies.
-            if (!isEnded && !lennyIptv)
+            if (!phone && !isEnded && !lennyIptv)
               adaptiveDialogAction(
                 autofocus: isRecordingNow,
                 focusNode: isRecordingNow ? defaultActionFocusNode : null,
@@ -3160,7 +3162,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: Text(l10n.seriesRecordingSettings),
               ),
-            if (program.isSeries && !lennyIptv)
+            if (!phone && program.isSeries && !lennyIptv)
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;

@@ -42,6 +42,9 @@ class PlusPhoneKeyboard {
   String? get nasUrl => url.value == null ? null : '${url.value}/nas';
 
   Future<void> start() async {
+    // Lenny: on an iPhone you already have a keyboard, so no "type from your
+    // phone" code or server.
+    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     if (_server != null || kIsWeb) return;
     try {
       _server = await HttpServer.bind(InternetAddress.anyIPv4, port);

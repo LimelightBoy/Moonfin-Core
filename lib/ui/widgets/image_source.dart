@@ -113,7 +113,13 @@ class ArtworkDecode {
         sourceAspectRatio > 0) {
       width = math.max(width, layoutHeight * sourceAspectRatio);
     }
-    final pixels = artworkPhysicalPixels(width * scale, devicePixelRatio);
+    // Lenny: on iPhone, pictures are decoded at 2x at most (phones are 3x),
+    // which is about half the memory and quicker to show, with little
+    // visible difference at phone sizes.
+    final ratio = defaultTargetPlatform == TargetPlatform.iOS
+        ? math.min(devicePixelRatio, 2.0)
+        : devicePixelRatio;
+    final pixels = artworkPhysicalPixels(width * scale, ratio);
     return stepUp(pixels).clamp(minWidth, maxWidth);
   }
 

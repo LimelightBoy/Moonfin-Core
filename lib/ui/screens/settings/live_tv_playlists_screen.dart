@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../data/services/plus_plex.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -43,6 +44,9 @@ import '../../../data/services/plus_saved.dart';
 
 /// Lenny's own settings: Live TV playlists, games, library scans, phone
 /// alerts, phone typing and the sync between TVs.
+/// Lenny: running on an iPhone or iPad.
+bool get _iPhone => defaultTargetPlatform == TargetPlatform.iOS;
+
 class LiveTvPlaylistsScreen extends StatefulWidget {
   const LiveTvPlaylistsScreen({super.key});
 
@@ -782,6 +786,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               ),
               onTap: () => _webListings(context),
             ),
+            // Lenny: set up from the TV, which writes the NAS files.
+            if (!_iPhone)
             ListTile(
               leading: const Icon(Icons.notifications_active_rounded),
               title: const Text('Phone alerts for new episodes'),
@@ -1174,6 +1180,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               subtitle: const Text('Any M3U link, with an optional TV guide'),
               onTap: _add,
             ),
+            if (!_iPhone)
             ListTile(
               leading: const Icon(Icons.qr_code_2),
               title: const Text('Add a playlist from your phone'),
@@ -1205,7 +1212,9 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 );
               },
             ),
-            _header('Recordings'),
+            // Lenny: recording and reminders are TV-only.
+            if (!_iPhone) _header('Recordings'),
+            if (!_iPhone)
             ListTile(
               leading: const Icon(Icons.fiber_manual_record, color: Color(0xFFFF3B3B)),
               title: const Text('Recordings, planner and NAS'),
@@ -1308,7 +1317,8 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Send a test alert'),
               onTap: _testNtfy,
             ),
-            _header('Type from your phone'),
+            if (!_iPhone) _header('Type from your phone'),
+            if (!_iPhone)
             ValueListenableBuilder<String?>(
               valueListenable: PlusPhoneKeyboard.instance.url,
               builder: (context, url, _) => ListTile(
