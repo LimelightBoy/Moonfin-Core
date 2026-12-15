@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../data/services/plus_plex.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_plex/server_plex.dart';
@@ -494,13 +495,29 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               height: 440,
               child: Column(
                 children: [
-                  TextField(
-                    controller: search,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded),
-                      hintText: 'Type a channel name, e.g. CBS',
+                  // Lenny: Down (or OK/Done on the keyboard) leaves the box for
+                  // the list, so the remote can pick a result.
+                  Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (node, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                        FocusScope.of(dialogContext).nextFocus();
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: TextField(
+                      controller: search,
+                      textInputAction: TextInputAction.done,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded),
+                        hintText: 'Type a channel name, e.g. CBS',
+                      ),
+                      onChanged: (_) => setDialog(() {}),
+                      onSubmitted: (_) => FocusScope.of(dialogContext).nextFocus(),
                     ),
-                    onChanged: (_) => setDialog(() {}),
                   ),
                   const SizedBox(height: 8),
                   ListTile(
