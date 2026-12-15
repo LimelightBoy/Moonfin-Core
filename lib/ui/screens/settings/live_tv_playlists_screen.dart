@@ -914,8 +914,10 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
             _header('Home rows'),
             for (final (pref, title, note) in [
               (UserPreferences.plusRowTop10, 'Top 10 in Lenny', 'Your most watched films and shows'),
-              (UserPreferences.plusRowClassics, 'Free classics', 'Public-domain films from the Internet Archive'),
-              (UserPreferences.plusRowYouTube, 'Free films on YouTube', "Full films from studios' own channels"),
+              if (!_iPhone)
+                (UserPreferences.plusRowClassics, 'Free classics', 'Public-domain films from the Internet Archive'),
+              if (!_iPhone)
+                (UserPreferences.plusRowYouTube, 'Free films on YouTube', "Full films from studios' own channels"),
             ])
               SwitchListTile(
                 title: Text(title),

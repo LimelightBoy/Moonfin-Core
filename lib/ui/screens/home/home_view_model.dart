@@ -2127,8 +2127,11 @@ class HomeViewModel extends ChangeNotifier {
         Future<void>.delayed(const Duration(seconds: 20), () async {
           await PlusOutsideRows.refresh(
             client,
-            classics: _prefs.get(UserPreferences.plusRowClassics),
-            youTube: _prefs.get(UserPreferences.plusRowYouTube),
+            // Lenny: not even fetched on iPhone, where they're not shown.
+            classics: defaultTargetPlatform != TargetPlatform.iOS &&
+                _prefs.get(UserPreferences.plusRowClassics),
+            youTube: defaultTargetPlatform != TargetPlatform.iOS &&
+                _prefs.get(UserPreferences.plusRowYouTube),
           );
           // The first time, show them as soon as they're in.
           final now = await PlusOutsideRows.load();
@@ -2211,6 +2214,9 @@ class HomeViewModel extends ChangeNotifier {
           totalCount: topItems.length,
         ),
       for (final row in outside.before)
+        // Lenny: no free-film rows (Internet Archive, YouTube) on iPhone.
+        if (!(defaultTargetPlatform == TargetPlatform.iOS &&
+            (row.id == 'lennyClassics' || row.id.startsWith('lennyYouTube'))))
         HomeRow(
           id: row.id,
           title: row.title,
@@ -2221,6 +2227,9 @@ class HomeViewModel extends ChangeNotifier {
     ];
     final after = <HomeRow>[
       for (final row in outside.after)
+        // Lenny: no free-film rows (Internet Archive, YouTube) on iPhone.
+        if (!(defaultTargetPlatform == TargetPlatform.iOS &&
+            (row.id == 'lennyClassics' || row.id.startsWith('lennyYouTube'))))
         HomeRow(
           id: row.id,
           title: row.title,
