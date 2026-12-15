@@ -948,6 +948,11 @@ class UserPreferences extends ChangeNotifier {
     if (identical(pref, watchedIndicatorBehavior)) {
       return WatchedIndicatorBehavior.never as T;
     }
+    // Lenny: no featured-films banner at the top of Home on iPhone and iPad.
+    if (identical(pref, mediaBarEnabled) &&
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      return false as T;
+    }
     if (_isScopedPreference(pref)) {
       final scoped = _scopedPreference(pref);
       if (scoped != null && _store.containsKey(scoped.key)) {
