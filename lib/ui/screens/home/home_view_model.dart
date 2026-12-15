@@ -2146,6 +2146,9 @@ class HomeViewModel extends ChangeNotifier {
     };
     final topItems = await top;
     final before = <HomeRow>[
+      // Lenny: not on iPhone, where the services' own apps are on the home
+      // screen anyway.
+      if (defaultTargetPlatform != TargetPlatform.iOS)
       HomeRow(
         id: 'lennyServices',
         title: hub ? 'Your services' : 'Your apps & sites',
