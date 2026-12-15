@@ -148,7 +148,9 @@ jobs:
   # fail on a runner without a new enough Xcode without holding up Android.
   ios:
     needs: android
-    runs-on: macos-26
+    # Lenny: the Intel Macs. GitHub's Apple-chip Macs are short of capacity
+    # and kept turning the job away; this one has the same Xcode 26.6.
+    runs-on: macos-26-intel
     continue-on-error: true
     timeout-minutes: 90
     steps:
