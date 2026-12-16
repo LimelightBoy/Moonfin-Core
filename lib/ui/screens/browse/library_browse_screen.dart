@@ -6,6 +6,8 @@ import '../../widgets/offline_aware_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../data/services/plus_genre_streaming.dart';
+import '../plus/plus_genre_streaming_row.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -214,6 +216,44 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   List<PlusCollection> _lennyCollections = const [];
   final _lennyCollectionsFocus = FocusNode(debugLabel: 'LennyCollections');
 
+  // Lenny: a genre page's titles on your streaming services.
+  List<PlusGenreTitle> _lennyGenreTitles = const [];
+  final _lennyGenreFocus = FocusNode(debugLabel: 'LennyGenreStreaming');
+
+  bool get _lennyShowsGenreRow {
+    if (_lennyGenreTitles.isEmpty ||
+        _vm.isGrouping ||
+        _vm.scrollDirection == LibraryScrollDirection.horizontal) {
+      return false;
+    }
+    return _lennyGenreShown.isNotEmpty;
+  }
+
+  /// The streaming titles, less any already in your library here.
+  List<PlusGenreTitle> get _lennyGenreShown {
+    final own = {for (final i in _vm.items) i.name.toLowerCase()};
+    return [
+      for (final t in _lennyGenreTitles)
+        if (!own.contains(t.name.toLowerCase())) t,
+    ];
+  }
+
+  Future<void> _lennyLoadGenreStreaming() async {
+    final genre = widget.genreName;
+    if (genre == null || defaultTargetPlatform == TargetPlatform.iOS) return;
+    final types = widget.includeItemTypes;
+    try {
+      final titles = await PlusGenreStreaming.load(
+        genre,
+        films: types == null || types.contains('Movie'),
+        shows: types == null || types.contains('Series'),
+      );
+      if (mounted && titles.isNotEmpty) setState(() => _lennyGenreTitles = titles);
+    } catch (e) {
+      debugPrint('[Lenny] genre streaming: $e');
+    }
+  }
+
   bool get _lennyShowsCollections =>
       _lennyCollections.isNotEmpty &&
       _vm.lennyIsFilms &&
@@ -262,6 +302,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      unawaited(_lennyLoadGenreStreaming());
       if (_vm.lennyTypeKnown) {
         unawaited(_lennyLoadCollections());
       } else {
@@ -338,6 +379,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     PlusTvmazeNext.changed.removeListener(_lennyRedraw);
     PlusSaved.changed.removeListener(_lennySavedChanged);
     _lennyCollectionsFocus.dispose();
+    _lennyGenreFocus.dispose();
     if (_observedRoute != null) {
       routeLifecycleObserver.unsubscribe(this);
       _observedRoute = null;
@@ -1885,13 +1927,48 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             spacing: rowSpacing,
           ),
           slivers: [
+            if (_lennyShowsGenreRow)
+              SliverToBoxAdapter(
+                child: PlusGenreStreamingRow(
+                  titles: _lennyGenreShown,
+                  focusNode: _lennyGenreFocus,
+                  padding: gridPadding,
+                  onUp: _lennyFocusAboveRow,
+                  onFocused: (t) {
+                    _vm.setFocusedItem(
+                      AggregatedItem(
+                        id: 'lennygenre:${t.isShow}:${t.tmdbId}',
+                        serverId: 'lenny',
+                        rawData: {
+                          'Id': 'lennygenre:${t.isShow}:${t.tmdbId}',
+                          'Name': t.name,
+                          'Type': t.isShow ? 'Series' : 'Movie',
+                          'ProductionYear': ?t.year,
+                          'Overview': ?t.overview,
+                        },
+                      ),
+                    );
+                    final art = t.backdrop;
+                    if (art != null) _backgroundService.setBackgroundUrl(art);
+                  },
+                  onDown: () {
+                    if (_lennyShowsCollections) {
+                      _lennyCollectionsFocus.requestFocus();
+                    } else if (_vm.items.isNotEmpty) {
+                      getGridItemFocusNode(0).requestFocus();
+                    }
+                  },
+                ),
+              ),
             if (_lennyShowsCollections)
               SliverToBoxAdapter(
                 child: PlusCollectionsRow(
                   collections: _lennyCollections,
                   focusNode: _lennyCollectionsFocus,
                   padding: gridPadding,
-                  onUp: _lennyFocusAboveRow,
+                  onUp: () => _lennyShowsGenreRow
+                      ? _lennyGenreFocus.requestFocus()
+                      : _lennyFocusAboveRow(),
                   // Lenny: the highlighted collection's name and picture at
                   // the top, the same as a film's.
                   onFocused: (c) {
@@ -1988,6 +2065,10 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     // Lenny: the suggested collections sit between the grid and the bar.
     if (_lennyShowsCollections) {
       _lennyCollectionsFocus.requestFocus();
+      return;
+    }
+    if (_lennyShowsGenreRow) {
+      _lennyGenreFocus.requestFocus();
       return;
     }
     _lennyFocusAboveRow();
