@@ -732,10 +732,8 @@ class PlusRecorder {
   }
 
   Future<void> _fire(PlusReminder r) async {
+    // Lenny: no voiceover; the pop-up and the phone alert are enough.
     final text = _reminderText(r);
-    try {
-      await _platform.invokeMethod<void>('lennySpeak', {'text': text});
-    } catch (_) {}
     due.add(r);
     if (!r.phoneBooked) await _tellPhone(text);
   }
