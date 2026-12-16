@@ -46,6 +46,12 @@ class _AboutCategoryScreen extends StatelessWidget {
                 onTap: () => PlusUpdater.run(context),
               ),
               _TvSettingsListTile(
+                leading: const Icon(Icons.speed_rounded),
+                title: const Text('Speed check'),
+                subtitle: const Text('Times Plex, the internet and film details from this TV'),
+                onTap: () => PlusSpeedCheck.run(context),
+              ),
+              _TvSettingsListTile(
                 leading: const Icon(Icons.code),
                 title: Text(l10n.sourceCode),
                 subtitle: Text(l10n.sourceCodeUrl),
