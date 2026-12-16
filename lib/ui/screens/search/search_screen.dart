@@ -1,4 +1,3 @@
-import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
@@ -50,6 +49,9 @@ import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/sliding_pill_tabs.dart';
 import '../../widgets/skeleton/skeleton_library_grid.dart';
 import '../plus/plus_web_screen.dart';
+import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../../data/services/plus_saved.dart';
+import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_tv_search.dart';
 import '../../../data/services/plus_recorder.dart';
 
@@ -977,22 +979,33 @@ class _SearchScreenState extends State<SearchScreen>
   }
 
   /// Lenny: a title found on one of the viewer's services opens that app.
-  void _openOnService(AggregatedItem item) {
-    final service = plusStreamingServiceNamed(
-      item.rawData['PlusStreamingService'] as String?,
-    );
-    if (service == null) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    unawaited(
-      openPlusStreamingApp(service, item.name).then((result) {
-        if (result == 'missing') {
-          messenger?.showSnackBar(
-            SnackBar(
-              content: Text("${plusServiceLabel(service)} isn't installed on this TV"),
-            ),
+  /// Lenny: a website or streaming result opens its details page first,
+  /// with the buttons to watch it there.
+  void _lennyOpenDetails(AggregatedItem item) {
+    final site = item.rawData['PlusExternal'] == 'site';
+    final service = item.rawData['PlusStreamingService'] as String?;
+    final isShow = item.type == 'Series';
+    final key = site
+        ? '${item.rawData['PlusExternalId']}'
+        : PlusQuickSave.keyFor(
+            name: item.name,
+            type: isShow ? 'Series' : 'Movie',
+            service: service,
           );
-        }
-      }),
+    final poster = item.rawData['PosterPath'] ?? item.rawData['LennyPoster'];
+    unawaited(
+      PlusSavedDetailsScreen.open(
+        context,
+        key,
+        preview: PlusSavedTitle(
+          url: key,
+          title: item.name,
+          kind: isShow ? PlusSavedKind.show : PlusSavedKind.film,
+          poster: poster is String && poster.startsWith('http') ? poster : null,
+          year: item.productionYear,
+          service: service,
+        ),
+      ),
     );
   }
 
@@ -1841,16 +1854,9 @@ class _SearchScreenState extends State<SearchScreen>
               }
               return onNavKey(node, event);
             },
-      onTap: () => item.rawData['PlusExternal'] == 'site'
-          ? unawaited(
-              PlusWebScreen.open(
-                context,
-                url: '${item.rawData['PlusExternalId']}',
-                title: item.name,
-              ),
-            )
-          : item.rawData['PlusStreamingService'] != null
-          ? _openOnService(item)
+      onTap: () => item.rawData['PlusExternal'] == 'site' ||
+              item.rawData['PlusStreamingService'] != null
+          ? _lennyOpenDetails(item)
           : openPickedCopy(
         context,
         item,
