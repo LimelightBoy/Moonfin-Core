@@ -34,6 +34,9 @@ class EpgProgramCell extends StatelessWidget {
   final double progress; // 0..1
   final bool hasTimer;
   final bool hasSeriesTimer;
+
+  /// Lenny: a reminder is set for this programme (a bell by the title).
+  final bool hasReminder;
   final bool focused;
   final bool apple;
 
@@ -57,6 +60,7 @@ class EpgProgramCell extends StatelessWidget {
     required this.progress,
     required this.hasTimer,
     this.hasSeriesTimer = false,
+    this.hasReminder = false,
     required this.focused,
     required this.apple,
     this.placeholderLabel,
@@ -221,7 +225,9 @@ class EpgProgramCell extends StatelessWidget {
               // The dot and the timer marker are dropped before the title is:
               // a cell this narrow has no room for either.
               final ornaments =
-                  (apple ? 12.0 : 0.0) + (_showsRecording ? 15.0 : 0.0);
+                  (apple ? 12.0 : 0.0) +
+                  (_showsRecording ? 15.0 : 0.0) +
+                  (hasReminder ? 15.0 : 0.0);
               final showOrnaments =
                   !innerWidth.isFinite || innerWidth >= ornaments + 12;
               final wrapTitle =
@@ -247,6 +253,13 @@ class EpgProgramCell extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: _genreDot(),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            if (hasReminder && showOrnaments) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: _bell(inlineIconSize),
                               ),
                               const SizedBox(width: 6),
                             ],
@@ -335,6 +348,12 @@ class EpgProgramCell extends StatelessWidget {
     hasSeriesTimer: hasSeriesTimer,
   );
 
+  Widget _bell(double size) => Icon(
+    Icons.notifications_active_rounded,
+    size: size,
+    color: const Color(0xFFFFC94D),
+  );
+
   Widget _timerDot(double size) => LiveTvRecordingIcon(
     hasTimer: hasTimer,
     hasSeriesTimer: hasSeriesTimer,
@@ -364,6 +383,7 @@ class EpgProgramCell extends StatelessWidget {
         final marker = take(inlineIconSize);
         final gap = take(4);
         final timer = _showsRecording ? take(inlineIconSize) : 0.0;
+        final bell = hasReminder ? take(inlineIconSize + 4) : 0.0;
         final titleWidth = remaining.isFinite ? remaining : double.infinity;
 
         return Row(
@@ -382,6 +402,11 @@ class EpgProgramCell extends StatelessWidget {
               ),
             ),
             SizedBox(width: gap),
+            if (hasReminder)
+              SizedBox(
+                width: bell,
+                child: Align(alignment: Alignment.centerLeft, child: _bell(inlineIconSize)),
+              ),
             SizedBox(
               width: titleWidth,
               child: focused

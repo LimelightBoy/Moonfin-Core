@@ -88,6 +88,12 @@ const int _kWindowBarLast = _kWindowBarRecordings;
 /// Lenny: NAS recordings planned or running, for the red dots in the guide.
 final ValueNotifier<Set<String>> plusGuideRecIds = ValueNotifier(<String>{});
 
+/// Lenny: programmes with a reminder set, for the bells in the guide.
+final ValueNotifier<Set<String>> plusGuideReminderIds = ValueNotifier(<String>{});
+
+String plusGuideReminderId(String channelId, DateTime start) =>
+    '$channelId|${start.millisecondsSinceEpoch}';
+
 String plusGuideRecId(String channelId, DateTime start) =>
     PlusRecorder.recordingId(channelId, start);
 
@@ -753,6 +759,11 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           '${p['id']}',
       };
       plusGuideRecIds.value = ids;
+      try {
+        plusGuideReminderIds.value = {
+          for (final r in await PlusRecorder.instance.reminders()) r.id,
+        };
+      } catch (_) {}
       if (mounted) setState(() {});
     }());
   }
@@ -3030,7 +3041,27 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const PlusRecordLabel('Record series'),
               ),
-            if (!phone && (lennyIptv || program.channelId.startsWith('lennyweb:')) &&
+            if (!phone &&
+                plusGuideReminderIds.value.contains(
+                  plusGuideReminderId(program.channelId, program.startDate),
+                ))
+              adaptiveDialogAction(
+                onPressed: () async {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  await PlusRecorder.instance.removeReminder(
+                    plusGuideReminderId(program.channelId, program.startDate),
+                  );
+                  _lennyRecordingsChanged();
+                  if (!pageContext.mounted) return;
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    SnackBar(content: Text('Reminder for ${program.name} cancelled.')),
+                  );
+                },
+                child: const Text('Cancel reminder'),
+              )
+            else if (!phone && (lennyIptv || program.channelId.startsWith('lennyweb:')) &&
                 program.startDate.isAfter(DateTime.now()))
               adaptiveDialogAction(
                 onPressed: () async {
@@ -3073,6 +3104,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                                     : null),
                     ),
                   );
+                  _lennyRecordingsChanged();
                   if (!pageContext.mounted) return;
                   ScaffoldMessenger.of(pageContext).showSnackBar(
                     SnackBar(
@@ -3890,6 +3922,7 @@ class _GuideProgramRowState extends State<_GuideProgramRow> {
         listenable: Listenable.merge([
           widget.horizontalController,
           plusGuideRecIds,
+          plusGuideReminderIds,
         ]),
         builder: (_, _) => EpgProgramCell(
           title: program?.name ?? '',
@@ -3911,6 +3944,11 @@ class _GuideProgramRowState extends State<_GuideProgramRow> {
                     plusGuideRecId(program.channelId, program.startDate),
                   )),
           hasSeriesTimer: program?.hasSeriesTimer ?? false,
+          hasReminder:
+              program != null &&
+              plusGuideReminderIds.value.contains(
+                plusGuideReminderId(program.channelId, program.startDate),
+              ),
           focused: focused,
           apple: widget.apple,
           placeholderLabel: cell.kind == GuideCellKind.gap
