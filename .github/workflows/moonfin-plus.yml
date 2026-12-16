@@ -146,8 +146,9 @@ jobs:
   # An unsigned iPhone and iPad build, added to the same release. It needs
   # re-signing to install (Sideloadly or AltStore with an Apple ID). It may
   # fail on a runner without a new enough Xcode without holding up Android.
+  # Lenny: starts straight away, beside Android, and waits for Android's
+  # release before adding the IPA to it.
   ios:
-    needs: android
     # Lenny: the Intel Macs. GitHub's Apple-chip Macs are short of capacity
     # and kept turning the job away; this one has the same Xcode 26.6.
     runs-on: macos-26-intel
@@ -207,7 +208,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           base=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')
-          gh release upload "v${base}.${{ github.run_number }}" Lenny-iPhone.ipa --clobber
+          tag="v${base}.${{ github.run_number }}"
+          for i in $(seq 1 90); do
+            gh release view "$tag" >/dev/null 2>&1 && break
+            echo "Waiting for the Android release $tag..."
+            sleep 60
+          done
+          gh release upload "$tag" Lenny-iPhone.ipa --clobber
 
       - name: Publish the iOS failure log
         if: failure()
