@@ -2,6 +2,7 @@ import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +50,8 @@ import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/sliding_pill_tabs.dart';
 import '../../widgets/skeleton/skeleton_library_grid.dart';
 import '../plus/plus_web_screen.dart';
+import '../../../data/services/plus_tv_search.dart';
+import '../../../data/services/plus_recorder.dart';
 
 class SearchScreen extends StatefulWidget {
   final String? initialQuery;
@@ -88,6 +91,13 @@ class _SearchScreenState extends State<SearchScreen>
   // and keys go by this rather than the row's position, so a row that arrives
   // late doesn't take focus or scroll position from the rows below it.
   List<String> _allRowIds = const [];
+
+  // Lenny: channels and TV guide programmes matching the search.
+  List<PlusTvHit> _tvChannels = const [];
+  List<PlusTvHit> _tvProgrammes = const [];
+  String _tvQuery = '';
+  Timer? _tvTimer;
+  int _tvGeneration = 0;
   // The results tab pill is a single focus stop.
   final _tabsFocusNode = FocusNode(debugLabel: 'search_tabs');
   // Vertical focus model: search field, then the tabs pill. Rebuilt each build.
@@ -141,6 +151,7 @@ class _SearchScreenState extends State<SearchScreen>
           : null,
     );
     _vm.addListener(_onViewModelChanged);
+    _vm.addListener(_lennyTvQueryChanged);
     _initSeerr();
 
     if (widget.initialQuery != null && widget.initialQuery!.isNotEmpty) {
@@ -379,12 +390,131 @@ class _SearchScreenState extends State<SearchScreen>
       GetIt.instance<UserPreferences>().get(UserPreferences.kidsModeEnabled)
       ? const []
       : _vm.smartResults.seerr;
+  bool get _hasTv => _tvChannels.isNotEmpty || _tvProgrammes.isNotEmpty;
+
+  /// Lenny: looks through channels and the guide as the search changes.
+  void _lennyTvQueryChanged() {
+    final q = _vm.query.trim();
+    if (q == _tvQuery) return;
+    _tvQuery = q;
+    _tvTimer?.cancel();
+    final generation = ++_tvGeneration;
+    if (q.length < 2) {
+      if (_hasTv && mounted) {
+        setState(() {
+          _tvChannels = const [];
+          _tvProgrammes = const [];
+        });
+      }
+      return;
+    }
+    _tvTimer = Timer(const Duration(milliseconds: 300), () async {
+      final found = await PlusTvSearch.search(q);
+      if (!mounted || generation != _tvGeneration) return;
+      setState(() {
+        _tvChannels = found.channels;
+        _tvProgrammes = found.programmes;
+      });
+    });
+  }
+
+  String _lennyWhen(PlusTvHit hit) {
+    if (hit.onNow) {
+      final left = hit.end!.difference(DateTime.now()).inMinutes + 1;
+      return 'On now · ${hit.channelName} · ${left >= 60 ? '${left ~/ 60}h ${left % 60}m' : '${left}m'} left';
+    }
+    final s = hit.start!.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(s.year, s.month, s.day).difference(today).inDays;
+    final h = s.hour % 12 == 0 ? 12 : s.hour % 12;
+    final time = '$h:${s.minute.toString().padLeft(2, '0')}${s.hour < 12 ? 'am' : 'pm'}';
+    final when = day == 0 ? time : (day == 1 ? 'Tomorrow $time' : time);
+    return '$when · ${hit.channelName}';
+  }
+
+  Future<void> _lennyPlayChannel(PlusTvHit hit) async {
+    final web = hit.webUrl;
+    if (web != null) {
+      await PlusWebScreen.open(context, url: web, title: hit.channelName, liveChannel: true);
+      return;
+    }
+    await context.push(Destinations.liveTvChannel(hit.channelId));
+  }
+
+  Future<void> _lennyOpenHit(PlusTvHit hit) async {
+    if (!hit.isProgramme || hit.onNow) {
+      await _lennyPlayChannel(hit);
+      return;
+    }
+    final phone = defaultTargetPlatform == TargetPlatform.iOS;
+    final canRecord = !phone && hit.webUrl == null;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hit.title),
+        content: Text(_lennyWhen(hit)),
+        actions: [
+          if (canRecord)
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialogContext).pop('record'),
+              child: const Text('Record'),
+            ),
+          if (!phone)
+            TextButton(
+              autofocus: !canRecord,
+              onPressed: () => Navigator.of(dialogContext).pop('remind'),
+              child: const Text('Remind me'),
+            ),
+          TextButton(
+            autofocus: phone,
+            onPressed: () => Navigator.of(dialogContext).pop('watch'),
+            child: const Text('Watch the channel now'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void tell(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    switch (choice) {
+      case 'watch':
+        await _lennyPlayChannel(hit);
+      case 'record':
+        final problem = await PlusRecorder.instance.record(
+          channelId: hit.channelId,
+          channelName: hit.channelName,
+          title: hit.title,
+          start: hit.start!,
+          end: hit.end!,
+        );
+        tell(problem ?? '${hit.title} will be recorded to your NAS.');
+      case 'remind':
+        await PlusRecorder.instance.addReminder(
+          PlusReminder(
+            id: '${hit.channelId}|${hit.start!.millisecondsSinceEpoch}',
+            title: hit.title,
+            channelName: hit.channelName,
+            channelId: hit.channelId,
+            start: hit.start!,
+            leadMinutes: 5,
+            webUrl: hit.webUrl,
+            logo: hit.logo,
+          ),
+        );
+        tell("Lenny will remind you 5 minutes before ${hit.title} starts.");
+    }
+  }
+
   bool get _hasSmart =>
       _vm.smartResults.items.isNotEmpty || _smartSeerr.isNotEmpty;
 
   int get _tabCount {
     final hasContent =
-        _vm.results.isNotEmpty || _hasSeerr || _hasGames || _hasSmart;
+        _vm.results.isNotEmpty || _hasSeerr || _hasGames || _hasSmart || _hasTv;
     return hasContent ? _leadingTabCount + 1 + _vm.results.length : 0;
   }
 
@@ -612,6 +742,8 @@ class _SearchScreenState extends State<SearchScreen>
     pageRouteLifecycleObserver.unsubscribe(this);
     widget.remoteSearch?.close();
     _vm.removeListener(_onViewModelChanged);
+    _vm.removeListener(_lennyTvQueryChanged);
+    _tvTimer?.cancel();
     _searchController.removeListener(_onSearchTextChanged);
     _voiceFocus.removeListener(_onFocusChanged);
     _searchFocus.removeListener(_onFocusChanged);
@@ -1149,7 +1281,7 @@ class _SearchScreenState extends State<SearchScreen>
         }
         return _buildResults();
       case SearchState.ready
-          when _vm.results.isEmpty && _vm.seerrResults.isEmpty && !_hasSmart:
+          when _vm.results.isEmpty && _vm.seerrResults.isEmpty && !_hasSmart && !_hasTv:
         return Center(
           child: Text(
             AppLocalizations.of(context).noResultsForQuery(_vm.query),
@@ -1197,7 +1329,9 @@ class _SearchScreenState extends State<SearchScreen>
         _vm.seerrResults.length +
         _vm.gameResults.length +
         _vm.smartResults.items.length +
-        _smartSeerr.length;
+        _smartSeerr.length +
+        _tvChannels.length +
+        _tvProgrammes.length;
     final labels = <String>[
       if (_hasSeerr) '$seerrLabel: ${_vm.seerrResults.length}',
       if (_hasGames) '${l10n.games}: ${_vm.gameResults.length}',
@@ -1385,6 +1519,8 @@ class _SearchScreenState extends State<SearchScreen>
       if (smartItems.isNotEmpty) 'smart',
       if (smartSeerr.isNotEmpty) 'smart_seerr',
       for (final g in groups) g.itemTypes.first,
+      if (_tvChannels.isNotEmpty) 'lenny_channels',
+      if (_tvProgrammes.isNotEmpty) 'lenny_tv',
       if (hasSeerr) 'seerr',
       if (hasGames) 'games',
     ];
@@ -1394,6 +1530,8 @@ class _SearchScreenState extends State<SearchScreen>
       if (smartItems.isNotEmpty) smartItems.length,
       if (smartSeerr.isNotEmpty) smartSeerr.length,
       for (final g in groups) g.items.length,
+      if (_tvChannels.isNotEmpty) _tvChannels.length,
+      if (_tvProgrammes.isNotEmpty) _tvProgrammes.length,
       if (hasSeerr) _vm.seerrResults.length,
       if (hasGames) _vm.gameResults.length,
     ];
@@ -1477,6 +1615,39 @@ class _SearchScreenState extends State<SearchScreen>
                 rowLens,
                 focusColor,
                 cardFocusExpansion,
+              ),
+          ],
+        ),
+      );
+    }
+    // Lenny: your channels, then what's on TV.
+    for (final (id, title, hits) in [
+      ('lenny_channels', 'Channels', _tvChannels),
+      ('lenny_tv', 'On TV', _tvProgrammes),
+    ]) {
+      if (hits.isEmpty) continue;
+      final row = rows.length;
+      assert(_allRowIds[row] == id);
+      const cardWidth = 180.0;
+      rows.add(
+        LibraryRow(
+          key: _allRowKey(row),
+          title: title,
+          rowHeight: cardWidth / (16 / 9) + 64,
+          children: [
+            for (var c = 0; c < hits.length; c++)
+              MediaCard(
+                title: hits[c].title,
+                subtitle: hits[c].isProgramme ? _lennyWhen(hits[c]) : null,
+                imageUrl: hits[c].logo,
+                width: cardWidth,
+                aspectRatio: 16 / 9,
+                itemType: 'TvChannel',
+                focusColor: focusColor,
+                cardFocusExpansion: cardFocusExpansion,
+                focusNode: _allCardNode(row, c),
+                onKeyEvent: (node, event) => _onAllCardKey(row, c, rowLens, event),
+                onTap: () => unawaited(_lennyOpenHit(hits[c])),
               ),
           ],
         ),

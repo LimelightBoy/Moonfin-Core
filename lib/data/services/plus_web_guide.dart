@@ -59,6 +59,9 @@ class PlusWebGuide {
     ];
   }
 
+  /// Every saved website channel's programmes, by address.
+  static Map<String, List<(DateTime, DateTime, String, String)>> get all => _byUrl;
+
   /// The listings a saved channel is using, if any.
   static String? usingFor(String channelUrl) => _usedName[channelUrl];
 
