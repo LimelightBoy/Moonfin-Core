@@ -1283,7 +1283,8 @@ class LibraryBrowseViewModel extends ChangeNotifier {
     if (startIndex == 0) {
       // Lenny: films and shows saved from websites and streaming services
       // sit in the library among the Plex titles, in the same order.
-      final saved = await _lennySavedItems();
+      // A copy: the loader hands back a fixed empty list when it has none.
+      final saved = [...await _lennySavedItems()];
       if (generation != _listGeneration) return;
       saved.sort(_lennyCompare);
       _lennyWaiting = saved;
