@@ -1,6 +1,7 @@
 import '../../../data/services/plus_plex.dart';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../../../data/services/plus_recorder.dart';
+import '../playback/plus_direct_player_screen.dart';
 import '../../widgets/plus/plus_live_window.dart';
 import '../../widgets/plus/plus_loading_splash.dart';
 import 'dart:async';
@@ -225,6 +226,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   bool _lennyRecBusy = false;
   // Lenny: the About panel with the programme's synopsis.
   final _tvAboutFocus = FocusNode(debugLabel: 'LiveTvAbout');
+  final _tvFromStartFocus = FocusNode(debugLabel: 'LiveTvFromStart');
   ({String name, DateTime start})? _lennyNext;
   bool _lennyAboutOpen = false;
   final _tvBitrateFocus = FocusNode(debugLabel: 'LiveTvBitrate');
@@ -308,6 +310,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvRecordFocus.addListener(_onControlFocusChanged);
     _tvNasRecordFocus.addListener(_onControlFocusChanged);
     _tvAboutFocus.addListener(_onControlFocusChanged);
+    _tvFromStartFocus.addListener(_onControlFocusChanged);
     _tvBitrateFocus.addListener(_onControlFocusChanged);
     _tvFavoriteFocus.addListener(_onControlFocusChanged);
     _tvPlaybackInfoFocus.addListener(_onControlFocusChanged);
@@ -405,6 +408,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvNasRecordFocus.dispose();
     _tvAboutFocus.removeListener(_onControlFocusChanged);
     _tvAboutFocus.dispose();
+    _tvFromStartFocus.removeListener(_onControlFocusChanged);
+    _tvFromStartFocus.dispose();
     // Leaving the player ends a recording started here, keeping what's on
     // the NAS so far.
     if (_lennyRecId case final id?) unawaited(PlusRecorder.instance.cancel(id));
@@ -1020,6 +1025,51 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     }
   }
 
+  /// Lenny: plays the programme that's on from its start, from a recording
+  /// of it or the channel's catch-up on the NAS, in place of the live channel.
+  Future<void> _lennyWatchFromStart() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void tell(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    final program = _currentProgram;
+    final channel = _currentChannel;
+    if (program == null) {
+      tell("Lenny doesn't know when this programme started.");
+      return;
+    }
+    final url = await PlusRecorder.instance.fromStartUrl(channel.id, program.startDate);
+    if (!mounted) return;
+    if (url == null) {
+      final catchup = await PlusRecorder.instance.hasCatchup(channel.id);
+      if (!mounted) return;
+      tell(catchup
+          ? "Catch-up doesn't go back to the start of this one."
+          : 'To watch from the start, turn catch-up on for this channel in the guide (press OK on a programme, then Catch-up on or off).');
+      return;
+    }
+    if (_leavingPlayer || _isStopping) return;
+    _leavingPlayer = true;
+    try {
+      _isStopping = true;
+      await _manager.stop(userInitiated: false);
+      await PlusRecorder.instance.stopWatching();
+      await _releasePlayerDisplayMode();
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      nav.pop();
+      unawaited(
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => PlusDirectPlayerScreen(url: url, title: program.name),
+          ),
+        ),
+      );
+    } finally {
+      _leavingPlayer = false;
+    }
+  }
+
   /// Lenny: starts recording the channel to the NAS recordings folder, or
   /// stops the recording that's running and keeps what was recorded.
   Future<void> _lennyToggleNasRecord() async {
@@ -1522,7 +1572,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_canRewind) ...[_tvSkipForwardFocus, _tvJumpToLiveFocus],
     _tvChannelsFocus,
     _tvGuideFocus,
-    if (_lennyTvButtons) ...[_tvSplitFocus, _tvNasRecordFocus, _tvAboutFocus],
+    if (_lennyTvButtons) ...[_tvSplitFocus, _tvNasRecordFocus, _tvFromStartFocus, _tvAboutFocus],
     if (_streamsOfType('Audio').length > 1) _tvAudioFocus,
     if (_hasSubtitleChoices) _tvSubtitleFocus,
     _tvBitrateFocus,
@@ -3033,6 +3083,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                   ? 'Record to your NAS'
                   : 'Stop recording',
               onPressed: () => unawaited(_lennyToggleNasRecord()),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            _buildOverlayControlButton(
+              focusNode: _tvFromStartFocus,
+              icon: Icons.restart_alt_rounded,
+              tooltip: 'Watch from the start',
+              onPressed: () => unawaited(_lennyWatchFromStart()),
             ),
             const SizedBox(width: AppSpacing.spaceSm),
             _buildOverlayControlButton(

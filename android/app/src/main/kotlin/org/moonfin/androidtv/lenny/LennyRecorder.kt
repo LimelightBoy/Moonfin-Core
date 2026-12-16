@@ -422,6 +422,107 @@ object LennyRecorder {
         return "http://127.0.0.1:$port/nas?path=${java.net.URLEncoder.encode(relative, "UTF-8")}"
     }
 
+    /**
+     * Lenny: the address that plays a channel "from the start": the catch-up
+     * hours in [folder] from [fromMs] onwards, or one recording at [path]
+     * that may still be growing. Played as one long stream that follows the
+     * live end, so a programme that's still on carries on to now.
+     */
+    fun fromUrl(nas: LennyNas, folder: String?, path: String?, fromMs: Long): String {
+        val port = ensureServer()
+        prefs().edit().putString("nas", nas.toJson().toString()).apply()
+        val enc = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
+        return if (path != null) {
+            "http://127.0.0.1:$port/from?path=${enc(path)}"
+        } else {
+            "http://127.0.0.1:$port/from?folder=${enc(folder ?: "")}&t=$fromMs"
+        }
+    }
+
+    private fun serveFrom(out: OutputStream, target: String) {
+        val params = target.substringAfter('?', "").split('&').associate {
+            it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+        }
+        val nas = LennyNas.fromJson(try { JSONObject(prefs().getString("nas", "{}") ?: "{}") } catch (_: Throwable) { null })
+        val single = params["path"]
+        val folder = params["folder"]?.trim('/')
+        if (nas == null || (single == null && folder.isNullOrEmpty()) ||
+            (single ?: "").contains("..") || (folder ?: "").contains("..")
+        ) {
+            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
+        }
+        val hourMs = 3_600_000L
+        val names = SimpleDateFormat("yyyy-MM-dd HH", Locale.UK)
+        fun hourFile(h: Long) = LennySmb.file(nas, "$folder/${names.format(Date(h * hourMs))}00.ts")
+        var file: SmbFile
+        var hour = 0L
+        var pos = 0L
+        if (single != null) {
+            file = LennySmb.file(nas, single)
+            if (!file.exists()) {
+                out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
+            }
+        } else {
+            // A minute early, so the start isn't missed.
+            val from = (params["t"]?.toLongOrNull() ?: 0L) - 60_000L
+            hour = from / hourMs
+            val nowHour = System.currentTimeMillis() / hourMs
+            file = hourFile(hour)
+            while (!file.exists() && hour < nowHour) {
+                hour++
+                file = hourFile(hour)
+            }
+            if (!file.exists()) {
+                out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
+            }
+            val into = from - hour * hourMs
+            if (into > 0) {
+                val size = file.length()
+                val span = if (hour < nowHour) hourMs else maxOf(1L, System.currentTimeMillis() - hour * hourMs)
+                pos = (size.toDouble() * minOf(1.0, into.toDouble() / span)).toLong()
+                pos -= pos % 188
+            }
+        }
+        out.write(
+            "HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n"
+                .toByteArray(),
+        )
+        val buf = ByteArray(256 * 1024)
+        var idle = 0
+        while (true) {
+            var got = 0
+            val raf = SmbRandomAccessFile(file, "r")
+            try {
+                raf.seek(pos)
+                while (true) {
+                    val n = raf.read(buf, 0, buf.size)
+                    if (n <= 0) break
+                    out.write(buf, 0, n) // Throws once the player has gone.
+                    pos += n
+                    got += n
+                }
+            } finally {
+                try { raf.close() } catch (_: Throwable) {}
+            }
+            out.flush()
+            if (got > 0) idle = 0
+            // The next hour's file, once this one is finished.
+            if (single == null && hour < System.currentTimeMillis() / hourMs) {
+                val next = hourFile(hour + 1)
+                if (next.exists()) {
+                    hour++
+                    file = next
+                    pos = 0
+                    continue
+                }
+            }
+            idle++
+            // Nothing new for a minute: the recording has stopped.
+            if (idle > 60) return
+            Thread.sleep(1000)
+        }
+    }
+
     private fun serve(socket: Socket) {
         socket.use { sock ->
             try {
@@ -438,6 +539,7 @@ object LennyRecorder {
                 when {
                     target.startsWith("/t/") -> serveLocal(out, target.removePrefix("/t/"), range)
                     target.startsWith("/nas") -> serveNas(out, target, range)
+                    target.startsWith("/from") -> serveFrom(out, target)
                     else -> out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray())
                 }
                 out.flush()

@@ -1,6 +1,7 @@
 import 'package:server_plex/server_plex.dart'
     show plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../plus/plus_web_screen.dart';
+import '../playback/plus_direct_player_screen.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_fix_guide_dialog.dart';
 import 'dart:async';
@@ -2670,6 +2671,14 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             _watchChannel(channelId);
         }
       },
+      onProgramHeld: _lennyPhone
+          ? null
+          : (cell) {
+              final program = cell.program;
+              if (cell.kind == GuideCellKind.program && program != null) {
+                unawaited(_lennyWatchFromStart(program));
+              }
+            },
       onTopEdge: rowIndex == 0 ? _focusWindowBarFromGrid : null,
       onProgramFocused: (cell, _, _) {
         _channelRailFocused.value = false;
@@ -2786,6 +2795,36 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       );
     }
     if (restoredIndex >= 0) _focusChannelRow(restoredIndex);
+  }
+
+  bool get _lennyPhone => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Lenny: plays a programme from its start, from a recording of it or the
+  /// channel's catch-up on the NAS.
+  Future<void> _lennyWatchFromStart(GuideProgram program) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void tell(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    if (program.startDate.isAfter(DateTime.now())) {
+      tell("This programme hasn't started yet.");
+      return;
+    }
+    final url = await PlusRecorder.instance.fromStartUrl(program.channelId, program.startDate);
+    if (!mounted) return;
+    if (url == null) {
+      final catchup = await PlusRecorder.instance.hasCatchup(program.channelId);
+      if (!mounted) return;
+      tell(catchup
+          ? "Catch-up doesn't go back to the start of this one."
+          : 'To watch from the start, turn catch-up on for this channel (press OK on a programme, then Catch-up on or off).');
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlusDirectPlayerScreen(url: url, title: program.name),
+      ),
+    );
   }
 
   void _showProgramDetails(GuideProgram program) {
@@ -2908,6 +2947,17 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             ),
           ),
           actions: [
+            // Lenny: a programme that's on, from its start (or OK held).
+            if (!phone && lennyIptv && now.isAfter(program.startDate))
+              adaptiveDialogAction(
+                onPressed: () {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  unawaited(_lennyWatchFromStart(program));
+                },
+                child: const Text('Watch from the start'),
+              ),
             // Lenny: playlist channels record to the NAS, with reminders and
             // catch-up, in place of the server's own recording.
             // Plex's own free channels record to the NAS too.
@@ -3545,6 +3595,9 @@ class _GuideProgramRow extends StatefulWidget {
   final VoidCallback? onRightEdge;
   final VoidCallback? onTopEdge;
   final ValueChanged<GuideCell> onProgramSelected;
+
+  /// Lenny: OK held down on a programme.
+  final ValueChanged<GuideCell>? onProgramHeld;
   final void Function(GuideCell cell, double left, double width)
   onProgramFocused;
   final void Function(GuideCell cell, double left, double width)?
@@ -3572,6 +3625,7 @@ class _GuideProgramRow extends StatefulWidget {
     this.onRightEdge,
     this.onTopEdge,
     required this.onProgramSelected,
+    this.onProgramHeld,
     required this.onProgramFocused,
     this.onHorizontalMove,
     required this.noProgramDataLabel,
@@ -3583,6 +3637,11 @@ class _GuideProgramRow extends StatefulWidget {
 
 class _GuideProgramRowState extends State<_GuideProgramRow> {
   final List<FocusNode> _focusNodes = [];
+
+  // Lenny: OK held on a programme (watch from the start).
+  Timer? _holdTimer;
+  int? _holdIndex;
+  bool _held = false;
 
   @override
   void initState() {
@@ -3665,6 +3724,7 @@ class _GuideProgramRowState extends State<_GuideProgramRow> {
     if (widget.rowStates[widget.rowIndex] == this) {
       widget.rowStates.remove(widget.rowIndex);
     }
+    _holdTimer?.cancel();
     for (final node in _focusNodes) {
       node.dispose();
     }
@@ -3676,6 +3736,34 @@ class _GuideProgramRowState extends State<_GuideProgramRow> {
     FocusNode node,
     KeyEvent event,
   ) {
+    // Lenny: a press picks the programme when OK comes back up; held for
+    // over half a second it's a hold instead.
+    final hold = widget.onProgramHeld;
+    if (hold != null && event.logicalKey.isSelectKey) {
+      if (event is KeyDownEvent) {
+        _holdTimer?.cancel();
+        _holdIndex = index;
+        _held = false;
+        _holdTimer = Timer(const Duration(milliseconds: 600), () {
+          if (!mounted || _holdIndex != index || index >= widget.cells.length) return;
+          _held = true;
+          hold(widget.cells[index]);
+        });
+        return KeyEventResult.handled;
+      }
+      if (event is KeyRepeatEvent) return KeyEventResult.handled;
+      if (event is KeyUpEvent) {
+        final pressedHere = _holdIndex == index;
+        _holdTimer?.cancel();
+        _holdTimer = null;
+        _holdIndex = null;
+        if (pressedHere && !_held && index < widget.cells.length) {
+          widget.onProgramSelected(widget.cells[index]);
+        }
+        _held = false;
+        return KeyEventResult.handled;
+      }
+    }
     final selected = handleOneShotSelect(event, () {
       widget.onProgramSelected(widget.cells[index]);
     });

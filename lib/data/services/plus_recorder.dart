@@ -609,6 +609,53 @@ class PlusRecorder {
 
   // ---- Catch-up -----------------------------------------------------------
 
+  /// Lenny: where to watch a programme that's on (or was on today) from its
+  /// start: a recording of it that's running, else the channel's catch-up.
+  /// Null when neither has it.
+  Future<String?> fromStartUrl(String channelId, DateTime start) async {
+    if (!_android) return null;
+    final settings = await nas();
+    if (!settings.isSet) return null;
+    final key = plexIptvKeyFromChannelId(channelId);
+    final channel = key == null ? null : await _iptv?.channel(key);
+    if (channel == null) return null;
+    try {
+      // A recording that began by the programme's start.
+      for (final r in await running()) {
+        final path = '${r['path'] ?? ''}';
+        final began = (r['startAt'] as num?)?.toInt() ?? 0;
+        if (r['kind'] != 'catchup' &&
+            r['channel'] == channel.name &&
+            path.endsWith('.ts') &&
+            began > 0 &&
+            began <= start.add(const Duration(minutes: 2)).millisecondsSinceEpoch) {
+          return await _channel.invokeMethod<String>('fromUrl', {
+            'nas': settings.toJson(),
+            'path': path,
+          });
+        }
+      }
+      if (!(await catchupChannels()).contains(channel.key)) return null;
+      if (DateTime.now().difference(start) > const Duration(hours: 23)) return null;
+      final folder =
+          '${settings.folder.isEmpty ? 'Lenny' : settings.folder}/Catch-up/${_safe(channel.name)}';
+      return await _channel.invokeMethod<String>('fromUrl', {
+        'nas': settings.toJson(),
+        'folder': folder,
+        'from': start.millisecondsSinceEpoch,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether catch-up is on for this channel.
+  Future<bool> hasCatchup(String channelId) async {
+    final key = plexIptvKeyFromChannelId(channelId);
+    final channel = key == null ? null : await _iptv?.channel(key);
+    return channel != null && (await catchupChannels()).contains(channel.key);
+  }
+
   Future<List<String>> catchupChannels() async =>
       (await _prefs).getStringList(_catchupKey) ?? const [];
 
