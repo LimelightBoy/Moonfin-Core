@@ -196,6 +196,32 @@ class PlusSaved {
     await _write(list);
   }
 
+  /// Lenny: gives saved channels a logo (by address), keeping their order.
+  static Future<void> setLogos(Map<String, String> logos) async {
+    final before = await all();
+    var changedAny = false;
+    final list = [
+      for (final t in before)
+        if (logos[t.url] case final logo? when logo != t.poster)
+          () {
+            changedAny = true;
+            return PlusSavedTitle(
+              url: t.url,
+              title: t.title,
+              kind: t.kind,
+              poster: logo,
+              service: t.service,
+              savedAt: t.savedAt,
+              year: t.year,
+              art: t.art,
+            );
+          }()
+        else
+          t,
+    ];
+    if (changedAny) await _write(list);
+  }
+
   static Future<bool> remove(String url) async {
     final before = await all();
     final list = [

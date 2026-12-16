@@ -7,7 +7,8 @@ and everything else Lenny doesn't show, and writes one small gzipped JSON
 file. The TV downloads that instead of the 48 MB original, so it costs the
 TV almost nothing.
 
-Output: {"made": <unix>, "channels": {"<name>": [[start, stop, title, sub], ...]}}
+Output: {"made": <unix>, "channels": {"<name>": [[start, stop, title, sub], ...]},
+         "logos": {"<name>": "<logo url>"}}
 """
 
 import gzip
@@ -52,6 +53,15 @@ def add(out, name, start, stop, title, sub):
     out.setdefault(name, []).append([start, stop, title, sub or ""])
 
 
+LOGOS = {}
+
+
+def logo(name, url):
+    name = " ".join((name or "").split())
+    if name and url and url.startswith("http") and name not in LOGOS:
+        LOGOS[name] = url
+
+
 def from_xmltv(raw, now, end, out):
     names = {}
     # Streamed, so the big file is never all held at once.
@@ -60,6 +70,9 @@ def from_xmltv(raw, now, end, out):
             dn = el.find("display-name")
             if dn is not None and dn.text:
                 names[el.get("id")] = dn.text.strip()
+                ic = el.find("icon")
+                if ic is not None:
+                    logo(dn.text, ic.get("src") or "")
             el.clear()
         elif el.tag == "programme":
             try:
@@ -89,6 +102,7 @@ def from_pluto(now, end, out):
     data = json.loads(fetch("https://api.pluto.tv/v2/channels?" + q, timeout=60))
     for ch in data:
         name = ch.get("name") or ""
+        logo(name, (ch.get("colorLogoPNG") or ch.get("logo") or {}).get("path") or "")
         for p in ch.get("timelines") or []:
             try:
                 s = int(datetime.fromisoformat(p["start"].replace("Z", "+00:00")).timestamp())
@@ -125,7 +139,9 @@ def main():
     if not out:
         print("Nothing fetched; leaving the old guide in place.")
         sys.exit(1)
-    body = json.dumps({"made": int(time.time()), "channels": out},
+    logos = {n: u for n, u in LOGOS.items() if n in out}
+    print(f"{len(logos)} channel logos")
+    body = json.dumps({"made": int(time.time()), "channels": out, "logos": logos},
                       separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     with open(path, "wb") as f:
         f.write(gzip.compress(body, 9))

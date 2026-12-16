@@ -34,6 +34,9 @@ class PlusWebGuide {
   /// Which listings each saved channel uses, by address.
   static Map<String, String> _usedName = {};
 
+  /// The channel logo from the listings, by saved channel address.
+  static Map<String, String> _logos = {};
+
   static bool _loaded = false;
   static Future<void>? _refreshing;
 
@@ -58,6 +61,9 @@ class PlusWebGuide {
 
   /// The listings a saved channel is using, if any.
   static String? usingFor(String channelUrl) => _usedName[channelUrl];
+
+  /// The listings' logo for a saved channel, for when the website has none.
+  static String? logoFor(String channelUrl) => _logos[channelUrl];
 
   /// Loads what's stored on the TV, then fetches fresh listings if the
   /// stored ones are a day old. Safe to call often.
@@ -115,6 +121,9 @@ class PlusWebGuide {
       await p.setInt(_lastKey, DateTime.now().millisecondsSinceEpoch);
       await p.setStringList(_forKey, [for (final t in saved) t.url]);
       _apply(result['kept'] as Map);
+      // Saved channels take the listings' logo, which is cleaner than the
+      // picture guessed from the website.
+      if (_logos.isNotEmpty) await PlusSaved.setLogos(_logos);
     } catch (e) {
       debugPrint('[PlusWebGuide] $e');
     }
@@ -171,9 +180,12 @@ class PlusWebGuide {
   static void _apply(Map kept) {
     final byUrl = <String, List<(DateTime, DateTime, String, String)>>{};
     final used = <String, String>{};
+    final logos = <String, String>{};
     kept.forEach((u, v) {
       if (v is! Map) return;
       used['$u'] = '${v['name']}';
+      final logo = v['logo'];
+      if (logo is String && logo.startsWith('http')) logos['$u'] = logo;
       byUrl['$u'] = [
         for (final p in (v['progs'] as List? ?? const []))
           if (p is List && p.length >= 3)
@@ -187,6 +199,7 @@ class PlusWebGuide {
     });
     _byUrl = byUrl;
     _usedName = used;
+    _logos = logos;
     changed.value++;
   }
 }
@@ -200,7 +213,9 @@ List<String> _words(String name) => [
 /// channels' programmes, matched by name (or the listing you picked).
 Map<String, Object> _pick(Map<String, Object> job) {
   final raw = gzip.decode(job['bytes']! as List<int>);
-  final all = (jsonDecode(utf8.decode(raw)) as Map)['channels'] as Map;
+  final file = jsonDecode(utf8.decode(raw)) as Map;
+  final all = file['channels'] as Map;
+  final logos = (file['logos'] as Map?) ?? const {};
   final byKey = <String, String>{};
   for (final name in all.keys) {
     final k = PlusWebGuide.key('$name');
@@ -240,7 +255,11 @@ Map<String, Object> _pick(Map<String, Object> job) {
       }
     }
     if (name == null) continue;
-    kept['${c['url']}'] = {'name': name, 'progs': all[name]};
+    kept['${c['url']}'] = {
+      'name': name,
+      'progs': all[name],
+      if (logos[name] is String) 'logo': logos[name],
+    };
   }
   return {
     'kept': kept,
