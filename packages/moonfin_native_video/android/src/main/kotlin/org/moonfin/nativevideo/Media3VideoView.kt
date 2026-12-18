@@ -895,8 +895,53 @@ class Media3VideoView(
         } else {
             TextureView(context)
         }
-    private val firstFrameCover = View(context).apply {
+    // Lenny: an ImageView, so a channel change can show the old channel's
+    // last picture until the new one's first frame, instead of black.
+    private val firstFrameCover = android.widget.ImageView(context).apply {
         setBackgroundColor(Color.BLACK)
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+    }
+    private var lennyFreezeToken = 0
+
+    /**
+     * Lenny: when a live channel is about to make way for another, keeps its
+     * last picture on the cover. The cover goes back to black once the next
+     * channel shows its first frame, or after 12 seconds if it never does.
+     */
+    private fun lennyFreezeFrame() {
+        if (role != "main" || !firstFrameRendered) return
+        val live = try { player.isCurrentMediaItemLive } catch (_: Throwable) { false }
+        if (!live) return
+        val view = videoView
+        val w = view.width / 2
+        val h = view.height / 2
+        if (w < 8 || h < 8) return
+        val token = ++lennyFreezeToken
+        fun show(bitmap: Bitmap) {
+            if (token != lennyFreezeToken) return
+            firstFrameCover.setImageBitmap(bitmap)
+            mainHandler.postDelayed({
+                if (token == lennyFreezeToken) lennyClearFreeze()
+            }, 12_000L)
+        }
+        try {
+            if (view is TextureView) {
+                view.getBitmap(w, h)?.let(::show)
+            } else if (view is SurfaceView && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val holder = view.holder
+                if (holder.surface?.isValid != true) return
+                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                PixelCopy.request(view, bitmap, { code ->
+                    if (code == PixelCopy.SUCCESS) show(bitmap)
+                }, mainHandler)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun lennyClearFreeze() {
+        lennyFreezeToken++
+        firstFrameCover.setImageDrawable(null)
     }
     private val paddingRowMask = View(context).apply {
         setBackgroundColor(Color.BLACK)
@@ -3305,6 +3350,7 @@ class Media3VideoView(
                 }
 
                 "stop" -> {
+                    lennyFreezeFrame()
                     stopPlaybackAndRestoreDisplayMode()
                     if (isDisposedByFlutter && currentMediaType != "audio") {
                         forceReleasePlayer()
@@ -3545,6 +3591,7 @@ class Media3VideoView(
 
                 "release" -> {
                     if (!isStrayPreviewRelease(args)) {
+                        lennyFreezeFrame()
                         releaseActivePlayer()
                         if (isDisposedByFlutter && currentMediaType != "audio") {
                             forceReleasePlayer()
@@ -3695,6 +3742,8 @@ class Media3VideoView(
         secondarySubtitleDelayMs = clampManualDelayMs((args["secondarySubtitleDelayMs"] as? Number)?.toLong() ?: 0L)
         lastSourceArguments = args
         val url = args["url"]?.toString() ?: return
+        // Lenny: a channel change straight from one live stream to the next.
+        lennyFreezeFrame()
         cancelRateStartup()
         frameTiming.reset()
         startupCodecGate.block(frameTiming.generationToken)
@@ -3968,6 +4017,7 @@ class Media3VideoView(
         firstFrameRendered = true
         startupVideoFrameReady = false
         firstFrameCover.visibility = View.GONE
+        lennyClearFreeze()
     }
 
     private fun resetTrackSelectionsForNewSource() {
