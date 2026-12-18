@@ -1153,7 +1153,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             child: PlusOnNowView(
               key: _onNowKey,
               vm: _vm,
-              onWatch: (id) => unawaited(_watchChannel(id)),
+              onWatch: (id, shown) => unawaited(_watchChannel(id, within: shown)),
               onTimeline: () {
                 setState(() => _plusOnNow = false);
                 WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2750,7 +2750,9 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     );
   }
 
-  Future<void> _watchChannel(String channelId) async {
+  /// [within] is the list on screen, when it's narrower than the guide's
+  /// (a service or genre in On now), so channel up and down stay in it.
+  Future<void> _watchChannel(String channelId, {List<GuideChannel>? within}) async {
     // Lenny: a stream saved from a website plays in Lenny's browser.
     if (channelId.startsWith('lennyweb:')) {
       final channel = _vm.filteredChannels
@@ -2772,7 +2774,12 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       return;
     }
 
-    final channels = _vm.filteredChannels;
+    // Lenny: channel up and down go through the list you picked from, leaving
+    // out website channels, which play in Lenny's web player instead.
+    final channels = [
+      for (final c in within ?? _vm.filteredChannels)
+        if (!c.id.startsWith('lennyweb:')) c,
+    ];
     final index = channels.indexWhere((channel) => channel.id == channelId);
     if (index < 0) return;
     _vm.resetWindowOnExit(windowStart: guideLeftEdge(DateTime.now()));

@@ -24,7 +24,8 @@ class PlusOnNowView extends StatefulWidget {
   });
 
   final LiveTvGuideViewModel vm;
-  final ValueChanged<String> onWatch;
+  /// The channel picked, and the list on screen (for channel up and down).
+  final void Function(String channelId, List<GuideChannel> shown) onWatch;
   final VoidCallback onTimeline;
 
   @override
@@ -482,7 +483,7 @@ class PlusOnNowViewState extends State<PlusOnNowView> {
                                       _focusedRow = i;
                                       _askAround(i);
                                     },
-                                    onWatch: () => widget.onWatch(channel.id),
+                                    onWatch: () => widget.onWatch(channel.id, _channels),
                                     onStar: () => unawaited(
                                       _vm.toggleChannelFavorite(channel.id),
                                     ),
