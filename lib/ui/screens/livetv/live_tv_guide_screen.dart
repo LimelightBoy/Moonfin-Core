@@ -1,6 +1,8 @@
 import 'package:server_plex/server_plex.dart'
     show plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../plus/plus_web_screen.dart';
+import '../../widgets/plus/plus_web_listing_picker.dart';
+import '../../../data/services/plus_saved.dart';
 import '../playback/plus_direct_player_screen.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/plus_fix_guide_dialog.dart';
@@ -2682,11 +2684,13 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           // Moonfin Plus: a channel whose guide is still loading, or has
           // none, still tunes when picked, so a filtered lineup is never
           // stuck on cells that do nothing.
-          case GuideCellKind.gap:
           case GuideCellKind.filtered:
           case GuideCellKind.loading:
-          case GuideCellKind.failed:
             _watchChannel(channelId);
+          // Lenny: no listings here, so OK offers to fix the guide as well.
+          case GuideCellKind.gap:
+          case GuideCellKind.failed:
+            unawaited(_lennyNoListings(channelId));
         }
       },
       onProgramHeld: _lennyPhone
@@ -2823,6 +2827,62 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   }
 
   bool get _lennyPhone => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Lenny: a channel row with nothing in the guide: watch it, or pick the
+  /// listings it should use.
+  Future<void> _lennyNoListings(String channelId) async {
+    if (_lennyPhone) {
+      unawaited(_watchChannel(channelId));
+      return;
+    }
+    final channel = _vm.channelForId(channelId);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(channel?.name ?? 'This channel'),
+        content: const Text('There are no listings for this channel right now.'),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dialogContext, 'watch'),
+            child: const Text('Watch channel live'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'fix'),
+            child: const Text('Fix guide'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'watch') {
+      unawaited(_watchChannel(channelId));
+      return;
+    }
+    final webUrl = channel?.rawData['LennyWebUrl'] as String?;
+    if (channelId.startsWith('lennyweb:') && webUrl != null) {
+      final saved = (await PlusSaved.ofKind(PlusSavedKind.channel))
+          .where((t) => t.url == webUrl)
+          .firstOrNull;
+      if (saved == null || !mounted) return;
+      await plusChooseWebListing(context, saved);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Guide saved. It shows next time the guide loads.')),
+      );
+      return;
+    }
+    final changed = await PlusFixGuideDialog.showForChannelId(context, channelId);
+    if (changed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Guide saved. It shows next time the guide loads.')),
+      );
+    }
+  }
 
   /// Lenny: plays a programme from its start, from a recording of it or the
   /// channel's catch-up on the NAS.
