@@ -910,6 +910,10 @@ class Media3VideoView(
      */
     private fun lennyFreezeFrame() {
         if (role != "main" || !firstFrameRendered) return
+        // Already holding the picture from this change (stop, then the new
+        // source): keep that one rather than a cleared surface.
+        if (firstFrameCover.drawable != null) return
+        if (firstFrameCover.visibility == View.VISIBLE) return
         val live = try { player.isCurrentMediaItemLive } catch (_: Throwable) { false }
         if (!live) return
         val view = videoView
