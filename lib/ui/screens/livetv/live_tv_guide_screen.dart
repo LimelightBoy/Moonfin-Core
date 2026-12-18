@@ -91,6 +91,9 @@ final ValueNotifier<Set<String>> plusGuideRecIds = ValueNotifier(<String>{});
 /// Lenny: programmes with a reminder set, for the bells in the guide.
 final ValueNotifier<Set<String>> plusGuideReminderIds = ValueNotifier(<String>{});
 
+/// Lenny: "channelId|title" for each show with a series reminder.
+final ValueNotifier<Set<String>> plusGuideRemindSeries = ValueNotifier(<String>{});
+
 String plusGuideReminderId(String channelId, DateTime start) =>
     '$channelId|${start.millisecondsSinceEpoch}';
 
@@ -762,6 +765,10 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       try {
         plusGuideReminderIds.value = {
           for (final r in await PlusRecorder.instance.reminders()) r.id,
+        };
+        plusGuideRemindSeries.value = {
+          for (final r in await PlusRecorder.instance.remindSeriesRules())
+            '${r['channelId']}|${r['title']}',
         };
       } catch (_) {}
       if (mounted) setState(() {});
@@ -3123,6 +3130,74 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const Text('Remind me'),
               ),
+            // Lenny: a reminder for every showing of this programme here.
+            if (!phone && (lennyIptv || program.channelId.startsWith('lennyweb:')))
+              adaptiveDialogAction(
+                onPressed: () async {
+                  if (dialogActionInProgress) return;
+                  dialogActionInProgress = true;
+                  Navigator.of(dialogContext).pop();
+                  final on = plusGuideRemindSeries.value.contains(
+                    '${program.channelId}|${PlusRecorder.seriesTitle(program.name)}',
+                  );
+                  if (on) {
+                    await PlusRecorder.instance.stopRemindSeries(program.channelId, program.name);
+                    _lennyRecordingsChanged();
+                    if (!pageContext.mounted) return;
+                    ScaffoldMessenger.of(pageContext).showSnackBar(
+                      SnackBar(content: Text('No more reminders for ${program.name}.')),
+                    );
+                    return;
+                  }
+                  final lead = await showDialog<int>(
+                    context: pageContext,
+                    builder: (context) => SimpleDialog(
+                      title: const Text('Remind me every time'),
+                      children: [
+                        for (final m in const [1, 5, 10, 15])
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, m),
+                            child: Text('$m minute${m == 1 ? '' : 's'} before'),
+                          ),
+                      ],
+                    ),
+                  );
+                  if (lead == null) return;
+                  await PlusRecorder.instance.remindSeries(
+                    channelId: program.channelId,
+                    channelName: channel?.name ?? '',
+                    title: program.name,
+                    leadMinutes: lead,
+                    webUrl: channel?.rawData['LennyWebUrl'] as String?,
+                    logo: channel == null
+                        ? null
+                        : channel.rawData['LennyPoster'] as String? ??
+                              (channel.imageTag != null && !channel.id.startsWith('lennyweb:')
+                                  ? _vm.imageApi.getPrimaryImageUrl(
+                                      channel.id,
+                                      maxHeight: 240,
+                                      tag: channel.imageTag,
+                                    )
+                                  : null),
+                  );
+                  _lennyRecordingsChanged();
+                  if (!pageContext.mounted) return;
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before every showing of ${program.name} on this channel.",
+                      ),
+                    ),
+                  );
+                },
+                child: Text(
+                  plusGuideRemindSeries.value.contains(
+                        '${program.channelId}|${PlusRecorder.seriesTitle(program.name)}',
+                      )
+                      ? 'Stop series reminders'
+                      : 'Remind me (series)',
+                ),
+              ),
             if (!phone && lennyIptv)
               adaptiveDialogAction(
                 onPressed: () async {
@@ -3151,7 +3226,8 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 child: const Text('Catch-up on or off'),
               ),
             // That airing is over. Single-episode recording no longer applies.
-            if (!phone && !isEnded && !lennyIptv)
+            // Website channels can't be recorded, so no server Record for them.
+            if (!phone && !isEnded && !lennyIptv && !program.channelId.startsWith('lennyweb:'))
               adaptiveDialogAction(
                 autofocus: isRecordingNow,
                 focusNode: isRecordingNow ? defaultActionFocusNode : null,
@@ -3251,7 +3327,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: Text(l10n.seriesRecordingSettings),
               ),
-            if (!phone && program.isSeries && !lennyIptv)
+            if (!phone && program.isSeries && !lennyIptv && !program.channelId.startsWith('lennyweb:'))
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;

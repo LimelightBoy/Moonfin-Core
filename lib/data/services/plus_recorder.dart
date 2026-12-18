@@ -14,6 +14,7 @@ import 'plus_calendar.dart';
 import 'plus_notify.dart';
 import 'plus_plex.dart';
 import 'plus_quiet.dart';
+import 'plus_web_guide.dart';
 
 /// Lenny's NAS, where recordings go: an SMB share on the Synology.
 class PlusNas {
@@ -165,6 +166,7 @@ class PlusRecorder {
   static const _nasKey = 'plus_nas';
   static const _remindersKey = 'plus_reminders';
   static const _seriesKey = 'plus_series_rules';
+  static const _remindSeriesKey = 'lenny_remind_series';
   static const _catchupKey = 'plus_catchup_channels';
   static const _pauseKey = 'plus_pause_live';
   static const _windowKey = 'plus_live_window';
@@ -269,6 +271,8 @@ class PlusRecorder {
     // Series rules are matched against the guide now and every half hour.
     unawaited(refreshSeries());
     Timer.periodic(const Duration(minutes: 30), (_) => refreshSeries());
+    unawaited(refreshRemindSeries());
+    Timer.periodic(const Duration(minutes: 30), (_) => refreshRemindSeries());
   }
 
   final _watching = <String>{};
@@ -514,6 +518,125 @@ class PlusRecorder {
       }
     } catch (e) {
       debugPrint('[PlusRecorder] series: $e');
+    }
+  }
+
+  // ---- Series reminders ---------------------------------------------------
+
+  /// A title without "[NEW]" and the like, for matching every showing.
+  static String seriesTitle(String title) => title
+      .replaceAll(RegExp(r'[\[(]\s*new\s*[\])]', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .toLowerCase();
+
+  /// Lenny: the shows to be reminded about every time they're on a channel.
+  Future<List<Map<String, dynamic>>> remindSeriesRules() async {
+    final raw = (await _prefs).getString(_remindSeriesKey);
+    if (raw == null) return [];
+    try {
+      return [for (final e in jsonDecode(raw) as List) (e as Map).cast<String, dynamic>()];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<bool> hasRemindSeries(String channelId, String title) async {
+    final t = seriesTitle(title);
+    return (await remindSeriesRules()).any((r) => r['channelId'] == channelId && r['title'] == t);
+  }
+
+  /// Reminds about every showing of [title] on this channel from now on.
+  Future<void> remindSeries({
+    required String channelId,
+    required String channelName,
+    required String title,
+    required int leadMinutes,
+    String? webUrl,
+    String? logo,
+  }) async {
+    final t = seriesTitle(title);
+    final rules = await remindSeriesRules()
+      ..removeWhere((r) => r['channelId'] == channelId && r['title'] == t)
+      ..add({
+        'channelId': channelId,
+        'channelName': channelName,
+        'title': t,
+        'shown': title,
+        'lead': leadMinutes,
+        'webUrl': ?webUrl,
+        'logo': ?logo,
+      });
+    await (await _prefs).setString(_remindSeriesKey, jsonEncode(rules));
+    await refreshRemindSeries();
+  }
+
+  /// Stops the series reminder, and the reminders it set that haven't gone off.
+  Future<void> stopRemindSeries(String channelId, String title) async {
+    final t = seriesTitle(title);
+    final rules = await remindSeriesRules()
+      ..removeWhere((r) => r['channelId'] == channelId && r['title'] == t);
+    await (await _prefs).setString(_remindSeriesKey, jsonEncode(rules));
+    final now = DateTime.now();
+    for (final r in await reminders()) {
+      if (r.channelId == channelId && seriesTitle(r.title) == t && r.start.isAfter(now)) {
+        await removeReminder(r.id);
+      }
+    }
+  }
+
+  /// Sets a reminder for each showing in the next day and a half that matches
+  /// a series reminder. Reminders already set are left as they are.
+  Future<void> refreshRemindSeries() async {
+    final rules = await remindSeriesRules();
+    if (rules.isEmpty) return;
+    final now = DateTime.now();
+    final until = now.add(const Duration(hours: 36));
+    final have = {for (final r in await reminders()) r.id};
+    final found = <(Map<String, dynamic>, String, DateTime)>[];
+    try {
+      final iptvKeys = <String>{
+        for (final r in rules) ?plexIptvKeyFromChannelId('${r['channelId']}'),
+      };
+      final iptv = _iptv;
+      if (iptvKeys.isNotEmpty && iptv != null) {
+        final shows = await iptv.programmes(now, until, keys: iptvKeys);
+        for (final (channel, programme) in shows) {
+          for (final rule in rules) {
+            if (plexIptvKeyFromChannelId('${rule['channelId']}') != channel.key) continue;
+            if (seriesTitle(programme.title) != rule['title']) continue;
+            found.add((rule, programme.title, programme.start.toLocal()));
+          }
+        }
+      }
+      await PlusWebGuide.start();
+      for (final rule in rules) {
+        final url = rule['webUrl'] as String?;
+        if (url == null) continue;
+        for (final (start, _, title, _) in PlusWebGuide.all[url] ?? const []) {
+          if (seriesTitle(title) == rule['title']) found.add((rule, title, start.toLocal()));
+        }
+      }
+      for (final (rule, title, start) in found) {
+        if (!start.isAfter(now) || start.isAfter(until)) continue;
+        final id = '${rule['channelId']}|${start.millisecondsSinceEpoch}';
+        if (have.contains(id)) continue;
+        have.add(id);
+        await addReminder(
+          PlusReminder(
+            id: id,
+            title: title,
+            channelName: '${rule['channelName'] ?? ''}',
+            channelId: '${rule['channelId']}',
+            start: start,
+            leadMinutes: (rule['lead'] as num?)?.toInt() ?? 5,
+            webUrl: rule['webUrl'] as String?,
+            logo: rule['logo'] as String?,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[PlusRecorder] series reminders: $e');
     }
   }
 
