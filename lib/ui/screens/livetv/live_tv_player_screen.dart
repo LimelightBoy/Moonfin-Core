@@ -231,7 +231,12 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   ({String name, DateTime start})? _lennyNext;
 
   /// Lenny: the next two programmes after the one on now, for the banner.
-  List<({String name, DateTime start})> _lennyLater = const [];
+  List<_LennyProg> _lennyLater = const [];
+
+  /// Lenny: the banner's three programmes, for picking one.
+  final List<FocusNode> _lennySlotFocus = [
+    for (var i = 0; i < 3; i++) FocusNode(debugLabel: 'LennyBannerSlot$i'),
+  ];
   bool _lennyAboutOpen = false;
   final _tvBitrateFocus = FocusNode(debugLabel: 'LiveTvBitrate');
   final _tvFavoriteFocus = FocusNode(debugLabel: 'LiveTvFavorite');
@@ -414,6 +419,9 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _tvAboutFocus.dispose();
     _tvFromStartFocus.removeListener(_onControlFocusChanged);
     _tvFromStartFocus.dispose();
+    for (final node in _lennySlotFocus) {
+      node.dispose();
+    }
     // Leaving the player ends a recording started here, keeping what's on
     // the NAS so far.
     if (_lennyRecId case final id?) unawaited(PlusRecorder.instance.cancel(id));
@@ -1421,12 +1429,21 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         }
       }
       _lennyNext = next;
-      final later = <({String name, DateTime start})>[];
+      final later = <_LennyProg>[];
       for (final item in items) {
         final raw = item as Map<String, dynamic>;
         final start = parseServerDate(raw['StartDate'])?.toLocal();
-        if (start == null || start.isBefore(selectedProgramEnd)) continue;
-        later.add((name: raw['Name']?.toString() ?? '', start: start));
+        final end = parseServerDate(raw['EndDate'])?.toLocal();
+        if (start == null || end == null || start.isBefore(selectedProgramEnd)) continue;
+        later.add(
+          _LennyProg(
+            name: raw['Name']?.toString() ?? '',
+            episode: raw['EpisodeTitle'] as String?,
+            overview: raw['Overview'] as String?,
+            start: start,
+            end: end,
+          ),
+        );
       }
       later.sort((a, b) => a.start.compareTo(b.start));
       _lennyLater = later.take(2).toList();
@@ -2391,6 +2408,11 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           _showInfo();
           return KeyEventResult.handled;
         }
+        if (PlatformDetection.isTV && PlatformDetection.useLeanbackUi && _osdControlHasFocus) {
+          _lennySlotFocus.first.requestFocus();
+          _scheduleHide();
+          return KeyEventResult.handled;
+        }
         if (PlatformDetection.isTV) {
           _showChannelCarousel();
           return KeyEventResult.handled;
@@ -3023,6 +3045,152 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     );
   }
 
+  /// Lenny: a programme picked in the banner: its synopsis, with Remind me
+  /// or Watch from the start, and Record.
+  Future<void> _lennyProgrammeCard(_LennyProg p, {required bool onNow}) async {
+    final channel = _currentChannel;
+    String two(int v) => v.toString().padLeft(2, '0');
+    String clock(DateTime t) => '${two(t.hour)}:${two(t.minute)}';
+    final mins = p.end.difference(p.start).inMinutes;
+    final now = DateTime.now();
+    final soon = p.start.difference(now).inMinutes;
+    final reminderId = '${channel.id}|${p.start.millisecondsSinceEpoch}';
+    var reminded = false;
+    try {
+      reminded = (await PlusRecorder.instance.reminders()).any((r) => r.id == reminderId);
+    } catch (_) {}
+    if (!mounted) return;
+    _hideTimer?.cancel();
+    final choice = await showDialog<String>(
+      context: context,
+      barrierColor: const Color(0x66000000),
+      builder: (dialogContext) {
+        Widget button(String value, String label, {IconData? icon, Color? iconColour, bool first = false}) =>
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: TextButton.icon(
+                autofocus: first,
+                style: LennyGlass.button(),
+                onPressed: () => Navigator.of(dialogContext).pop(value),
+                icon: icon == null ? const SizedBox.shrink() : Icon(icon, color: iconColour, size: 20),
+                label: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  child: Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            );
+        return Dialog(
+          backgroundColor: LennyGlass.solidTint,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 200, vertical: 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: LennyGlass.edge),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(36, 30, 36, 30),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${channel.name}  ·  ${onNow ? 'On now' : 'Today'} ${clock(p.start)} – ${clock(p.end)}  ·  $mins min',
+                    style: const TextStyle(color: Color(0xBFFFFFFF), fontSize: 16),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    p.name,
+                    style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700),
+                  ),
+                  if ((p.episode ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      p.episode!,
+                      style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 19, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Text(
+                    (p.overview ?? '').trim().isEmpty
+                        ? 'No description in the TV guide for this one.'
+                        : p.overview!.trim(),
+                    maxLines: 6,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 18, height: 1.5),
+                  ),
+                  if (!onNow && soon > 0) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      soon < 60 ? 'Starts in $soon min' : 'Starts in ${soon ~/ 60}h ${soon % 60}m',
+                      style: const TextStyle(color: Color(0xBFFFFFFF), fontSize: 15),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      if (onNow)
+                        button('start', 'Watch from the start', icon: Icons.restart_alt_rounded, first: true)
+                      else
+                        button(
+                          reminded ? 'unremind' : 'remind',
+                          reminded ? 'Cancel reminder' : 'Remind me',
+                          icon: Icons.notifications_active_rounded,
+                          iconColour: const Color(0xFFFFC94D),
+                          first: true,
+                        ),
+                      button('record', onNow ? 'Record to NAS' : 'Record', icon: Icons.fiber_manual_record, iconColour: const Color(0xFFE5484D)),
+                      button('back', 'Back to the channel'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void tell(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    switch (choice) {
+      case 'start':
+        await _lennyWatchFromStart();
+        return;
+      case 'remind':
+        await PlusRecorder.instance.addReminder(
+          PlusReminder(
+            id: reminderId,
+            title: p.name,
+            channelName: channel.name,
+            channelId: channel.id,
+            start: p.start,
+            leadMinutes: 5,
+          ),
+        );
+        tell('Lenny will remind you 5 minutes before ${p.name} starts.');
+      case 'unremind':
+        await PlusRecorder.instance.removeReminder(reminderId);
+        tell('Reminder for ${p.name} cancelled.');
+      case 'record':
+        if (onNow) {
+          await _lennyToggleNasRecord();
+        } else {
+          final problem = await PlusRecorder.instance.record(
+            channelId: channel.id,
+            channelName: channel.name,
+            title: p.name,
+            start: p.start,
+            end: p.end,
+          );
+          tell(problem ?? '${p.name} will be recorded to your NAS.');
+        }
+    }
+    if (mounted && _infoVisible) _scheduleHide();
+  }
+
   /// Lenny: the now-and-next banner above the player's buttons.
   Widget _lennyBanner() {
     final channel = _currentChannel;
@@ -3056,8 +3224,50 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     }
     const dim = Color(0xBFFFFFFF);
 
-    Widget slot(String label, String title, {bool chosen = false, double? bar}) => Expanded(
-      child: Column(
+    final anyPicked = _lennySlotFocus.any((n) => n.hasFocus);
+    Widget slot(
+      int index,
+      String label,
+      String title, {
+      double? bar,
+      required VoidCallback onOpen,
+    }) {
+      final node = _lennySlotFocus[index];
+      final chosen = anyPicked ? node.hasFocus : index == 0;
+      return Expanded(
+      child: Focus(
+        focusNode: node,
+        onFocusChange: (_) {
+          if (mounted) setState(() {});
+        },
+        onKeyEvent: (_, event) {
+          if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          _scheduleHide();
+          if (key.isLeftKey) {
+            if (index > 0) _lennySlotFocus[index - 1].requestFocus();
+            return KeyEventResult.handled;
+          }
+          if (key.isRightKey) {
+            final last = _lennyLater.length;
+            if (index < last) _lennySlotFocus[index + 1].requestFocus();
+            return KeyEventResult.handled;
+          }
+          if (key.isDownKey) {
+            _tvPlayPauseFocus.requestFocus();
+            return KeyEventResult.handled;
+          }
+          if (key.isUpKey) {
+            _showChannelCarousel();
+            return KeyEventResult.handled;
+          }
+          if (key.isSelectKey && event is KeyDownEvent) {
+            onOpen();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3095,7 +3305,9 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           ],
         ],
       ),
+      ),
     );
+    }
 
     Widget hint(Color? colour, String key, String what) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -3115,7 +3327,8 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
     final later = _lennyLater;
     return LennyGlassBox(
-      frosted: true,
+      // Solid, so the live picture is never blurred.
+      frosted: false,
       radius: 18,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -3185,10 +3398,36 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                slot(started(), program?.name ?? 'No programme information', chosen: true, bar: program == null ? null : progress),
-                for (final p in later) ...[
+                slot(
+                  0,
+                  started(),
+                  program?.name ?? 'No programme information',
+                  bar: program == null ? null : progress,
+                  onOpen: () {
+                    final p = program;
+                    if (p == null) return;
+                    unawaited(
+                      _lennyProgrammeCard(
+                        _LennyProg(
+                          name: p.name,
+                          episode: p.episodeTitle,
+                          overview: p.overview,
+                          start: p.startDate,
+                          end: p.endDate,
+                        ),
+                        onNow: true,
+                      ),
+                    );
+                  },
+                ),
+                for (var i = 0; i < later.length; i++) ...[
                   const SizedBox(width: 14),
-                  slot(clock(p.start), p.name),
+                  slot(
+                    i + 1,
+                    clock(later[i].start),
+                    later[i].name,
+                    onOpen: () => unawaited(_lennyProgrammeCard(later[i], onNow: false)),
+                  ),
                 ],
                 for (var i = later.length; i < 2; i++) ...[
                   const SizedBox(width: 14),
@@ -3205,7 +3444,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
               runSpacing: 8,
               children: [
                 hint(null, 'OK', 'Play / pause'),
-                hint(null, '▲', 'Channel list'),
+                hint(null, '▲', 'Pick a programme'),
                 hint(const Color(0xFFE5484D), '', channel.isFavorite ? 'Unfavourite' : 'Favourite'),
                 hint(const Color(0xFFF5C542), '', 'Next fav'),
                 hint(const Color(0xFF46A758), '', 'Prev fav'),
@@ -3920,4 +4159,21 @@ class _LiveTvRetryButtonState extends State<_LiveTvRetryButton> {
       ),
     );
   }
+}
+
+/// Lenny: one programme in the live banner.
+class _LennyProg {
+  const _LennyProg({
+    required this.name,
+    required this.start,
+    required this.end,
+    this.episode,
+    this.overview,
+  });
+
+  final String name;
+  final String? episode;
+  final String? overview;
+  final DateTime start;
+  final DateTime end;
 }
