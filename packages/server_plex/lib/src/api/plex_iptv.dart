@@ -694,6 +694,30 @@ class PlexIptv {
     return File('$dir/${hash.toRadixString(16)}.cache');
   }
 
+  /// Lenny: Free-TV's worldwide list is read as its English-speaking
+  /// countries' lists instead, a fifteenth of the size. The channels keep
+  /// the worldwide list's address, so their favourites and hidden flags stay.
+  static const _lennyNarrowed = {
+    'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8': [
+      'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_uk.m3u8',
+      'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_usa.m3u8',
+      'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_ireland.m3u8',
+      'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_australia.m3u8',
+      'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_canada.m3u8',
+    ],
+  };
+
+  Future<String> _lennyText(String url) async {
+    final parts = _lennyNarrowed[url];
+    if (parts == null) return _text(url);
+    final texts = await Future.wait([
+      for (final part in parts) _text(part).catchError((Object _) => ''),
+    ]);
+    final joined = texts.where((t) => t.contains('#EXTINF')).join('\n');
+    // None of them could be read: the whole list, as before.
+    return joined.isEmpty ? _text(url) : joined;
+  }
+
   Future<List<PlexIptvChannel>> _playlist(String url) {
     final cached = _playlists[url];
     if (cached != null && DateTime.now().difference(cached.at) < _life) {
@@ -712,7 +736,7 @@ class PlexIptv {
                     .then((_) => PlutoTv().m3u()),
               )
               .then((text) => parseM3u(text, playlistUrl: url))
-        : _text(url).then((text) => _parseM3uOff(text, url));
+        : _lennyText(url).then((text) => _parseM3uOff(text, url));
     _playlists[url] = (
       at: isPluto
           ? DateTime.now().subtract(_life - const Duration(hours: 2))
