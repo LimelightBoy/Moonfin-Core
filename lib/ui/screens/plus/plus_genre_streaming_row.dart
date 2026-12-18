@@ -38,6 +38,39 @@ class PlusGenreStreamingRow extends StatefulWidget {
 class _PlusGenreStreamingRowState extends State<PlusGenreStreamingRow> {
   int _last = 0;
 
+  // One node per tile, moved between by hand: the page around the row
+  // takes left and right for itself otherwise.
+  final List<FocusNode> _nodes = [];
+
+  FocusNode _node(int i) {
+    while (_nodes.length <= i) {
+      _nodes.add(FocusNode(debugLabel: 'LennyGenreTile${_nodes.length}'));
+    }
+    return _nodes[i];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_forward);
+  }
+
+  /// The row's own node passes focus on to the tile last used.
+  void _forward() {
+    if (widget.focusNode.hasPrimaryFocus && widget.titles.isNotEmpty) {
+      _node(_last.clamp(0, widget.titles.length - 1)).requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_forward);
+    for (final n in _nodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
   static String keyFor(PlusGenreTitle t) => PlusQuickSave.keyFor(
     name: t.name,
     type: t.isShow ? 'Series' : 'Movie',
@@ -66,7 +99,9 @@ class _PlusGenreStreamingRowState extends State<PlusGenreStreamingRow> {
   Widget build(BuildContext context) {
     final list = widget.titles;
     if (_last >= list.length) _last = 0;
-    return SizedBox(
+    return Focus(
+      focusNode: widget.focusNode,
+      child: SizedBox(
       height: PlusGenreStreamingRow.height,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,11 +123,13 @@ class _PlusGenreStreamingRowState extends State<PlusGenreStreamingRow> {
               itemBuilder: (context, i) => _Tile(
                 title: list[i],
                 savedKey: keyFor(list[i]),
-                focusNode: i == _last ? widget.focusNode : null,
+                focusNode: _node(i),
                 onFocus: () {
                   _last = i;
                   widget.onFocused?.call(list[i]);
                 },
+                onLeft: i > 0 ? () => _node(i - 1).requestFocus() : null,
+                onRight: i < list.length - 1 ? () => _node(i + 1).requestFocus() : null,
                 onUp: widget.onUp,
                 onDown: widget.onDown,
                 onOpen: () => _open(list[i]),
@@ -101,6 +138,7 @@ class _PlusGenreStreamingRowState extends State<PlusGenreStreamingRow> {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -120,6 +158,8 @@ class _Tile extends StatefulWidget {
     required this.onDown,
     required this.onOpen,
     this.focusNode,
+    this.onLeft,
+    this.onRight,
   });
 
   final PlusGenreTitle title;
@@ -129,6 +169,8 @@ class _Tile extends StatefulWidget {
   final VoidCallback onUp;
   final VoidCallback onDown;
   final VoidCallback onOpen;
+  final VoidCallback? onLeft;
+  final VoidCallback? onRight;
 
   @override
   State<_Tile> createState() => _TileState();
@@ -168,6 +210,14 @@ class _TileState extends State<_Tile> {
         if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
         if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
           widget.onUp();
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          widget.onLeft?.call();
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+          widget.onRight?.call();
           return KeyEventResult.handled;
         }
         if (e.logicalKey == LogicalKeyboardKey.arrowDown) {
