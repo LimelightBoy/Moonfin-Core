@@ -1,6 +1,7 @@
 import '../../../data/services/plus_plex.dart';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../../../data/services/plus_recorder.dart';
+import '../../widgets/plus/lenny_glass.dart';
 import '../playback/plus_direct_player_screen.dart';
 import '../../widgets/plus/plus_live_window.dart';
 import '../../widgets/plus/plus_loading_splash.dart';
@@ -228,6 +229,9 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   final _tvAboutFocus = FocusNode(debugLabel: 'LiveTvAbout');
   final _tvFromStartFocus = FocusNode(debugLabel: 'LiveTvFromStart');
   ({String name, DateTime start})? _lennyNext;
+
+  /// Lenny: the next two programmes after the one on now, for the banner.
+  List<({String name, DateTime start})> _lennyLater = const [];
   bool _lennyAboutOpen = false;
   final _tvBitrateFocus = FocusNode(debugLabel: 'LiveTvBitrate');
   final _tvFavoriteFocus = FocusNode(debugLabel: 'LiveTvFavorite');
@@ -882,6 +886,21 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (updated != null) setState(() => _syncedChannels = updated);
   }
 
+  /// Lenny: the next (1) or previous (-1) favourite channel.
+  void _lennyJumpFavourite(int step) {
+    final count = _syncedChannels.length;
+    for (var i = 1; i < count; i++) {
+      final index = ((_currentIndex + step * i) % count + count) % count;
+      if (_syncedChannels[index].isFavorite) {
+        unawaited(_switchChannel(index));
+        return;
+      }
+    }
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('No other favourite channels. Press red to add this one.')));
+  }
+
   Future<void> _toggleChannelFavorite() async {
     final channel = _currentChannel;
     try {
@@ -1402,6 +1421,15 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         }
       }
       _lennyNext = next;
+      final later = <({String name, DateTime start})>[];
+      for (final item in items) {
+        final raw = item as Map<String, dynamic>;
+        final start = parseServerDate(raw['StartDate'])?.toLocal();
+        if (start == null || start.isBefore(selectedProgramEnd)) continue;
+        later.add((name: raw['Name']?.toString() ?? '', start: start));
+      }
+      later.sort((a, b) => a.start.compareTo(b.start));
+      _lennyLater = later.take(2).toList();
 
       setState(() {
         if (_currentProgram?.id != selectedMap['Id']?.toString()) {
@@ -2284,6 +2312,23 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
       return KeyEventResult.handled;
     }
 
+    // Lenny: red adds or removes a favourite; yellow and green jump to the
+    // next and previous favourite channel.
+    if (!_isGuidePickerOpen && !_isCarouselOpen) {
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.colorF0Red) {
+        if (event is KeyDownEvent) {
+          unawaited(_toggleChannelFavorite());
+          _showInfo(focusButtons: false);
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.colorF2Yellow || key == LogicalKeyboardKey.colorF1Green) {
+        if (event is KeyDownEvent) _lennyJumpFavourite(key == LogicalKeyboardKey.colorF2Yellow ? 1 : -1);
+        return KeyEventResult.handled;
+      }
+    }
+
     // Lenny: blue starts or stops recording this channel to the NAS.
     if (event.logicalKey == LogicalKeyboardKey.colorF3Blue ||
         event.logicalKey == LogicalKeyboardKey.f4 ||
@@ -2340,6 +2385,12 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         if (event is KeyDownEvent) unawaited(_showRecordingDialog());
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowUp:
+        // Lenny: the first press shows the banner; another opens the
+        // channel list.
+        if (PlatformDetection.isTV && !_infoVisible) {
+          _showInfo();
+          return KeyEventResult.handled;
+        }
         if (PlatformDetection.isTV) {
           _showChannelCarousel();
           return KeyEventResult.handled;
@@ -2558,7 +2609,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                         child: ColoredBox(color: Color(0x4D000000)),
                       ),
                     ),
-                    _buildTopOverlay(),
+                    if (!PlatformDetection.useLeanbackUi) _buildTopOverlay(),
                     _buildBottomOverlay(),
                   ],
                   if (_channelFailed &&
@@ -2948,7 +2999,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (episodeLine.isNotEmpty)
+            if (PlatformDetection.useLeanbackUi) ...[
+              _lennyBanner(),
+              const SizedBox(height: AppSpacing.spaceMd),
+            ] else if (episodeLine.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.spaceXs),
                 child: Text(
@@ -2965,6 +3019,202 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
             _buildPlaybackControlsRow(),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Lenny: the now-and-next banner above the player's buttons.
+  Widget _lennyBanner() {
+    final channel = _currentChannel;
+    final program = _currentProgram;
+    final now = DateTime.now();
+    String? logo;
+    final tag = channel.imageTag;
+    if (tag != null) {
+      try {
+        logo = _client.imageApi.getPrimaryImageUrl(channel.id, maxHeight: 120, tag: tag);
+      } catch (_) {}
+    }
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    String two(int v) => v.toString().padLeft(2, '0');
+    String clock(DateTime t) => '${two(t.hour)}:${two(t.minute)}';
+    String started() {
+      if (program == null) return 'On now';
+      final mins = now.difference(program.startDate).inMinutes;
+      if (mins < 1) return 'Just started';
+      if (mins < 60) return 'Started $mins min${mins == 1 ? '' : 's'} ago';
+      final h = mins ~/ 60, m = mins % 60;
+      return 'Started ${h}h${m > 0 ? ' ${m}m' : ''} ago';
+    }
+
+    double progress = 0;
+    if (program != null) {
+      final total = program.endDate.difference(program.startDate).inSeconds;
+      if (total > 0) {
+        progress = (now.difference(program.startDate).inSeconds / total).clamp(0.0, 1.0);
+      }
+    }
+    const dim = Color(0xBFFFFFFF);
+
+    Widget slot(String label, String title, {bool chosen = false, double? bar}) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: const TextStyle(color: dim, fontSize: 15)),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: chosen ? Colors.white : const Color(0x1FFFFFFF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: chosen ? Colors.black : Colors.white,
+                fontSize: 19,
+                fontWeight: chosen ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+          if (bar != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: bar,
+                minHeight: 4,
+                backgroundColor: const Color(0x2EFFFFFF),
+                valueColor: const AlwaysStoppedAnimation(Colors.white),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    Widget hint(Color? colour, String key, String what) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (colour != null)
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(4)),
+          )
+        else
+          Text(key, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 8),
+        Text(what, style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 15)),
+      ],
+    );
+
+    final later = _lennyLater;
+    return LennyGlassBox(
+      frosted: true,
+      radius: 18,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 14, 22, 14),
+            child: Row(
+              children: [
+                if (logo != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      logo,
+                      height: 36,
+                      width: 64,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 64, height: 36),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+                if (channel.number != null) ...[
+                  Text(
+                    channel.number!,
+                    style: const TextStyle(color: dim, fontSize: 20, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Text(
+                    channel.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (program?.hasTimer == true)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 14),
+                    child: Icon(Icons.fiber_manual_record, color: Color(0xFFE5484D), size: 16),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Icon(
+                    channel.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 18),
+                Text(
+                  clock(now),
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${days[now.weekday - 1]} ${two(now.day)}/${two(now.month)}',
+                  style: const TextStyle(color: dim, fontSize: 20, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+          Container(height: 1, color: const Color(0x1FFFFFFF)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                slot(started(), program?.name ?? 'No programme information', chosen: true, bar: program == null ? null : progress),
+                for (final p in later) ...[
+                  const SizedBox(width: 14),
+                  slot(clock(p.start), p.name),
+                ],
+                for (var i = later.length; i < 2; i++) ...[
+                  const SizedBox(width: 14),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            color: const Color(0x0FFFFFFF),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            child: Wrap(
+              spacing: 26,
+              runSpacing: 8,
+              children: [
+                hint(null, 'OK', 'Play / pause'),
+                hint(null, '▲', 'Channel list'),
+                hint(const Color(0xFFE5484D), '', channel.isFavorite ? 'Unfavourite' : 'Favourite'),
+                hint(const Color(0xFFF5C542), '', 'Next fav'),
+                hint(const Color(0xFF46A758), '', 'Prev fav'),
+                hint(const Color(0xFF3E7BFA), '', 'Record'),
+                hint(null, 'Back', 'Close'),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
