@@ -42,11 +42,46 @@ class PlusCollectionsRow extends StatefulWidget {
 class _PlusCollectionsRowState extends State<PlusCollectionsRow> {
   int _last = 0;
 
+  // One node per tile, moved between by hand: the page's grid otherwise
+  // takes left and right and drops the cursor into the row below.
+  final List<FocusNode> _nodes = [];
+
+  FocusNode _node(int i) {
+    while (_nodes.length <= i) {
+      _nodes.add(FocusNode(debugLabel: 'LennyCollectionTile${_nodes.length}'));
+    }
+    return _nodes[i];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_forward);
+  }
+
+  /// The row's own node passes focus on to the tile last used.
+  void _forward() {
+    if (widget.focusNode.hasPrimaryFocus && widget.collections.isNotEmpty) {
+      _node(_last.clamp(0, widget.collections.length - 1)).requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_forward);
+    for (final n in _nodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = widget.collections;
     if (_last >= list.length) _last = 0;
-    return SizedBox(
+    return Focus(
+      focusNode: widget.focusNode,
+      child: SizedBox(
       height: PlusCollectionsRow.height,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,7 +106,9 @@ class _PlusCollectionsRowState extends State<PlusCollectionsRow> {
               separatorBuilder: (_, _) => const SizedBox(width: 16),
               itemBuilder: (context, i) => _CollectionTile(
                 collection: list[i],
-                focusNode: i == _last ? widget.focusNode : null,
+                focusNode: _node(i),
+                onLeft: i > 0 ? () => _node(i - 1).requestFocus() : null,
+                onRight: i < list.length - 1 ? () => _node(i + 1).requestFocus() : null,
                 onFocus: () {
                   _last = i;
                   widget.onFocused?.call(list[i]);
@@ -90,6 +127,7 @@ class _PlusCollectionsRowState extends State<PlusCollectionsRow> {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -108,8 +146,12 @@ class _CollectionTile extends StatefulWidget {
     required this.onDown,
     required this.onOpen,
     this.focusNode,
+    this.onLeft,
+    this.onRight,
   });
 
+  final VoidCallback? onLeft;
+  final VoidCallback? onRight;
   final PlusCollection collection;
   final FocusNode? focusNode;
   final VoidCallback onFocus;
@@ -155,6 +197,14 @@ class _CollectionTileState extends State<_CollectionTile> {
         }
         if (e.logicalKey == LogicalKeyboardKey.arrowDown) {
           widget.onDown();
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          widget.onLeft?.call();
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+          widget.onRight?.call();
           return KeyEventResult.handled;
         }
         if (e is KeyDownEvent && _isOk(e)) {
