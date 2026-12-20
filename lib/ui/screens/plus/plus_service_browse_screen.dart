@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:get_it/get_it.dart';
+
 import '../../../data/services/plus_favourites.dart';
+import '../../../preference/user_preferences.dart';
 import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/plus_tmdb.dart';
 import '../../../util/seasonal_country.dart';
@@ -84,11 +87,15 @@ class _PlusServiceBrowseScreenState extends State<PlusServiceBrowseScreen> {
     if (_loading || _end) return;
     _loading = true;
     final type = _shows ? 'tv' : 'movie';
-    final region = deviceCountryCode() ?? 'GB';
+    final region = widget.service.regionOr(deviceCountryCode() ?? 'GB');
+    final key = GetIt.instance.isRegistered<UserPreferences>()
+        ? GetIt.instance<UserPreferences>().get(UserPreferences.tmdbApiKey).trim()
+        : '';
+    final providerId = await plusProviderId(widget.service, key);
     final data = await PlusTmdb.instance.discover(type, {
       'watch_region': region,
-      'with_watch_providers': '${widget.service.tmdbProvider}',
-      'with_watch_monetization_types': 'flatrate',
+      'with_watch_providers': '$providerId',
+      'with_watch_monetization_types': widget.service.monetization,
       'sort_by': _az
           ? (_shows ? 'name.asc' : 'title.asc')
           : 'popularity.desc',

@@ -14,9 +14,27 @@ class PlusStreamingService {
     required this.tmdbProvider,
     required this.packages,
     required this.searchUrl,
+    this.region,
+    this.monetization = 'flatrate',
+    this.providerName,
   });
 
   final String name;
+
+  /// Lenny: the country whose catalogue is used, for a service that isn't
+  /// in the viewer's own (Philo is US-only). Null: the viewer's country.
+  final String? region;
+
+  /// Which kinds of offer count: 'flatrate', or 'flatrate|free|ads' for a
+  /// service that's partly free.
+  final String monetization;
+
+  /// Lenny: when set, the provider id is looked up by this name in TMDB's
+  /// list for [region], in case [tmdbProvider] has changed.
+  final String? providerName;
+
+  /// The catalogue's country.
+  String regionOr(String fallback) => region ?? fallback;
 
   /// TMDB's watch provider id.
   final int tmdbProvider;
@@ -69,8 +87,50 @@ final plusStreamingServices = <HomeSectionType, PlusStreamingService>{
   ),
 };
 
+/// Lenny: a service's TMDB provider id, looked up by name once when it has
+/// [PlusStreamingService.providerName], else its fixed id.
+final _providerIds = <String, int>{};
+
+Future<int> plusProviderId(PlusStreamingService s, String apiKey) async {
+  final name = s.providerName;
+  if (name == null || apiKey.isEmpty) return s.tmdbProvider;
+  final known = _providerIds[s.name];
+  if (known != null) return known;
+  try {
+    final r = await Dio(
+      BaseOptions(
+        baseUrl: 'https://api.themoviedb.org/3',
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    ).get<Map<String, dynamic>>(
+      '/watch/providers/tv',
+      queryParameters: {'api_key': apiKey, 'watch_region': s.region ?? 'GB'},
+    );
+    for (final p in (r.data?['results'] as List? ?? const [])) {
+      if (p is Map && '${p['provider_name']}'.toLowerCase() == name.toLowerCase()) {
+        final id = (p['provider_id'] as num).toInt();
+        _providerIds[s.name] = id;
+        return id;
+      }
+    }
+  } catch (_) {}
+  return s.tmdbProvider;
+}
+
 /// Lenny: free and other services shown only on the Trending tab.
 final plusExtraTrendingServices = <PlusStreamingService>[
+  // Lenny: US-only, with free channels and shows (no account needed) and
+  // paid plans. Its US catalogue is used.
+  PlusStreamingService(
+    name: 'Philo',
+    tmdbProvider: 2383,
+    providerName: 'Philo',
+    region: 'US',
+    monetization: 'flatrate|free|ads',
+    packages: const ['com.philo.philo.google', 'com.philo.philo'],
+    searchUrl: (t) => 'https://www.philo.com/free',
+  ),
   PlusStreamingService(
     name: 'ITVX',
     tmdbProvider: 41,
@@ -140,13 +200,14 @@ Future<List<AggregatedItem>> loadPlusStreamingRow(
           receiveTimeout: const Duration(seconds: 15),
         ),
       );
-  final region = deviceCountryCode() ?? 'GB';
+  final region = service.regionOr(deviceCountryCode() ?? 'GB');
+  final providerId = await plusProviderId(service, apiKey);
   final now = DateTime.now();
   final common = {
     'api_key': apiKey,
     'watch_region': region,
-    'with_watch_providers': '${service.tmdbProvider}',
-    'with_watch_monetization_types': 'flatrate',
+    'with_watch_providers': '$providerId',
+    'with_watch_monetization_types': service.monetization,
     'sort_by': 'popularity.desc',
     'include_adult': 'false',
     'language': 'en-GB',
@@ -309,6 +370,7 @@ PlusStreamingService? plusServiceForProvider(String providerName) {
   if (n.contains('apple tv')) return plusStreamingServiceNamed('Apple TV');
   if (n.contains('disney')) return plusStreamingServiceNamed('Disney+');
   if (n.contains('tubi')) return plusStreamingServiceNamed('Tubi');
+  if (n == 'philo') return plusStreamingServiceNamed('Philo');
   if (n.contains('itv')) return plusStreamingServiceNamed('ITVX');
   if (n.contains('shudder')) return plusStreamingServiceNamed('Shudder');
   if (n.contains('channel 4') || n == 'all 4' || n.contains('all4')) {

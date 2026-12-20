@@ -110,8 +110,8 @@ class PlusGenreStreaming {
           '/discover/${tv ? 'tv' : 'movie'}',
           queryParameters: {
             'api_key': key,
-            'watch_region': region,
-            'with_watch_providers': '${s.tmdbProvider}',
+            'watch_region': s.regionOr(region),
+            'with_watch_providers': '${await plusProviderId(s, key)}',
             'with_watch_monetization_types': 'flatrate|free|ads',
             'with_genres': '${tv ? tvId : movieId}',
             'sort_by': 'popularity.desc',
