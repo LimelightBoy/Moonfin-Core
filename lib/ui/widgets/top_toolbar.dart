@@ -1,3 +1,4 @@
+import 'plus/plus_quick_settings.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -879,7 +880,10 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
   /// Lenny: the VPN and split screen buttons, on the right of the bar on
   /// every screen that has it.
   Widget _buildLennyEnd() {
-    if (!PlatformDetection.isTV) return const SizedBox.shrink();
+    // Lenny: on the TV these now live in quick settings (the settings button).
+    if (PlatformDetection.isTV || !PlatformDetection.isTV) {
+      return const SizedBox.shrink();
+    }
     return NavButtonStyle(
       style: TopNavbarStyle.classic,
       child: Row(
@@ -985,13 +989,29 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     bool forceExpanded = false,
     Color? baseColor,
   }) {
+    Future<void> openAllSettings() async {
+      _closeAtlas();
+      await SettingsPanel.open(context, const SettingsSidePanel());
+      if (mounted) _settingsFocus.requestFocus();
+    }
+
+    // Lenny: on the TV the settings button is quick settings, which holds
+    // Wi-Fi, the VPN (with its country's flag), split screen and All settings.
+    final quick = PlatformDetection.isTV;
     return _orderButton(
       order: 99,
-      child: ExpandableIconButton(
+      child: ValueListenableBuilder<PlusConnection?>(
+        valueListenable: PlusVpn.instance.connection,
+        builder: (context, connection, _) => ExpandableIconButton(
         key: const ValueKey('toolbar_settings'),
         forceExpanded: forceExpanded,
-        icon: Icons.settings_rounded,
-        label: AppLocalizations.of(context).settings,
+        icon: quick ? Icons.tune_rounded : Icons.settings_rounded,
+        label: quick
+            ? [
+                if (connection?.vpn == true && connection?.countryCode != null) connection!.flag,
+                'Quick settings',
+              ].join(' ')
+            : AppLocalizations.of(context).settings,
         baseColor: baseColor,
         focusNode: _settingsFocus,
         onKeyEvent: (_, event) {
@@ -1024,10 +1044,15 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
           return KeyEventResult.ignored;
         },
         onPressed: () async {
-          _closeAtlas();
-          await SettingsPanel.open(context, const SettingsSidePanel());
-          if (mounted) _settingsFocus.requestFocus();
+          if (quick) {
+            _closeAtlas();
+            await showPlusQuickSettings(context, openAllSettings: openAllSettings);
+            if (mounted) _settingsFocus.requestFocus();
+            return;
+          }
+          await openAllSettings();
         },
+      ),
       ),
     );
   }

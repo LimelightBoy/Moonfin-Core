@@ -660,6 +660,22 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                         result.success(null)
                     }
                 }
+                // Lenny: the TV's Wi-Fi settings, from quick settings.
+                "lennyOpenWifi" -> {
+                    val opened = listOf(
+                        android.provider.Settings.ACTION_WIFI_SETTINGS,
+                        "android.settings.NETWORK_SETTINGS",
+                        android.provider.Settings.ACTION_SETTINGS,
+                    ).any { action ->
+                        try {
+                            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            true
+                        } catch (_: Throwable) {
+                            false
+                        }
+                    }
+                    result.success(opened)
+                }
                 "lennySplitTextureMode" -> {
                     org.moonfin.nativevideo.Media3VideoView.lennyTextureMode =
                         call.argument<Boolean>("on") == true
