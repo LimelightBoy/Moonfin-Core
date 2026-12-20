@@ -720,7 +720,15 @@ class PlexIptv {
     final texts = await Future.wait([
       for (final part in parts) _text(part).catchError((Object _) => ''),
     ]);
-    final joined = texts.where((t) => t.contains('#EXTINF') || t.contains('<programme')).join('\n');
+    final kept = texts.where((t) => t.contains('#EXTINF') || t.contains('<programme')).toList();
+    // Listings files after the first lose their XML header, so the joined
+    // text reads as one file.
+    for (var i = 1; i < kept.length; i++) {
+      kept[i] = kept[i]
+          .replaceFirst(RegExp(r'<\?xml[^>]*\?>'), '')
+          .replaceFirst(RegExp(r'<!DOCTYPE[^>]*>'), '');
+    }
+    final joined = kept.join('\n');
     // None of them could be read: the whole list, as before.
     return joined.isEmpty ? _text(url) : joined;
   }
