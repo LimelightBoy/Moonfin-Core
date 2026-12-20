@@ -121,7 +121,7 @@ if(!window.__lenny){window.__lenny=(function(){
   var all=[].slice.call(document.querySelectorAll(q)).filter(vis);
   var set1=new Set(all);
   cache=all.filter(function(e){for(var p=e.parentElement;p;p=p.parentElement){if(set1.has(p)&&p.tagName!='BODY')return false;}return true;});cacheAt=now;return cache;}
- function set(e){if(cur)cur.classList.remove('__lennyf');cur=e;if(!e)return;e.classList.add('__lennyf');var r=e.getBoundingClientRect(),m=Math.min(120,innerHeight*0.15);if(r.top<m||r.bottom>innerHeight-m){var y=r.top<m?r.top-m:r.bottom-(innerHeight-m);window.scrollBy({top:y,behavior:'instant'});cacheAt=0;}if(r.left<0||r.right>innerWidth){e.scrollIntoView({block:'nearest',inline:'nearest'});cacheAt=0;}}
+ function set(e){if(cur)cur.classList.remove('__lennyf');cur=e;if(!e)return;e.classList.add('__lennyf');var r=e.getBoundingClientRect(),m=Math.min(120,innerHeight*0.15);if(r.top<m||r.bottom>innerHeight-m){if(window.__lennyPinned&&window.__lennyRelease)window.__lennyRelease();var y=r.top<m?r.top-m:r.bottom-(innerHeight-m);window.scrollBy({top:y,behavior:'instant'});cacheAt=0;}if(r.left<0||r.right>innerWidth){e.scrollIntoView({block:'nearest',inline:'nearest'});cacheAt=0;}}
  function ok(){return cur&&document.contains(cur)&&vis(cur);}
  function first(){var vh=innerHeight,best=null,bd=1e12;items().forEach(function(e){var r=e.getBoundingClientRect();if(r.bottom<0||r.top>vh)return;var d=Math.max(0,r.top)*3+r.left;if(d<bd){bd=d;best=e;}});return best||items()[0]||null;}
  function move(dir){if(!ok()){set(first());return cur?'ok':'none';}
@@ -538,7 +538,17 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     }
     v.style.setProperty('object-fit', 'contain', 'important');
   }
+  var lastHref = location.href;
   function pin(){
+    // Lenny: a new page (sites that change page without reloading) forgets
+    // the old player, which may still sit at the bottom of the new one.
+    if (location.href !== lastHref) {
+      lastHref = location.href;
+      pinY = null;
+      window.__lennyPinned = false;
+      document.querySelectorAll('video').forEach(function(v){ v.__lennyWatched = false; });
+      try { letGo(); } catch(x) {}
+    }
     // Channel up/down lets the page move on purpose, until a video plays.
     if (window.__lennyFree) { window.__lennyPinned = false; pinY = null; return; }
     var p = player();
@@ -618,6 +628,14 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   });
   window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
   setInterval(pin, 1000);
+  // Lenny: scrolling with the remote lets go of a held player (except on a
+  // live channel), so the page can always be moved.
+  window.__lennyRelease = function(){
+    if (window.__lennyLive) return false;
+    window.__lennyFree = true; window.__lennyPinned = false; pinY = null;
+    try { letGo(); } catch(x) {}
+    return true;
+  };
 
   // Lenny: live channels sometimes start muted (sites mute autoplay). A big
   // video that's live (a saved live channel, or a stream with no end) gets
@@ -901,7 +919,9 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   Future<void> _scroll(double dx, double dy) async {
     // Not while a video is pinned to the screen.
     await _web?.evaluateJavascript(
-      source: 'if(!window.__lennyPinned||window.__lennyFree){window.scrollBy($dx,$dy);}',
+      source:
+          'if(window.__lennyPinned&&!window.__lennyFree&&window.__lennyRelease){window.__lennyRelease();}'
+          'if(!window.__lennyPinned||window.__lennyFree){window.scrollBy($dx,$dy);}',
     );
   }
 
