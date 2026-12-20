@@ -705,6 +705,13 @@ class PlexIptv {
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_australia.m3u8',
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_canada.m3u8',
     ],
+
+    // Pluto's channels follow where the TV appears to be (the VPN), so its
+    // listings cover both the UK and the US.
+    'https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/gb.xml.gz': [
+      'https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/gb.xml.gz',
+      'https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/us.xml.gz',
+    ],
   };
 
   Future<String> _lennyText(String url) async {
@@ -713,7 +720,7 @@ class PlexIptv {
     final texts = await Future.wait([
       for (final part in parts) _text(part).catchError((Object _) => ''),
     ]);
-    final joined = texts.where((t) => t.contains('#EXTINF')).join('\n');
+    final joined = texts.where((t) => t.contains('#EXTINF') || t.contains('<programme')).join('\n');
     // None of them could be read: the whole list, as before.
     return joined.isEmpty ? _text(url) : joined;
   }
@@ -813,7 +820,7 @@ class PlexIptv {
       return cached.programmes;
     }
     final now = DateTime.now().toUtc();
-    final programmes = _text(url).then(
+    final programmes = _lennyText(url).then(
       (xml) => _parseXmltvOff(
         xml,
         {...guideIds},
