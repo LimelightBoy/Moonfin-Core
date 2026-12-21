@@ -3,6 +3,7 @@ import 'package:server_core/server_core.dart';
 
 import '../plex_item_mapper.dart';
 import 'plex_apis.dart';
+import 'intro_hater.dart';
 import 'the_intro_db.dart';
 
 class PlexItemsApi implements ItemsApi {
@@ -10,6 +11,7 @@ class PlexItemsApi implements ItemsApi {
   final bool Function() _mayDeleteMedia;
   String? _machineId;
   final TheIntroDb _introDb;
+  final IntroHater _introHater = IntroHater();
 
   /// A show's provider ids by its rating key, for TheIntroDB lookups.
   final Map<String, Map<String, String>> _showIds = {};
@@ -937,19 +939,30 @@ class PlexItemsApi implements ItemsApi {
             return const [];
           }
           final ids = await _showProviderIds(showKey);
-          return _introDb.segments(
+          final found = await _introDb.segments(
             itemId: itemId,
             ids: ids,
             season: season,
             episode: episode,
             durationMs: duration,
           );
-        case 'movie':
-          return _introDb.segments(
+          // Lenny: IntroHater when TheIntroDB has nothing for it.
+          if (found.isNotEmpty) return found;
+          return _introHater.segments(
             itemId: itemId,
-            ids: _guidIds(item['Guid'], legacy: item['guid']),
+            imdbId: ids['imdb'],
+            season: season,
+            episode: episode,
+          );
+        case 'movie':
+          final ids = _guidIds(item['Guid'], legacy: item['guid']);
+          final found = await _introDb.segments(
+            itemId: itemId,
+            ids: ids,
             durationMs: duration,
           );
+          if (found.isNotEmpty) return found;
+          return _introHater.segments(itemId: itemId, imdbId: ids['imdb']);
         default:
           return const [];
       }
