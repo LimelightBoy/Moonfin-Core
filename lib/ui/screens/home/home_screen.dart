@@ -41,6 +41,7 @@ import '../../../data/services/theme_music_service.dart';
 import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/services/plugin_sync_service.dart';
 import '../../../data/services/plus_streaming.dart';
+import '../../widgets/plus/plus_reorder_apps.dart';
 import '../../../data/services/row_data_source.dart';
 import '../../../data/services/user_data_sync.dart';
 import '../../../data/services/youtube_stream_resolver.dart';
@@ -6046,6 +6047,7 @@ class _ContentRowsState extends State<_ContentRows>
         },
         onLongPress: (_, item) {
           if (identical(item, _seeAllItem)) return;
+          if (_lennyArrangeApps(row, item)) return;
           showContextMenu(
             context,
             item,
@@ -6459,13 +6461,16 @@ class _ContentRowsState extends State<_ContentRows>
                         _stopPreviewFor(item, rowIndex);
                       }
                     },
-                    onLongPress: () => showContextMenu(
-                      context,
-                      item,
-                      onChanged: () => setState(() {}),
-                      isContinueWatchingOrNextUp:
-                          _isContinueWatchingOrNextUp(row),
-                    ),
+                    onLongPress: () {
+                      if (_lennyArrangeApps(row, item)) return;
+                      showContextMenu(
+                        context,
+                        item,
+                        onChanged: () => setState(() {}),
+                        isContinueWatchingOrNextUp:
+                            _isContinueWatchingOrNextUp(row),
+                      );
+                    },
                     onTap: () {
                       if (isV2MobileTouch) {
                         final opens = _v2Expansion.tapToOpen(previewKey);
@@ -7083,6 +7088,18 @@ class _ContentRowsState extends State<_ContentRows>
         ),
       ),
     ];
+  }
+
+  /// Lenny: holding OK on an app or site on the apps row arranges the row.
+  bool _lennyArrangeApps(HomeRow row, AggregatedItem item) {
+    if (row.id != 'lennyServices') return false;
+    unawaited(() async {
+      final changed = await showPlusReorderApps(context, row.items, startId: item.id);
+      if (changed && mounted) {
+        await widget.viewModel.load(preserveExisting: true);
+      }
+    }());
+    return true;
   }
 
   /// Lenny: whether a Continue watching / Next up tile can be played now.

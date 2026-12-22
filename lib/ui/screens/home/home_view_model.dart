@@ -9,6 +9,7 @@ import '../../../data/services/plus_outside_rows.dart';
 import '../../../data/services/plus_websites.dart';
 import 'dart:convert';
 import 'dart:io';
+import '../../widgets/plus/plus_reorder_apps.dart';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -2156,7 +2157,8 @@ class HomeViewModel extends ChangeNotifier {
         id: 'lennyServices',
         title: hub ? 'Your services' : 'Your apps & sites',
         rowType: HomeRowType.pluginDynamic,
-        items: [
+        // Lenny: in the order set by holding OK on one of them.
+        items: plusSortApps([
           for (final name in plusMyServiceNames)
             if (plusStreamingServiceNamed(name) case final service?)
               AggregatedItem(
@@ -2195,7 +2197,7 @@ class HomeViewModel extends ChangeNotifier {
                 'PlusExternalId': site.url,
               },
             ),
-        ],
+        ], await plusAppsOrder()),
         totalCount: plusMyServiceNames.length + 1 + sites.length,
       ),
       if (topItems != null && topItems.length >= 3)
