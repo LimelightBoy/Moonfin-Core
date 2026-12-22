@@ -872,6 +872,9 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   DateTime _lastMove = DateTime.now();
   double _progress = 0;
   bool _showBar = true;
+
+  /// Lenny: a video has played on this page, so the button bar is hidden.
+  bool _watching = false;
   Timer? _barTimer;
 
   @override
@@ -908,6 +911,31 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
     _focus.dispose();
     super.dispose();
   }
+
+  Widget _chip(Widget child) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: child,
+  );
+
+  Widget _key(Color colour, String label, {bool last = false}) => Padding(
+    padding: EdgeInsets.only(right: last ? 0 : 16),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 7),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
+      ],
+    ),
+  );
 
   void _hideBarSoon() {
     _barTimer?.cancel();
@@ -1355,12 +1383,21 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                         if (args.length >= 2 && args[0] is num && args[1] is num) {
                           _videoPos = (args[0] as num).toInt();
                           _videoLen = (args[1] as num).toInt();
+                          // Lenny: once something plays, the button bar
+                          // makes way for it.
+                          if (args.length >= 3 && args[2] == true && !_watching && mounted) {
+                            setState(() => _watching = true);
+                          }
                           unawaited(_saveProgress(force: false));
                           _checkUpNext();
                         }
                         return null;
                       },
                     );
+                  },
+                  // Lenny: a new page brings the button bar back.
+                  onUpdateVisitedHistory: (_, _, _) {
+                    if (_watching && mounted) setState(() => _watching = false);
                   },
                   onLoadStop: (_, _) {
                     unawaited(_lennyFindEpisode());
@@ -1407,74 +1444,49 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                     backgroundColor: Colors.transparent,
                   ),
                 ),
+              // Lenny: what each coloured button does, at the top of every
+              // page until something plays.
               Positioned(
                 top: 16,
                 left: 24,
                 right: 24,
                 child: IgnorePointer(
                   child: AnimatedOpacity(
-                    opacity: _showBar ? 1 : 0,
+                    opacity: _watching ? 0 : 1,
                     duration: const Duration(milliseconds: 250),
                     child: Row(
                       children: [
                         Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '${widget.title}  ·  Arrows move, OK clicks, '
-                              'Channel up/down scrolls, Back goes back  ·  '
-                              'Green saves to Lenny, Red removes',
+                          child: _chip(
+                            Text(
+                              widget.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                              ),
+                              style: const TextStyle(color: Colors.white, fontSize: 13),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        // Lenny: the split screen button.
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.7),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 12,
-                                height: 12,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF2F7BFF),
-                                  shape: BoxShape.circle,
+                        if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+                          const SizedBox(width: 12),
+                          _chip(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _key(const Color(0xFFE5383B), 'Remove'),
+                                _key(const Color(0xFF2BB673), 'Save to Lenny'),
+                                _key(
+                                  const Color(0xFFF4C430),
+                                  _appMode ? 'Cursor' : 'Remote control',
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                PlusSplitScreen.instance.active
-                                    ? Icons.vertical_split
-                                    : Icons.vertical_split_outlined,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Split screen',
-                                style: TextStyle(color: Colors.white, fontSize: 13),
-                              ),
-                            ],
+                                _key(
+                                  const Color(0xFF2F7BFF),
+                                  PlusSplitScreen.instance.active ? 'Split screen on' : 'Split screen',
+                                  last: true,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                         const Spacer(),
                         if (widget.showVpnChip) const PlusVpnChip(),
                       ],
