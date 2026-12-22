@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'ui/widgets/plus/plus_quick_settings.dart';
 import 'ui/widgets/plus/plus_split_screen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart'
@@ -797,6 +798,19 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
     }
 
     final key = event.logicalKey;
+    // Lenny: Menu opens quick settings on every screen except while
+    // something is playing. Holding OK still brings up an item's options.
+    if (PlatformDetection.isTV &&
+        key == LogicalKeyboardKey.contextMenu &&
+        plusQuickSettingsHeld == 0 &&
+        !_isPlayerRoute() &&
+        !_isEditingText()) {
+      final ctx = appRouter.routerDelegate.navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        unawaited(plusMenuQuickSettings(ctx));
+        return true;
+      }
+    }
     if ((key == LogicalKeyboardKey.guide || key.isRecordingsKey) &&
         _canTakeLiveTvShortcut()) {
       unawaited(_openLiveTvShortcut(key));

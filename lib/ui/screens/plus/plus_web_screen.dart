@@ -15,6 +15,7 @@ import '../../screensaver/screensaver_controller.dart';
 import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../widgets/plus/plus_quick_settings.dart';
 import '../../widgets/plus/plus_split_screen.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../../data/services/plus_websites.dart';
@@ -880,6 +881,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   @override
   void initState() {
     super.initState();
+    plusQuickSettingsHeld++;
     _hideBarSoon();
     SystemUi.hold(this);
     unawaited(_loadMode());
@@ -896,6 +898,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
 
   @override
   void dispose() {
+    plusQuickSettingsHeld--;
     if (GetIt.instance.isRegistered<ThemeMusicService>()) {
       GetIt.instance<ThemeMusicService>().releaseStream(this);
     }
@@ -1187,10 +1190,15 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
       return KeyEventResult.handled;
     }
     final key = event.logicalKey;
-    // Lenny: blue, or the Menu button, opens split screen with an HDMI
-    // input beside the website.
-    if (key == LogicalKeyboardKey.colorF3Blue ||
-        key == LogicalKeyboardKey.contextMenu) {
+    // Lenny: Menu opens quick settings, except while a video plays.
+    if (key == LogicalKeyboardKey.contextMenu) {
+      if (!_watching && event is KeyDownEvent) {
+        unawaited(plusMenuQuickSettings(context));
+      }
+      return KeyEventResult.handled;
+    }
+    // Lenny: blue opens split screen with an HDMI input beside the website.
+    if (key == LogicalKeyboardKey.colorF3Blue) {
       unawaited(showPlusSplitScreenMenu(context));
       return KeyEventResult.handled;
     }

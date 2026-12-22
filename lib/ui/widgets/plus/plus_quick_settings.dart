@@ -8,8 +8,32 @@ import 'package:get_it/get_it.dart';
 import '../../../data/services/plus_look.dart';
 import '../../../data/services/plus_vpn.dart';
 import '../../../preference/user_preferences.dart';
+import '../../screens/settings/settings_side_panel.dart';
+import '../settings/settings_panel.dart';
 import 'lenny_glass.dart';
 import 'plus_split_screen.dart';
+
+/// Lenny: screens that answer the Menu button themselves (the website
+/// browser) hold this so Menu isn't taken by [plusMenuQuickSettings].
+int plusQuickSettingsHeld = 0;
+bool _quickOpen = false;
+
+/// Lenny: quick settings from the remote's Menu button, on any screen
+/// without its own top bar. All settings opens the usual side panel.
+Future<void> plusMenuQuickSettings(BuildContext context) async {
+  if (_quickOpen) return;
+  _quickOpen = true;
+  try {
+    await showPlusQuickSettings(
+      context,
+      openAllSettings: () async {
+        if (context.mounted) await SettingsPanel.open(context, const SettingsSidePanel());
+      },
+    );
+  } finally {
+    _quickOpen = false;
+  }
+}
 
 /// Lenny: the quick settings panel under the top bar's right-hand button:
 /// Wi-Fi, VPN, split screen, Snappy mode and All settings.
