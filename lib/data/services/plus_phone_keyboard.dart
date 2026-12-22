@@ -63,6 +63,10 @@ class PlusPhoneKeyboard {
     await refreshAddress();
   }
 
+  /// Lenny: a text box on a website in Lenny's browser, while it has focus.
+  /// Set by the browser; the phone page types into it.
+  final ValueNotifier<PlusWebField?> webField = ValueNotifier<PlusWebField?>(null);
+
   /// A text box that isn't one of Lenny's TV text boxes (search, and the
   /// like) is being typed in, so the QR code shows over the app.
   final ValueNotifier<bool> plainFieldOpen = ValueNotifier<bool>(false);
@@ -179,10 +183,15 @@ class PlusPhoneKeyboard {
         final field = CustomTVTextField.activeField.value;
         final plain = field == null ? _plainField() : null;
         final plainSecret = plain?.widget.obscureText ?? false;
+        final web = field == null && plain == null ? webField.value : null;
         response
           ..headers.contentType = ContentType.json
           ..write(
-            jsonEncode({
+            jsonEncode(web != null ? {
+              'open': true,
+              'password': web.password,
+              'text': web.password ? '' : web.text,
+            } : {
               'open': field != null || plain != null,
               'password': field?.isPassword ?? plainSecret,
               'text': field != null
@@ -221,6 +230,13 @@ class PlusPhoneKeyboard {
                 plain.widget.textInputAction ?? TextInputAction.done,
               );
             }
+          } else if (webField.value != null) {
+            final web = webField.value!;
+            if (text is String) {
+              web.text = text;
+              web.setText(text);
+            }
+            if (json['submit'] == true) web.submit();
           } else {
             response.statusCode = HttpStatus.conflict;
           }
@@ -390,4 +406,20 @@ class PlusPhoneKeyboardOverlay extends StatelessWidget {
       },
     );
   }
+}
+
+
+/// Lenny: a website's text box being typed into from the phone.
+class PlusWebField {
+  PlusWebField({
+    required this.password,
+    required this.text,
+    required this.setText,
+    required this.submit,
+  });
+
+  final bool password;
+  String text;
+  final void Function(String text) setText;
+  final void Function() submit;
 }

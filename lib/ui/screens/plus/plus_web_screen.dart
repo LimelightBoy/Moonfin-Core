@@ -16,6 +16,7 @@ import '../../screensaver/screensaver_controller.dart';
 import '../../../util/system_ui.dart';
 import '../../widgets/plus_vpn_chip.dart';
 import '../../widgets/plus/plus_save_dialogs.dart';
+import '../../../data/services/plus_phone_keyboard.dart';
 import '../../widgets/plus/plus_quick_settings.dart';
 import '../../widgets/plus/plus_split_screen.dart';
 import '../../../data/services/plus_startup.dart';
@@ -469,6 +470,40 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
 
   /// Lenny: every frame, players inside other sites' frames included, sends
   /// the longest video's place to the page, which hands it to Lenny.
+  /// Lenny: tells Lenny when a text box on the page has focus, so the
+  /// "type from your phone" code can show, and lets the phone type into it.
+  static const _typingJs = r'''
+(function(){if(window.__lennyTypeOn)return;window.__lennyTypeOn=1;
+function ok(e){if(!e)return false;if(e.isContentEditable)return true;if(e.tagName=='TEXTAREA')return true;if(e.tagName!='INPUT')return false;var t=(e.type||'text').toLowerCase();return ['text','search','email','password','url','tel','number',''].indexOf(t)>=0;}
+function val(e){return e.isContentEditable?e.innerText:e.value;}
+function send(e){try{window.flutter_inappwebview.callHandler('lennyInput',!!e,e?(e.type||'').toLowerCase()=='password':false,e?String(val(e)||''):'');}catch(x){}}
+document.addEventListener('focusin',function(ev){var e=ev.target;if(ok(e)){window.__lennyField=e;send(e);}},true);
+document.addEventListener('focusout',function(ev){if(ev.target===window.__lennyField){setTimeout(function(){if(document.activeElement!==window.__lennyField){window.__lennyField=null;send(null);}},300);}},true);
+window.__lennySetText=function(t){var e=window.__lennyField;if(!e)return;if(e.isContentEditable){e.innerText=t;}else{var p=e.tagName=='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set){d.set.call(e,t);}else{e.value=t;}}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};
+window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown','keypress','keyup'].forEach(function(k){e.dispatchEvent(new KeyboardEvent(k,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));});var f=e.form;if(f){if(f.requestSubmit){f.requestSubmit();}else{f.submit();}}};
+})();
+''';
+
+  void _onWebInput(List<dynamic> args) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) return;
+    final open = args.isNotEmpty && args[0] == true;
+    final phone = PlusPhoneKeyboard.instance;
+    if (!open) {
+      phone.webField.value = null;
+      return;
+    }
+    phone.webField.value = PlusWebField(
+      password: args.length > 1 && args[1] == true,
+      text: args.length > 2 ? '${args[2]}' : '',
+      setText: (t) => unawaited(
+        _web?.evaluateJavascript(source: 'window.__lennySetText&&window.__lennySetText(${jsonEncode(t)});'),
+      ),
+      submit: () => unawaited(
+        _web?.evaluateJavascript(source: 'window.__lennySubmit&&window.__lennySubmit();'),
+      ),
+    );
+  }
+
   static const _progressJs = r'''
 (function(){
   if (window.__lennyProgress) return; window.__lennyProgress = true;
@@ -900,6 +935,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
   @override
   void dispose() {
     plusQuickSettingsHeld--;
+    PlusPhoneKeyboard.instance.webField.value = null;
     if (GetIt.instance.isRegistered<ThemeMusicService>()) {
       GetIt.instance<ThemeMusicService>().releaseStream(this);
     }
@@ -1379,6 +1415,11 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                         forMainFrameOnly: false,
                       ),
                     UserScript(
+                      source: _typingJs,
+                      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+                      forMainFrameOnly: true,
+                    ),
+                    UserScript(
                       source: _progressJs,
                       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
                       forMainFrameOnly: false,
@@ -1386,6 +1427,7 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                   ]),
                   onWebViewCreated: (c) {
                     _web = c;
+                    c.addJavaScriptHandler(handlerName: 'lennyInput', callback: _onWebInput);
                     c.addJavaScriptHandler(
                       handlerName: 'lennyVideo',
                       callback: (args) {
@@ -1405,6 +1447,10 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                     );
                   },
                   // Lenny: a new page brings the button bar back.
+                  // Lenny: a new page clears the type-from-phone code.
+                  onLoadStart: (_, _) {
+                    PlusPhoneKeyboard.instance.webField.value = null;
+                  },
                   onUpdateVisitedHistory: (_, _, _) {
                     if (_watching && mounted) setState(() => _watching = false);
                   },
@@ -1501,6 +1547,18 @@ class _PlusWebScreenState extends State<PlusWebScreen> {
                       ],
                     ),
                   ),
+                ),
+              ),
+              // Lenny: scan to type from your phone, while a text box on the
+              // page has focus.
+              Positioned(
+                right: 24,
+                bottom: 24,
+                child: ValueListenableBuilder<PlusWebField?>(
+                  valueListenable: PlusPhoneKeyboard.instance.webField,
+                  builder: (context, field, _) => field == null
+                      ? const SizedBox.shrink()
+                      : const IgnorePointer(child: PlusPhoneKeyboardCard()),
                 ),
               ),
               // Lenny: Up next, over the page near the end of an episode.
