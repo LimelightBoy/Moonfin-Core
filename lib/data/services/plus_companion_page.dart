@@ -135,7 +135,7 @@ function hm(ms){var d=new Date(ms);return d.toLocaleTimeString([], {hour:'numeri
 function pct(a,b){var n=Date.now();if(!a||!b)return 0;return Math.max(0,Math.min(100,(n-a)*100/(b-a)));}
 var DATA={};
 function keep(o){var k='k'+Math.random().toString(36).slice(2,9);DATA[k]=o;return k;}
-function go(tab){S.tab=tab;S.show=null;['lib','live','remote'].forEach(function(t){document.getElementById('n-'+t).classList.toggle('on',t===tab);});render();window.scrollTo(0,0);}
+function go(tab){if(tab==='remote')loadVpn();S.tab=tab;S.show=null;['lib','live','remote'].forEach(function(t){document.getElementById('n-'+t).classList.toggle('on',t===tab);});render();window.scrollTo(0,0);}
 function top(){return '<div class="top"><div><small>Connected to</small><b>Lenny on your TV</b></div><div class="pill'+(S.online?'':' off')+'"><i></i>'+(S.online?'Online':'Offline')+'</div></div>';}
 function searchBox(ph){return '<label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8AFCB" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" enterkeyhint="search" placeholder="'+ph+'" value="'+esc(S.q)+'" oninput="typed(this.value)"></label>';}
 function typed(v){S.q=v;clearTimeout(typed.t);typed.t=setTimeout(function(){if(S.tab==='lib')loadLib();else loadLive();},350);}
@@ -215,7 +215,10 @@ function miniNow(){var n=S.now;if(!n||n.kind==='none')return '<div class="mini">
  if(n.kind==='live')return '<div class="mini"><div style="min-width:0"><span class="lbl">LIVE ON TV</span><b>'+esc(n.title)+'</b><span>'+esc(n.channel)+'</span></div></div>';
  var pos=Math.floor(n.pos/60)+':'+('0'+n.pos%60).slice(-2),dur=Math.floor(n.dur/60)+':'+('0'+n.dur%60).slice(-2);
  return '<div class="mini"><div class="pic">'+img(n.poster)+'</div><div style="min-width:0"><span class="lbl">'+(n.playing?'PLAYING ON TV':'PAUSED ON TV')+'</span><b>'+esc(n.type==='Episode'?(n.series||'')+' · '+(n.se||''):n.name)+'</b><span>'+pos+' of '+dur+'</span></div></div>';}
-function remoteView(){return miniNow()+'<div class="remote"><div class="dpad">'+
+function vpnCard(){var v=S.vpn;if(!v)return '';return '<div class="nowcard" style="flex-direction:row;align-items:center;gap:12px;margin:4px 20px 6px"><div class="logo" style="font-size:22px;background:rgba(255,255,255,.08)">'+(v.flag||'🌐')+'</div><div style="flex:1;min-width:0"><span class="lbl">VPN</span><b style="display:block;font-size:15px">'+(v.on?'On':'Off')+(v.country?' · '+esc(v.country):'')+'</b></div><button class="btn" style="flex:none;padding:0 14px" onclick="openVpn()">Open ExpressVPN</button></div>';}
+function openVpn(){api('vpn/open',{}).then(function(d){toast(d.ok?'ExpressVPN is open on the TV. Use the remote below to connect.':"ExpressVPN isn't installed on the TV.");setTimeout(loadVpn,8000);});}
+function loadVpn(){api('vpn').then(function(d){S.vpn=d;if(S.tab==='remote'&&!S.show){var y=window.scrollY;render();window.scrollTo(0,y);}}).catch(function(){});}
+function remoteView(){return miniNow()+vpnCard()+'<div class="remote"><div class="dpad">'+
  '<button style="left:98px;top:8px" aria-label="Up" onclick="key(\'up\')">'+ARR('M6 15l6-6 6 6')+'</button>'+
  '<button style="left:98px;bottom:8px" aria-label="Down" onclick="key(\'down\')">'+ARR('M6 9l6 6 6-6')+'</button>'+
  '<button style="left:8px;top:98px" aria-label="Left" onclick="key(\'left\')">'+ARR('M15 6l-6 6 6 6')+'</button>'+
@@ -232,6 +235,7 @@ function render(){var focused=document.activeElement&&document.activeElement.id=
  if(focused){var q=document.getElementById('q');if(q){q.focus();try{q.setSelectionRange(pos,pos);}catch(e){}}}}
 go('lib');loadLib();loadNow();
 setInterval(function(){if(document.hidden)return;if(S.tab==='remote'||S.tab==='live')loadNow();},5000);
+setInterval(function(){if(!document.hidden&&S.tab==='remote')loadVpn();},15000);
 setInterval(function(){if(!document.hidden&&S.tab==='live'&&!S.show)loadLive();},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){loadNow();if(S.tab==='lib'&&S.lib==='home'&&!S.q)loadLib();}});
 </script>

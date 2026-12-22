@@ -17,6 +17,7 @@ import 'plus_companion_page.dart';
 import 'plus_plex.dart';
 import 'plus_recorder.dart';
 import 'plus_saved.dart';
+import 'plus_vpn.dart';
 import 'plus_web_guide.dart';
 
 /// Lenny: the phone companion. A page the TV serves on the home network
@@ -112,6 +113,15 @@ class PlusCompanion {
         out = {'ok': f != null, 'message': f == null ? 'Live TV isn\'t playing on the TV.' : null};
       case '/api/hide':
         out = await _hide('${body['id'] ?? ''}', '${body['name'] ?? ''}');
+      case '/api/vpn':
+        final c = PlusVpn.instance.connection.value;
+        out = {
+          'on': c?.vpn == true,
+          'country': c?.country ?? c?.countryCode,
+          'flag': c?.countryCode == null ? '' : c!.flag,
+        };
+      case '/api/vpn/open':
+        out = {'ok': await PlusVpn.instance.openExpressVpn()};
       case '/api/key':
         out = await _key('${body['k'] ?? ''}');
       default:

@@ -62,6 +62,7 @@ object LennyRecorder {
         @Volatile var outHour = -1
         @Volatile var wroteInit = false
         @Volatile var startedAt = 0L
+        @Volatile var toldError = false
         var listener: LennyCapture.Listener? = null
 
         fun toJson(): JSONObject = JSONObject()
@@ -216,7 +217,10 @@ object LennyRecorder {
                     for (job in jobs.toList()) {
                         val isCatchup = job.kind == "catchup"
                         if (!isCatchup && job.endAt in 1 until now) {
-                            active.remove(job.id)?.let { finish(it) }
+                            active.remove(job.id)?.let {
+                                finish(it)
+                                tellFinished(it)
+                            }
                             jobs.remove(job)
                             changed = true
                             continue
@@ -258,9 +262,28 @@ object LennyRecorder {
 
     private fun safe(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().take(80).ifEmpty { "Recording" }
 
+    /** Lenny: a phone notification when a recording ends. */
+    private fun tellFinished(job: Job) {
+        if (job.kind != "record" || !LennyNotify.recordingsOn(app)) return
+        if (job.bytes <= 0L) {
+            LennyNotify.send(
+                app, "Recording failed",
+                "${job.title} on ${job.channel} didn't record." +
+                    (job.error?.let { " $it" } ?: ""),
+                "warning",
+            )
+        } else {
+            val mb = job.bytes / (1024 * 1024)
+            LennyNotify.send(app, "Recording finished", "${job.title} on ${job.channel} · $mb MB", "white_check_mark")
+        }
+    }
+
     private fun begin(job: Job) {
         active[job.id] = job
         job.startedAt = System.currentTimeMillis()
+        if (job.kind == "record" && LennyNotify.recordingsOn(app)) {
+            LennyNotify.send(app, "Recording started", "${job.title} on ${job.channel}", "red_circle")
+        }
         val capture = captureFor(job.url, keepSegments = 30)
         val listener = object : LennyCapture.Listener {
             override fun onSegment(bytes: ByteArray, init: ByteArray?) {
@@ -270,6 +293,14 @@ object LennyRecorder {
                 } catch (e: Throwable) {
                     job.error = e.message ?: e.javaClass.simpleName
                     Log.w(TAG, "write ${job.title}: ${job.error}")
+                    if (job.kind == "record" && !job.toldError && LennyNotify.recordingsOn(app)) {
+                        job.toldError = true
+                        LennyNotify.send(
+                            app, "Recording problem",
+                            "Lenny couldn't save ${job.title} to the NAS: ${job.error}",
+                            "warning",
+                        )
+                    }
                     try { job.out?.close() } catch (_: Throwable) {}
                     job.out = null
                 }

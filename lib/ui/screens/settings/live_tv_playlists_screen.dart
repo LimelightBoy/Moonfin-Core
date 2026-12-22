@@ -27,6 +27,7 @@ import 'dart:math';
 import 'package:server_core/server_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/services/plus_calendar.dart';
+import '../../../data/services/plus_nas_watch.dart';
 import '../../../data/services/plus_phone_keyboard.dart';
 import '../../../data/services/plus_settings_sync.dart';
 import '../../../data/services/plus_look.dart';
@@ -1246,6 +1247,37 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Send a test alert'),
               onTap: _testNtfy,
             ),
+            if (!_iPhone)
+              FutureBuilder<List<bool>>(
+                future: Future.wait([PlusNasWatch.recordingsOn(), PlusNasWatch.nasOn()]),
+                builder: (context, snap) {
+                  final v = snap.data ?? const [true, true];
+                  return Column(
+                    children: [
+                      SwitchListTile(
+                        secondary: const Icon(Icons.fiber_manual_record_outlined),
+                        title: const Text('Recordings'),
+                        subtitle: const Text('When a recording starts, finishes or goes wrong'),
+                        value: v[0],
+                        onChanged: (on) async {
+                          await PlusNasWatch.setRecordingsOn(on);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                      SwitchListTile(
+                        secondary: const Icon(Icons.dns_outlined),
+                        title: const Text('NAS offline'),
+                        subtitle: const Text("When Lenny can't reach your NAS, and when it's back"),
+                        value: v[1],
+                        onChanged: (on) async {
+                          await PlusNasWatch.setNasOn(on);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
             if (!_iPhone) _header('Type from your phone'),
             if (!_iPhone)
             ValueListenableBuilder<String?>(
