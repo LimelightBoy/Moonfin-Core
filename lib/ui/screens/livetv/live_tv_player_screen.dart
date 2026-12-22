@@ -1,5 +1,6 @@
 import '../../../data/services/plus_plex.dart';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId, plexIsCloudChannel;
+import '../../../data/services/plus_companion.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../widgets/plus/lenny_glass.dart';
 import '../playback/plus_direct_player_screen.dart';
@@ -278,6 +279,21 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
       for (final channel in widget.channels) channel.withSyncedUserData(),
     ];
     userDataSync.addListener(_onChannelUserDataChanged);
+    // Lenny: the phone companion asks what's on and changes channel here.
+    PlusCompanion.liveNow = () {
+      if (!mounted || _syncedChannels.isEmpty) return null;
+      final c = _currentChannel;
+      final p = _currentProgram;
+      return (id: c.id, name: c.name, programme: p?.name, start: p?.startDate, end: p?.endDate);
+    };
+    PlusCompanion.liveSwitch = (id) async {
+      if (!mounted) return false;
+      final i = _syncedChannels.indexWhere((c) => c.id == id);
+      if (i < 0) return false;
+      if (i != _currentIndex) await _switchChannel(i);
+      return true;
+    };
+    PlusCompanion.liveFromStart = _lennyWatchFromStart;
     _screensaverController.setPlaybackActive(true);
     _screensaverPlayingSub = _state.playingStream.listen(
       _screensaverController.setPlaybackActive,
@@ -358,6 +374,12 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   @override
   void dispose() {
+    // Only if a newer player hasn't taken over.
+    if (PlusCompanion.liveFromStart == _lennyWatchFromStart) {
+      PlusCompanion.liveNow = null;
+      PlusCompanion.liveSwitch = null;
+      PlusCompanion.liveFromStart = null;
+    }
     userDataSync.removeListener(_onChannelUserDataChanged);
     _screensaverPlayingSub?.cancel();
     _screensaverController.setPlaybackActive(false);

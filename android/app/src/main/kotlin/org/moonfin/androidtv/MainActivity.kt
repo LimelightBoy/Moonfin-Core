@@ -676,6 +676,24 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     }
                     result.success(opened)
                 }
+                // Lenny: a button pressed on the phone companion's remote,
+                // delivered to Lenny's own window as if from the TV remote.
+                "lennyKey" -> {
+                    val code = call.argument<Int>("code") ?: 0
+                    if (code <= 0) {
+                        result.success(false)
+                    } else {
+                        Thread {
+                            val ok = try {
+                                android.app.Instrumentation().sendKeyDownUpSync(code)
+                                true
+                            } catch (_: Throwable) {
+                                false
+                            }
+                            runOnUiThread { result.success(ok) }
+                        }.start()
+                    }
+                }
                 "lennySplitTextureMode" -> {
                     org.moonfin.nativevideo.Media3VideoView.lennyTextureMode =
                         call.argument<Boolean>("on") == true

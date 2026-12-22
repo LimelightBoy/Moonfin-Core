@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../data/services/plus_look.dart';
+import '../../../data/services/plus_phone_keyboard.dart';
 import '../../../data/services/plus_vpn.dart';
 import '../../../preference/user_preferences.dart';
 import '../../screens/settings/settings_side_panel.dart';
@@ -55,6 +58,8 @@ Future<void> showPlusQuickSettings(
       await showPlusSplitScreenMenu(context);
     case 'settings':
       await openAllSettings();
+    case 'companion':
+      await showPlusCompanionCode(context);
   }
 }
 
@@ -226,6 +231,15 @@ class _QuickSettingsPanelState extends State<_QuickSettingsPanel> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  // Lenny: the phone companion's code.
+                  if (defaultTargetPlatform == TargetPlatform.android) ...[
+                    _Wide(
+                      icon: Icons.phone_iphone_rounded,
+                      label: 'Phone companion',
+                      onPressed: () => Navigator.of(context).pop('companion'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   _Wide(
                     icon: Icons.settings_rounded,
                     label: 'All settings',
@@ -360,4 +374,52 @@ class _WideState extends State<_Wide> {
       ),
     );
   }
+}
+
+
+/// Lenny: scan to open the phone companion.
+Future<void> showPlusCompanionCode(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Phone companion'),
+      content: ValueListenableBuilder<String?>(
+        valueListenable: PlusPhoneKeyboard.instance.url,
+        builder: (context, _, _) {
+          final link = PlusPhoneKeyboard.instance.companionUrl;
+          if (link == null) {
+            return const Text('Connect the TV to your home Wi-Fi to use the phone companion.');
+          }
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.all(10),
+                child: QrImageView(data: link, size: 180, padding: EdgeInsets.zero),
+              ),
+              const SizedBox(width: 24),
+              const SizedBox(
+                width: 300,
+                child: Text(
+                  'Scan with your phone\'s camera to browse your films, shows and '
+                  'channels, send them to the TV, and use your phone as a remote.\n\n'
+                  'Your phone needs to be on the same Wi-Fi. Add the page to your '
+                  'home screen to open it like an app.',
+                  style: TextStyle(fontSize: 14, height: 1.4),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Done'),
+        ),
+      ],
+    ),
+  );
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'plus_companion.dart';
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +38,9 @@ class PlusPhoneKeyboard {
   /// The add page's address for [kind] (`playlist` or `website`).
   String? addUrl(String kind) =>
       url.value == null ? null : '${url.value}/add?kind=$kind';
+
+  /// Lenny: the phone companion's address.
+  String? get companionUrl => url.value == null ? null : '${url.value}/c/';
 
   /// Lenny: the phone page for the NAS details (address, login, folders).
   String? get nasUrl => url.value == null ? null : '${url.value}/nas';
@@ -179,6 +183,9 @@ class PlusPhoneKeyboard {
             });
           }
         }
+      } else if (path == '/$_token/c' || path.startsWith('/$_token/c/')) {
+        // Lenny: the phone companion.
+        await PlusCompanion.handle(request, path.substring('/$_token/c'.length), url.value ?? '/$_token');
       } else if (path == '/$_token/state' && request.method == 'GET') {
         final field = CustomTVTextField.activeField.value;
         final plain = field == null ? _plainField() : null;
