@@ -2852,6 +2852,10 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             child: const Text('Fix guide'),
           ),
           TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'hide'),
+            child: const Text('Hide channel'),
+          ),
+          TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
@@ -2861,6 +2865,18 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     if (!mounted || choice == null) return;
     if (choice == 'watch') {
       unawaited(_watchChannel(channelId));
+      return;
+    }
+    if (choice == 'hide') {
+      await _vm.hideChannel(channelId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${channel?.name ?? 'Channel'} hidden. Show it again in Settings, Lenny.',
+          ),
+        ),
+      );
       return;
     }
     final webUrl = channel?.rawData['LennyWebUrl'] as String?;
@@ -3493,7 +3509,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                         SnackBar(
                           content: Text(
                             '${channel.name} hidden. Show it again in '
-                            'Settings, Moonfin Plus.',
+                            'Settings, Lenny.',
                           ),
                         ),
                       );
