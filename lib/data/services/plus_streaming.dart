@@ -131,6 +131,16 @@ final plusExtraTrendingServices = <PlusStreamingService>[
     packages: const ['com.philo.philo.google', 'com.philo.philo'],
     searchUrl: (t) => 'https://www.philo.com/free',
   ),
+  // Lenny: free, with ads, no account needed. Its films and shows on
+  // demand; its live channels are already in Lenny's guide.
+  PlusStreamingService(
+    name: 'Pluto TV',
+    tmdbProvider: 300,
+    providerName: 'Pluto TV',
+    monetization: 'free|ads',
+    packages: const ['tv.pluto.android', 'tv.pluto.android.leanback'],
+    searchUrl: (t) => 'https://pluto.tv/search/details?query=${_q(t)}',
+  ),
   PlusStreamingService(
     name: 'ITVX',
     tmdbProvider: 41,
@@ -318,6 +328,7 @@ const _plusAppNames = <String, List<String>>{
   'Channel 5': ['Channel 5', 'My5', '5'],
   'Shudder': ['Shudder'],
   'YouTube': ['YouTube'],
+  'Pluto TV': ['Pluto TV'],
 };
 
 final _plusFoundPackages = <String, Future<List<String>>>{};
@@ -396,6 +407,7 @@ const plusMyServiceNames = [
   'ITVX',
   'Channel 4',
   'Channel 5',
+  'Pluto TV',
   'Philo',
   'YouTube',
 ];
@@ -412,6 +424,7 @@ PlusStreamingService? plusServiceForProvider(String providerName) {
   if (n.contains('disney')) return plusStreamingServiceNamed('Disney+');
   if (n.contains('tubi')) return plusStreamingServiceNamed('Tubi');
   if (n == 'philo') return plusStreamingServiceNamed('Philo');
+  if (n.contains('pluto')) return plusStreamingServiceNamed('Pluto TV');
   if (n.contains('itv')) return plusStreamingServiceNamed('ITVX');
   if (n.contains('shudder')) return plusStreamingServiceNamed('Shudder');
   if (n.contains('channel 4') || n == 'all 4' || n.contains('all4')) {
