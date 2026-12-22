@@ -396,6 +396,7 @@ const plusMyServiceNames = [
   'ITVX',
   'Channel 4',
   'Channel 5',
+  'Philo',
   'YouTube',
 ];
 
