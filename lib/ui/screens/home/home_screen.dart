@@ -7238,6 +7238,18 @@ class _ContentRowsState extends State<_ContentRows>
       switch (external) {
         case 'service':
           final service = plusStreamingServiceNamed(externalId);
+          if (service != null && plusIsAppOnly(service)) {
+            // Lenny: YouTube just opens its app.
+            unawaited(() async {
+              final r = await openPlusApp(service);
+              if (r == 'missing') {
+                messenger?.showSnackBar(
+                  SnackBar(content: Text('${service.name} isn\'t installed on this TV.')),
+                );
+              }
+            }());
+            return;
+          }
           if (service != null) {
             unawaited(PlusServiceBrowseScreen.open(context, service));
           }

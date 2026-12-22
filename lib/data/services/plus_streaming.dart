@@ -166,6 +166,24 @@ final plusExtraTrendingServices = <PlusStreamingService>[
   ),
 ];
 
+/// Lenny: apps on Home's services row that just open, with no catalogue
+/// to browse or Trending row (YouTube).
+final plusAppOnlyServices = <PlusStreamingService>[
+  PlusStreamingService(
+    name: 'YouTube',
+    tmdbProvider: 192,
+    packages: const [
+      'com.google.android.youtube.tv',
+      'com.google.android.youtube.googletv',
+      'com.amazon.firetv.youtube',
+      'com.google.android.youtube',
+    ],
+    searchUrl: (t) => 'https://www.youtube.com/results?search_query=${_q(t)}',
+  ),
+];
+
+bool plusIsAppOnly(PlusStreamingService s) => plusAppOnlyServices.contains(s);
+
 /// Every service the Trending tab can show, in its order.
 List<PlusStreamingService> get plusTrendingServices => [
   ...plusStreamingServices.values,
@@ -175,6 +193,9 @@ List<PlusStreamingService> get plusTrendingServices => [
 /// The service a card came from, by name, for opening its app.
 PlusStreamingService? plusStreamingServiceNamed(String? name) {
   for (final service in plusTrendingServices) {
+    if (service.name == name) return service;
+  }
+  for (final service in plusAppOnlyServices) {
     if (service.name == name) return service;
   }
   return null;
@@ -296,6 +317,7 @@ const _plusAppNames = <String, List<String>>{
   'Channel 4': ['Channel 4', 'All 4', 'All4'],
   'Channel 5': ['Channel 5', 'My5', '5'],
   'Shudder': ['Shudder'],
+  'YouTube': ['YouTube'],
 };
 
 final _plusFoundPackages = <String, Future<List<String>>>{};
@@ -346,6 +368,23 @@ Future<String> openPlusStreamingApp(
   }
 }
 
+/// Lenny: opens a service's app at its own home screen.
+Future<String> openPlusApp(PlusStreamingService service) async {
+  if (defaultTargetPlatform != TargetPlatform.android || kIsWeb) {
+    return 'missing';
+  }
+  try {
+    return await _platform.invokeMethod<String>('openStreamingApp', {
+          'packages': await plusServicePackages(service),
+          'uris': const <String>[],
+          'query': '',
+        }) ??
+        'missing';
+  } catch (_) {
+    return 'missing';
+  }
+}
+
 /// Lenny: the streaming services the viewer pays for. Only these get "Watch
 /// on" buttons; others are mentioned as "Also on".
 const plusMyServiceNames = [
@@ -357,6 +396,7 @@ const plusMyServiceNames = [
   'ITVX',
   'Channel 4',
   'Channel 5',
+  'YouTube',
 ];
 
 /// Which of the viewer's services a TMDB provider is, by its name (TMDB lists
