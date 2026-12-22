@@ -613,7 +613,8 @@ class PlusRecorder {
       for (final rule in rules) {
         final url = rule['webUrl'] as String?;
         if (url == null) continue;
-        for (final (start, _, title, _) in PlusWebGuide.all[url] ?? const []) {
+        for (final (start, _, title, _)
+            in PlusWebGuide.all[url] ?? const <(DateTime, DateTime, String, String)>[]) {
           if (seriesTitle(title) == rule['title']) found.add((rule, title, start.toLocal()));
         }
       }
