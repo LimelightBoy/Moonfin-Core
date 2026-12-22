@@ -110,6 +110,8 @@ class PlusCompanion {
         final f = liveFromStart;
         if (f != null) unawaited(f());
         out = {'ok': f != null, 'message': f == null ? 'Live TV isn\'t playing on the TV.' : null};
+      case '/api/hide':
+        out = await _hide('${body['id'] ?? ''}', '${body['name'] ?? ''}');
       case '/api/key':
         out = await _key('${body['k'] ?? ''}');
       default:
@@ -521,6 +523,16 @@ class PlusCompanion {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     unawaited(appRouter.push(Destinations.liveTvChannel(id)));
     return {'ok': true};
+  }
+
+  /// Hides a playlist channel, the same as Hide channel in the guide.
+  static Future<Map<String, dynamic>> _hide(String id, String name) async {
+    if (!id.startsWith('channel-')) {
+      return {'ok': false, 'message': 'Website channels are removed in Lenny\'s settings on the TV.'};
+    }
+    final store = plusIptvStore();
+    await store.saveHiddenChannels({...store.hiddenChannels(), id: name});
+    return {'ok': true, 'message': '$name hidden. Show it again in Settings, Lenny, on the TV.'};
   }
 
   static Future<Map<String, dynamic>> _record(Map<String, dynamic> b) async {

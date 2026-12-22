@@ -60,6 +60,11 @@ h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .ch .mid b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch .mid span{display:block;font-size:12px;color:#B8AFCB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .ch .go{font-size:12px;font-weight:600;color:#C9A8FF}
+.chw{position:relative;margin:0 20px 8px}.chw .ch{margin:0;width:100%;padding-right:52px}
+.dots{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px}
+.sheet{position:fixed;inset:0;z-index:20}.sbg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sbox{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#1C1628;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.sbox b{font-size:17px}.sbox span{font-size:13px;color:#B8AFCB;margin-top:-6px}.sbox .btn{flex:none;height:48px;font-size:15px}
 .nowcard{margin:0 20px 14px;border-radius:16px;background:linear-gradient(135deg,#2A2140,#17112A);padding:14px;display:flex;flex-direction:column;gap:8px}
 .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;color:#C9A8FF}
 .prog{height:4px;border-radius:2px;background:rgba(255,255,255,.15)}
@@ -116,6 +121,7 @@ h2{margin:0 0 10px;font-size:16px;font-weight:600}
   <button id="n-remote" onclick="go('remote')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="8" r="2"/><path d="M12 14v.01M12 17v.01"/></svg>Remote</button>
 </nav>
 <div id="toast" class="toast"></div>
+<div id="sheet" class="sheet hide"></div>
 <script>
 var KB='__KEYBOARD__';
 var S={tab:'lib',lib:'home',live:'fav',q:'',show:null,season:null,online:true,libItems:[],libMore:false,libStart:0};
@@ -139,7 +145,14 @@ function wideCard(it){var k=keep(it);var sub=it.type==='Episode'?esc(it.series||
  return '<button class="wide" onclick="tapItem(\''+k+'\')"><div class="pic">'+img(it.wide)+'<div class="shade"></div><div class="t">'+esc(it.type==='Episode'?(it.series||it.name):it.name)+'</div>'+bar(it.pct)+'</div><div class="sub">'+sub+'</div></button>';}
 function posterCard(it){var k=keep(it);return '<button class="poster" onclick="tapItem(\''+k+'\')"><div class="pic">'+img(it.poster)+bar(it.pct)+'</div><div class="nm">'+esc(it.name)+'</div></button>';}
 function chRow(c){var k=keep(c);var sub=c.now?esc(c.now)+(c.next?' · Next: '+esc(c.next):''):(c.next?'Next: '+esc(c.next):'No listings');
- return '<button class="ch" onclick="tapChannel(\''+k+'\')"><div class="logo">'+(c.logo?img(c.logo):esc((c.name||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(c.name)+'</b><span>'+sub+'</span></div><span class="go">Switch</span></button>';}
+ return '<div class="chw"><button class="ch" onclick="tapChannel(\''+k+'\')"><div class="logo">'+(c.logo?img(c.logo):esc((c.name||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(c.name)+'</b><span>'+sub+'</span></div><span class="go">Switch</span></button>'+(c.web?'':'<button class="dots" aria-label="More for '+esc(c.name)+'" onclick="chMenu(\''+k+'\')"><svg width="20" height="20" viewBox="0 0 24 24" fill="#B8AFCB"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>')+'</div>';}
+function chMenu(k){var c=DATA[k];if(!c)return;S.menu=c;renderSheet();}
+function renderSheet(){var el=document.getElementById('sheet');var c=S.menu;if(!c){el.className='sheet hide';el.innerHTML='';return;}var k=keep(c);
+ el.className='sheet';el.innerHTML='<div class="sbg" onclick="S.menu=null;renderSheet()"></div><div class="sbox"><b>'+esc(c.name)+'</b>'+(c.now?'<span>'+esc(c.now)+'</span>':'')+
+ '<button class="btn main" onclick="S.menu=null;renderSheet();tapChannel(\''+k+'\')">Watch on TV</button>'+
+ (c.start?'<button class="btn" onclick="S.menu=null;renderSheet();api(\'record\',{id:DATA[\''+k+'\'].id,title:DATA[\''+k+'\'].now,start:DATA[\''+k+'\'].start,end:DATA[\''+k+'\'].end,name:DATA[\''+k+'\'].name}).then(function(d){toast(d.message)})">Record what\'s on</button>':'')+
+ '<button class="btn rec" onclick="hideCh(\''+k+'\')">Hide channel</button><button class="btn" onclick="S.menu=null;renderSheet()">Cancel</button></div>';}
+function hideCh(k){var c=DATA[k];S.menu=null;renderSheet();if(!c)return;api('hide',{id:c.id,name:c.name}).then(function(d){toast(d.message||'Hidden');if(d.ok){S.chans=(S.chans||[]).filter(function(x){return x.id!==c.id;});if(S.home&&S.home.live)S.home.live=S.home.live.filter(function(x){return x.id!==c.id;});render();}}).catch(function(){toast("Can't reach the TV.");});}
 
 function tapItem(k){var it=DATA[k];if(!it)return;
  if(it.type==='Series'||it.type==='Movie'){openShow(it.id);return;}
