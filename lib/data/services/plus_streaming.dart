@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../preference/preference_constants.dart';
 import '../../util/seasonal_country.dart';
+import '../../ui/navigation/app_router.dart';
+import '../../ui/screens/plus/plus_web_screen.dart';
 import '../models/aggregated_item.dart';
 
 /// Moonfin Plus: a streaming service whose new and popular titles get a home
@@ -359,10 +364,33 @@ Future<List<String>> plusServicePackages(PlusStreamingService service) {
   });
 }
 
+const _inBrowserKey = 'lenny_streaming_in_browser';
+
+/// Lenny: whether films and shows on a streaming service open on the
+/// service's website in Lenny's browser instead of its app. On unless
+/// switched off.
+Future<bool> plusStreamingInBrowser() async {
+  try {
+    return (await SharedPreferences.getInstance()).getBool(_inBrowserKey) ?? true;
+  } catch (_) {
+    return true;
+  }
+}
+
+Future<void> setPlusStreamingInBrowser(bool v) async =>
+    (await SharedPreferences.getInstance()).setBool(_inBrowserKey, v);
+
 Future<String> openPlusStreamingApp(
   PlusStreamingService service,
   String title,
 ) async {
+  if (await plusStreamingInBrowser()) {
+    final context = appRouter.routerDelegate.navigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      unawaited(PlusWebScreen.open(context, url: service.searchUrl(title), title: title));
+      return 'browser';
+    }
+  }
   if (defaultTargetPlatform != TargetPlatform.android || kIsWeb) {
     return 'missing';
   }

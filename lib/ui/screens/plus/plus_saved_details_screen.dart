@@ -53,6 +53,18 @@ Future<void> plusPlaySaved(
       );
     } catch (_) {}
   }
+  // Lenny: in browser mode, a title saved from a website opens on the
+  // page it was saved from rather than a search.
+  if (service != null && website && await plusStreamingInBrowser() && context.mounted) {
+    await PlusWebScreen.open(
+      context,
+      url: saved.url,
+      title: saved.title,
+      watchKey: saved.url,
+      watchEpisode: episode,
+    );
+    return;
+  }
   if (service != null) {
     final how = await openPlusStreamingApp(service, saved.title);
     if (how == 'missing' && website && context.mounted) {

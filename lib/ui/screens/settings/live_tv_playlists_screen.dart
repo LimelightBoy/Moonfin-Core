@@ -1068,6 +1068,22 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               ),
               onTap: _editTmdbKey,
             ),
+            FutureBuilder<bool>(
+              future: plusStreamingInBrowser(),
+              builder: (context, snap) => SwitchListTile(
+                secondary: const Icon(Icons.public),
+                title: const Text("Open in Lenny's browser"),
+                subtitle: const Text(
+                  "Films and shows on a streaming service open on its website in Lenny's "
+                  "browser instead of its app. Some services won't play in a browser.",
+                ),
+                value: snap.data ?? true,
+                onChanged: (on) async {
+                  await setPlusStreamingInBrowser(on);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
             _header('Free channels in the UK'),
             ..._presetTiles(
               PlusPresetStatus.live(plusUkPresets),
