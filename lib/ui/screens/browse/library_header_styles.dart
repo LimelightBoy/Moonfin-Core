@@ -56,6 +56,7 @@ class LibraryHeaderModel {
     this.displayLabel,
     this.onDisplay,
     this.onShuffle,
+    this.onUniverses,
     this.hud,
   });
 
@@ -91,6 +92,9 @@ class LibraryHeaderModel {
   final String? displayLabel;
   final VoidCallback? onDisplay;
   final VoidCallback? onShuffle;
+
+  /// Lenny: opens Universes, on the Films tab.
+  final VoidCallback? onUniverses;
 
   /// Whether the current sort can jump by letter at all.
   final bool alphabetApplies;
@@ -215,6 +219,16 @@ class ModernLibraryHeader extends StatelessWidget {
                                 onTap: m.onShow!,
                               ),
                             ],
+                            if (m.onUniverses != null) ...[
+                              gap,
+                              FocusableToolbarButton(
+                                icon: Icons.route_rounded,
+                                tooltip: 'Universes',
+                                size: 44 * scale,
+                                iconSize: 22 * scale,
+                                onTap: m.onUniverses!,
+                              ),
+                            ],
                             if (m.onShuffle != null) ...[
                               gap,
                               FocusableToolbarButton(
@@ -290,6 +304,14 @@ class CompactLibraryHeader extends StatelessWidget {
               _homeButton(m, 40, 24),
               const SizedBox(width: 8),
               Expanded(child: _LibraryTitle(m, fontSize: 24)),
+              if (showControls && m.onUniverses != null)
+                FocusableToolbarButton(
+                  icon: Icons.route_rounded,
+                  tooltip: 'Universes',
+                  size: 40,
+                  iconSize: 22,
+                  onTap: m.onUniverses!,
+                ),
               if (showControls && m.onShuffle != null)
                 FocusableToolbarButton(
                   icon: Icons.shuffle,
@@ -473,6 +495,14 @@ class DockedLibraryPanel extends StatelessWidget {
                   onTap: m.onShow!,
                 ),
               ],
+              if (m.onUniverses != null) ...[
+                rowGap,
+                _PanelRow(
+                  icon: Icons.route_rounded,
+                  label: 'Universes',
+                  onTap: m.onUniverses!,
+                ),
+              ],
               if (m.onShuffle != null) ...[
                 rowGap,
                 _PanelRow(
@@ -559,6 +589,12 @@ class DockedLibraryBar extends StatelessWidget {
               icon: Icons.category_outlined,
               label: l10n.groupByTitle,
               onTap: m.onGroupBy!,
+            ),
+          if (m.onUniverses != null)
+            _BarButton(
+              icon: Icons.route_rounded,
+              label: 'Universes',
+              onTap: m.onUniverses!,
             ),
           if (m.onShuffle != null)
             _BarButton(
