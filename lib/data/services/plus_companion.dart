@@ -11,6 +11,7 @@ import 'package:server_plex/server_plex.dart';
 
 import '../../ui/navigation/app_router.dart';
 import '../../ui/navigation/destinations.dart';
+import '../../ui/screens/plus/plus_saved_details_screen.dart';
 import '../../ui/screens/plus/plus_web_screen.dart';
 import 'media_server_client_factory.dart';
 import 'plus_companion_page.dart';
@@ -96,7 +97,8 @@ class PlusCompanion {
       case '/api/search':
         out = await _search(q['q'] ?? '');
       case '/api/show':
-        out = await _show(q['id'] ?? '', q['season']);
+        final id = q['id'] ?? '';
+        out = id.startsWith(_savedPrefix) ? await _savedShow(id) : await _show(id, q['season']);
       case '/api/live':
         out = await _live(q['f'] ?? 'fav', q['q'] ?? '');
       case '/api/now':
@@ -182,6 +184,63 @@ class PlusCompanion {
     };
   }
 
+  // ---- Lenny: films and shows saved from streaming services and websites ----
+
+  static const _savedPrefix = 'saved:';
+
+  static Map<String, dynamic> _savedCard(PlusSavedTitle t) {
+    String? web(String? u) => u != null && u.startsWith('https://') ? u : null;
+    final poster = web(t.poster);
+    final wide = web(t.art) ?? poster;
+    return {
+      'id': '$_savedPrefix${t.url}',
+      'type': 'Saved',
+      'show': t.kind == PlusSavedKind.show,
+      'name': t.title,
+      'year': t.year,
+      'service': t.service ?? 'Website',
+      'pct': 0,
+      'poster': poster,
+      'wide': wide,
+      'backdrop': wide,
+    };
+  }
+
+  /// Saved films or shows ([kind]), newest first, matching [query] if given.
+  static Future<List<Map<String, dynamic>>> _saved(
+    List<PlusSavedKind> kinds, {
+    String query = '',
+  }) async {
+    try {
+      final q = query.trim().toLowerCase();
+      final list = [
+        for (final k in kinds) ...await PlusSaved.ofKind(k),
+      ]
+        ..removeWhere((t) => q.isNotEmpty && !t.title.toLowerCase().contains(q))
+        ..sort((a, b) => (b.savedAt ?? DateTime(2000)).compareTo(a.savedAt ?? DateTime(2000)));
+      return [for (final t in list) _savedCard(t)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> _savedShow(String id) async {
+    final t = await PlusSaved.find(id.substring(_savedPrefix.length)).catchError((_) => null);
+    if (t == null) return {'error': 'Not found'};
+    return {'show': _savedCard(t)};
+  }
+
+  /// Opens a saved title's Lenny page on the TV, where it plays from.
+  static Future<Map<String, dynamic>> _openSaved(String id) async {
+    final url = id.substring(_savedPrefix.length);
+    appRouter.go(Destinations.home);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final context = appRouter.routerDelegate.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return {'ok': false};
+    unawaited(PlusSavedDetailsScreen.open(context, url));
+    return {'ok': true};
+  }
+
   static Future<Map<String, dynamic>> _home() async {
     final c = _client;
     if (c == null) return {'error': 'Lenny isn\'t signed in to your server.'};
@@ -210,6 +269,7 @@ class PlusCompanion {
       'films': [for (final m in results[2]) _card(m)],
       'shows': [for (final m in results[3]) _card(m)],
       'live': (await _live('fav', '', limit: 4))['channels'],
+      'saved': (await _saved(const [PlusSavedKind.show, PlusSavedKind.film])).take(20).toList(),
     };
   }
 
@@ -229,8 +289,11 @@ class PlusCompanion {
           )
           .timeout(const Duration(seconds: 20));
       final items = _items(res);
+      final saved = start == 0
+          ? await _saved([type == 'Series' ? PlusSavedKind.show : PlusSavedKind.film])
+          : const <Map<String, dynamic>>[];
       return {
-        'items': [for (final m in items) _card(m)],
+        'items': [...saved, for (final m in items) _card(m)],
         'more': items.length >= 60,
       };
     } catch (_) {
@@ -259,8 +322,9 @@ class PlusCompanion {
         ];
       } catch (_) {}
     }
+    final saved = await _saved(const [PlusSavedKind.show, PlusSavedKind.film], query: q);
     final live = await _live('all', q, limit: 20);
-    return {'items': items, 'channels': live['channels']};
+    return {'items': [...saved, ...items], 'channels': live['channels']};
   }
 
   static Future<Map<String, dynamic>> _show(String id, String? seasonId) async {
@@ -499,6 +563,7 @@ class PlusCompanion {
 
   static Future<Map<String, dynamic>> _play(String id) async {
     if (id.isEmpty) return {'ok': false};
+    if (id.startsWith(_savedPrefix)) return _openSaved(id);
     final c = _client;
     var target = id;
     // A show plays its next episode.

@@ -155,7 +155,7 @@ function renderSheet(){var el=document.getElementById('sheet');var c=S.menu;if(!
 function hideCh(k){var c=DATA[k];S.menu=null;renderSheet();if(!c)return;api('hide',{id:c.id,name:c.name}).then(function(d){toast(d.message||'Hidden');if(d.ok){S.chans=(S.chans||[]).filter(function(x){return x.id!==c.id;});if(S.home&&S.home.live)S.home.live=S.home.live.filter(function(x){return x.id!==c.id;});render();}}).catch(function(){toast("Can't reach the TV.");});}
 
 function tapItem(k){var it=DATA[k];if(!it)return;
- if(it.type==='Series'||it.type==='Movie'){openShow(it.id);return;}
+ if(it.type==='Series'||it.type==='Movie'||it.type==='Saved'){openShow(it.id);return;}
  play(it.id,it.name);}
 function play(id,name){api('play',{id:id}).then(function(){toast('Playing on the TV'+(name?': '+name:''));}).catch(function(){toast("Can't reach the TV.");});}
 function tapChannel(k){var c=DATA[k];if(!c)return;api('channel',{id:c.id,url:c.url,name:c.name}).then(function(){toast('Switching to '+c.name);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});}
@@ -173,6 +173,7 @@ function libView(){var h=topBar()+searchBox('Search films, shows and channels')+
   if((d.continue||[]).length)h+='<div class="sec"><h2>Continue watching</h2><div class="row">'+d.continue.map(wideCard).join('')+'</div></div>';
   if((d.films||[]).length)h+='<div class="sec"><h2>Recently added films</h2><div class="row">'+d.films.map(posterCard).join('')+'</div></div>';
   if((d.shows||[]).length)h+='<div class="sec"><h2>Recently added shows</h2><div class="row">'+d.shows.map(posterCard).join('')+'</div></div>';
+  if((d.saved||[]).length)h+='<div class="sec"><h2>Saved to Lenny</h2><div class="row">'+d.saved.map(posterCard).join('')+'</div></div>';
   if((d.live||[]).length)h+='<div class="sec"><h2>On now</h2>'+d.live.map(chRow).join('')+'</div>';return h;}
  if(!S.libItems.length)return h+'<div class="empty">Loading…</div>';
  return h+'<div class="grid">'+S.libItems.map(posterCard).join('')+'</div>'+(S.libMore?'<button class="more" onclick="moreLib()">Show more</button>':'')+'<div style="height:12px"></div>';}
@@ -181,9 +182,15 @@ function libView(){var h=topBar()+searchBox('Search films, shows and channels')+
 function openShow(id){S.show={loading:true};render();window.scrollTo(0,0);api('show?id='+encodeURIComponent(id)).then(function(d){S.show=d;render();}).catch(function(){S.show={error:"Can't reach the TV."};render();});}
 function pickSeason(id){var sid=S.show&&S.show.show?S.show.show.id:null;if(!sid)return;api('show?id='+encodeURIComponent(sid)+'&season='+encodeURIComponent(id)).then(function(d){S.show=d;render();});}
 function closeShow(){S.show=null;render();}
+function savedView(s,back){var tk=keep({id:s.id,name:s.name});var meta=[s.year,s.show?'TV show':'Film',s.service].filter(Boolean).join(' · ');
+ var h='<div class="hero">'+img(s.backdrop)+'<div class="shade"></div>'+back+'<div class="info"><h1>'+esc(s.name)+'</h1><div class="meta">'+esc(meta)+'</div></div></div>';
+ h+='<div class="pad"><button class="btn main" onclick="var x=DATA[\''+tk+'\'];openSaved(x.id,x.name)"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>Open on TV</button>';
+ h+='<p class="ov">Saved to Lenny. Its page opens on the TV, where you pick '+(s.show?'the episode':'Play')+'.</p></div>';
+ return h+'<div style="height:16px"></div>';}
+function openSaved(id,name){api('play',{id:id}).then(function(d){toast(d.ok?'Opening on the TV: '+name:'Lenny needs to be open on the TV.');}).catch(function(){toast("Can't reach the TV.");});}
 function showView(){var d=S.show;var back='<button class="back" aria-label="Back" onclick="closeShow()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>';
  if(d.loading||d.error)return '<div class="hero">'+back+'</div><div class="empty">'+(d.error?esc(d.error):'Loading…')+'</div>';
- var s=d.show;var meta=[s.year,s.type==='Series'?((d.seasons||[]).length+' season'+((d.seasons||[]).length===1?'':'s')):(s.mins?s.mins+' min':''),s.genres,s.rating].filter(Boolean).join(' · ');
+ var s=d.show;if(s.type==='Saved')return savedView(s,back);var meta=[s.year,s.type==='Series'?((d.seasons||[]).length+' season'+((d.seasons||[]).length===1?'':'s')):(s.mins?s.mins+' min':''),s.genres,s.rating].filter(Boolean).join(' · ');
  var label=s.type==='Series'?(d.next?'Play '+d.next.se+' on TV':'Play on TV'):(s.left?'Resume on TV':'Play on TV');
  var target=s.type==='Series'&&d.next?d.next.id:s.id;var tk=keep({id:target,name:s.name});
  var h='<div class="hero">'+img(s.backdrop)+'<div class="shade"></div>'+back+'<div class="info"><h1>'+esc(s.name)+'</h1><div class="meta">'+esc(meta)+'</div></div></div>';
