@@ -738,7 +738,7 @@ class PlexIptv {
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_australia.m3u8',
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_canada.m3u8',
       // Lenny's own list of free, official UK channels Free-TV doesn't
-      // carry (Samsung TV Plus and Rakuten style channels, BBC Red Button).
+      // carry (Samsung TV Plus and Rakuten style channels).
       'https://raw.githubusercontent.com/LimelightBoy/Moonfin-Core/main/.github/plus/lenny-extra-uk.m3u8',
     ],
 

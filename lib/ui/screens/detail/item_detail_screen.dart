@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/plus/plus_fix_match_dialog.dart';
 import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
@@ -2777,10 +2778,28 @@ class _DetailContentState extends State<_DetailContent> {
       ),
       if (viewModel.episodes.isNotEmpty) ...[
         const SizedBox(height: 32),
-        _SectionHeader(title: l10n.episodes),
+        // Lenny: oldest or newest first, remembered for every show.
+        Row(
+          children: [
+            Expanded(child: _SectionHeader(title: l10n.episodes)),
+            ValueListenableBuilder<bool>(
+              valueListenable: _LennyEpisodeOrder.newestFirst,
+              builder: (context, newest, _) => TextButton.icon(
+                onPressed: () => _LennyEpisodeOrder.set(!newest),
+                icon: Icon(newest ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded),
+                label: Text(newest ? 'Newest first' : 'Oldest first'),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
-        ...viewModel.episodes.map(
-          (ep) => Padding(
+        ValueListenableBuilder<bool>(
+          valueListenable: _LennyEpisodeOrder.newestFirst,
+          builder: (context, _, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final ep in _LennyEpisodeOrder.sorted(viewModel.episodes))
+                Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: DetailEpisodeCard(
               episode: ep,
@@ -2789,6 +2808,8 @@ class _DetailContentState extends State<_DetailContent> {
               isActive: viewModel.nextUp?.id == ep.id,
               contextSeasonId: item.id,
             ),
+          ),
+            ],
           ),
         ),
       ],
@@ -14247,6 +14268,36 @@ class _SpotlightOverflowTileState extends State<_SpotlightOverflowTile> {
         ),
       ),
     );
+  }
+}
+
+/// Lenny: the order episodes are listed in on a season's page.
+class _LennyEpisodeOrder {
+  static const _key = 'lenny_episodes_newest_first';
+  static final ValueNotifier<bool> newestFirst = ValueNotifier<bool>(false)
+    .._load();
+
+  static Future<void> set(bool v) async {
+    newestFirst.value = v;
+    try {
+      await (await SharedPreferences.getInstance()).setBool(_key, v);
+    } catch (_) {}
+  }
+
+  static List<AggregatedItem> sorted(List<AggregatedItem> episodes) {
+    if (!newestFirst.value) return episodes;
+    return episodes.reversed.toList();
+  }
+}
+
+extension on ValueNotifier<bool> {
+  void _load() {
+    unawaited(() async {
+      try {
+        final v = (await SharedPreferences.getInstance()).getBool(_LennyEpisodeOrder._key);
+        if (v != null) value = v;
+      } catch (_) {}
+    }());
   }
 }
 
