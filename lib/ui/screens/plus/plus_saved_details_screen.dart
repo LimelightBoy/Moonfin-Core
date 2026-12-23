@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../data/services/plus_episode_order.dart';
 import '../../../data/services/plus_saved.dart';
 import '../../../data/services/plus_streaming.dart';
 import '../../../data/services/plus_tmdb.dart';
@@ -860,6 +861,15 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
             selected: number == _season,
             onPressed: () => unawaited(_pickSeason(number)),
           ),
+        // Lenny: oldest or newest first, remembered for every show.
+        _PillButton(
+          label: PlusEpisodeOrder.newestFirst.value ? '↓ Newest first' : '↑ Oldest first',
+          selected: false,
+          onPressed: () async {
+            await PlusEpisodeOrder.set(!PlusEpisodeOrder.newestFirst.value);
+            if (mounted) setState(() {});
+          },
+        ),
       ],
     ),
     const SizedBox(height: 14),
@@ -869,7 +879,7 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
         child: LinearProgressIndicator(minHeight: 2),
       )
     else
-      for (final e in _episodes) _episodeTile(e),
+      for (final e in PlusEpisodeOrder.sorted(_episodes)) _episodeTile(e),
   ];
 
   /// Lenny: a show saved from a website opens the episode on the site, when
