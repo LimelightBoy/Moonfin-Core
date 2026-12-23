@@ -9,5 +9,5 @@ export 'src/plex_item_mapper.dart' show plexItemToJellyfin, plexPersonToJellyfin
 export 'src/plex_media_server_client.dart';
 
 export 'src/api/plex_live_tv_api.dart'
-    show plexIptvKeyFromChannelId, plexLiveRecordUrl, plexIsCloudChannel;
+    show PlexLiveTvApi, plexIptvKeyFromChannelId, plexLiveRecordUrl, plexIsCloudChannel;
 export 'src/api/pluto_tv.dart' show PlutoTv;

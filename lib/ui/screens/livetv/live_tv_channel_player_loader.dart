@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart';
+import 'package:server_plex/server_plex.dart' show PlexLiveTvApi;
 
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/viewmodels/live_tv_guide_view_model.dart';
@@ -76,7 +77,13 @@ class _LiveTvChannelPlayerLoaderState extends State<LiveTvChannelPlayerLoader> {
       // Not in the lineup (hidden tuner, stale favorite). Fall back to playing
       // just this channel without zapping.
       try {
-        final raw = await client.userLibraryApi.getItem(widget.channelId);
+        // Lenny: a playlist channel the guide hides as not working still
+        // gets a try, rather than failing before it starts.
+        final api = client.liveTvApi;
+        final raw = (api is PlexLiveTvApi
+                ? await api.iptvChannelItem(widget.channelId)
+                : null) ??
+            await client.userLibraryApi.getItem(widget.channelId);
         channels = [GuideChannel.fromRawItem(raw)];
         index = 0;
       } catch (_) {

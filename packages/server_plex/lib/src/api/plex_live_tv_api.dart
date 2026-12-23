@@ -353,8 +353,26 @@ class PlexLiveTvApi implements LiveTvApi {
         !favourites.contains(_channelId(plexIptvSource, channel.key));
     return [
       for (final channel in await iptv.channels())
-        if (!hide(channel))
-        {
+        if (!hide(channel)) _iptvChannelMap(channel),
+    ];
+  }
+
+  /// Lenny: one playlist channel by id, even when the lineup leaves it out
+  /// (marked dead), so search and favourites can still open it.
+  Future<Map<String, dynamic>?> iptvChannelItem(String id) async {
+    final iptv = _iptv;
+    final key = switch (plexChannelOf(id)) {
+      (source: plexIptvSource, :final channel) => channel,
+      _ => null,
+    };
+    if (iptv == null || key == null) return null;
+    for (final channel in await iptv.channels()) {
+      if (channel.key == key) return _iptvChannelMap(channel);
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _iptvChannelMap(PlexIptvChannel channel) => {
           'Id': _channelId(plexIptvSource, channel.key),
           // The flag of the channel's country leads its name in the guide.
           'Name': switch (plexIptvFlag(channel.country)) {
@@ -369,9 +387,7 @@ class PlexLiveTvApi implements LiveTvApi {
           'PlusGenre': ?_genre(channel.group),
           'ImageTags': {'Primary': ?channel.logo, 'Logo': ?channel.logo},
           'UserData': {'IsFavorite': false},
-        },
-    ];
-  }
+        };
 
   /// What's on the user's playlist channels between [start] and [end], from
   /// their XMLTV guides. [keys] limits it to some channels.
