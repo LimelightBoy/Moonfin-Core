@@ -1,5 +1,7 @@
 import '../../widgets/plus/plus_fix_match_dialog.dart';
 import '../../../data/services/plus_episode_order.dart';
+import '../../../data/services/plus_universes.dart';
+import '../plus/plus_universes_screen.dart';
 import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 import '../../../data/services/plus_tmdb.dart';
@@ -8609,7 +8611,17 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
           );
         });
       },
-      child: withDownloads,
+      child: viewModel.item?.type == 'Movie'
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                withDownloads,
+                // Lenny: the universe this film is part of, under the buttons.
+                _LennyUniverseLink(itemId: viewModel.item!.id),
+              ],
+            )
+          : withDownloads,
     );
   }
 
@@ -14263,6 +14275,85 @@ class _SpotlightOverflowTileState extends State<_SpotlightOverflowTile> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lenny: "Part of the Marvel Cinematic Universe · #8 of 23", from what
+/// Universes found last time; nothing loads for it.
+class _LennyUniverseLink extends StatefulWidget {
+  const _LennyUniverseLink({required this.itemId});
+  final String itemId;
+
+  @override
+  State<_LennyUniverseLink> createState() => _LennyUniverseLinkState();
+}
+
+class _LennyUniverseLinkState extends State<_LennyUniverseLink> {
+  ({String id, String name, int place, int of, String order})? _link;
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(PlusUniverses.linkFor(widget.itemId).then((l) {
+      if (mounted) setState(() => _link = l);
+    }));
+  }
+
+  void _open() {
+    final l = _link;
+    if (l == null) return;
+    unawaited(PlusUniverseScreen.openById(context, l.id, startAt: widget.itemId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _link;
+    if (l == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Focus(
+        onFocusChange: (f) => setState(() => _focused = f),
+        onKeyEvent: (_, e) {
+          if (e is KeyDownEvent &&
+              (e.logicalKey == LogicalKeyboardKey.select ||
+                  e.logicalKey == LogicalKeyboardKey.enter ||
+                  e.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+            _open();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          onTap: _open,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
+            decoration: BoxDecoration(
+              color: _focused ? Colors.white : Colors.white.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _focused ? Colors.white : Colors.white24),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.route_rounded, color: _focused ? Colors.black : Colors.white, size: 22),
+                const SizedBox(width: 10),
+                Text(
+                  'Part of ${l.name} · #${l.place} of ${l.of} in ${l.order.toLowerCase()}',
+                  style: TextStyle(
+                    color: _focused ? Colors.black : Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(Icons.chevron_right_rounded, color: _focused ? Colors.black : Colors.white70, size: 20),
+              ],
             ),
           ),
         ),
