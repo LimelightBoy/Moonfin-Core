@@ -737,6 +737,9 @@ class PlexIptv {
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_ireland.m3u8',
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_australia.m3u8',
       'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_canada.m3u8',
+      // Lenny's own list of free, official UK channels Free-TV doesn't
+      // carry (Samsung TV Plus and Rakuten style channels, BBC Red Button).
+      'https://raw.githubusercontent.com/LimelightBoy/Moonfin-Core/main/.github/plus/lenny-extra-uk.m3u8',
     ],
 
     // Pluto's channels follow where the TV appears to be (the VPN), so its
