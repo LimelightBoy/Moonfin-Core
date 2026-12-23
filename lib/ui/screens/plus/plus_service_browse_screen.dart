@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'plus_saved_details_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -156,6 +157,19 @@ class _PlusServiceBrowseScreenState extends State<PlusServiceBrowseScreen> {
   }
 
   Future<void> _open(_Title t) async {
+    // Lenny: Lenny's details page first.
+    await PlusSavedDetailsScreen.openStreaming(
+      context,
+      name: t.name,
+      isShow: _shows,
+      service: widget.service.name,
+      poster: t.poster,
+      year: int.tryParse(t.year ?? ''),
+    );
+  }
+
+  // ignore: unused_element
+  Future<void> _openService(_Title t) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final result = await openPlusStreamingApp(widget.service, t.name);
     if (result == 'missing') {

@@ -7333,6 +7333,19 @@ class _ContentRowsState extends State<_ContentRows>
       item.rawData['PlusStreamingService'] as String?,
     );
     if (streaming != null) {
+      // Lenny: Lenny's details page first; playing goes to the service.
+      final poster = item.rawData['PosterPath'] ?? item.rawData['LennyPoster'];
+      unawaited(PlusSavedDetailsScreen.openStreaming(
+        context,
+        name: item.name,
+        isShow: item.type == 'Series',
+        service: streaming.name,
+        poster: poster is String ? poster : null,
+        year: item.productionYear,
+      ));
+      return;
+    }
+    if (streaming != null) {
       final messenger = ScaffoldMessenger.maybeOf(context);
       unawaited(
         openPlusStreamingApp(streaming, item.name).then((result) {

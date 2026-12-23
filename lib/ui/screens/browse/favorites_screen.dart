@@ -1,4 +1,5 @@
 import '../../../data/services/plus_favourites.dart';
+import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
 
@@ -223,6 +224,17 @@ class _FavoritesScreenState extends State<FavoritesScreen>
       item.rawData['PlusStreamingService'] as String?,
     );
     if (service == null) return;
+    // Lenny: Lenny's details page first; playing goes to the service.
+    final poster = item.rawData['PosterPath'] ?? item.rawData['LennyPoster'];
+    unawaited(PlusSavedDetailsScreen.openStreaming(
+      context,
+      name: item.name,
+      isShow: item.type == 'Series',
+      service: service.name,
+      poster: poster is String ? poster : null,
+      year: item.productionYear,
+    ));
+    if (service.name.isNotEmpty) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     unawaited(
       openPlusStreamingApp(service, item.name).then((result) {

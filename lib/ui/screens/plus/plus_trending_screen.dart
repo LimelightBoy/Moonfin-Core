@@ -69,6 +69,19 @@ class _PlusTrendingScreenState extends State<PlusTrendingScreen> {
   }
 
   Future<void> _open(PlusStreamingService service, PlusTrendingTitle t) async {
+    // Lenny: Lenny's details page first.
+    await PlusSavedDetailsScreen.openStreaming(
+      context,
+      name: t.name,
+      isShow: t.type == 'Series',
+      service: service.name,
+      poster: t.poster,
+      year: t.year,
+    );
+  }
+
+  // ignore: unused_element
+  Future<void> _openService(PlusStreamingService service, PlusTrendingTitle t) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final result = await openPlusStreamingApp(service, t.name);
     if (result == 'missing') {

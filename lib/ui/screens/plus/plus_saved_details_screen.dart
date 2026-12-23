@@ -128,6 +128,35 @@ class PlusSavedDetailsScreen extends StatefulWidget {
     ),
   );
 
+  /// Lenny: a film or show from a streaming service opens Lenny's own
+  /// details page first; playing it is what goes to the service.
+  static Future<void> openStreaming(
+    BuildContext context, {
+    required String name,
+    required bool isShow,
+    required String service,
+    String? poster,
+    int? year,
+  }) {
+    final key = PlusQuickSave.keyFor(
+      name: name,
+      type: isShow ? 'Series' : 'Movie',
+      service: service,
+    );
+    return open(
+      context,
+      key,
+      preview: PlusSavedTitle(
+        url: key,
+        title: name,
+        kind: isShow ? PlusSavedKind.show : PlusSavedKind.film,
+        poster: poster != null && poster.startsWith('http') ? poster : null,
+        year: year,
+        service: service,
+      ),
+    );
+  }
+
   @override
   State<PlusSavedDetailsScreen> createState() => _PlusSavedDetailsScreenState();
 }
