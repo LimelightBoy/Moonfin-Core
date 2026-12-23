@@ -136,7 +136,7 @@ function pct(a,b){var n=Date.now();if(!a||!b)return 0;return Math.max(0,Math.min
 var DATA={};
 function keep(o){var k='k'+Math.random().toString(36).slice(2,9);DATA[k]=o;return k;}
 function go(tab){if(tab==='remote')loadVpn();S.tab=tab;S.show=null;['lib','live','remote'].forEach(function(t){document.getElementById('n-'+t).classList.toggle('on',t===tab);});render();window.scrollTo(0,0);}
-function top(){return '<div class="top"><div><small>Connected to</small><b>Lenny on your TV</b></div><div class="pill'+(S.online?'':' off')+'"><i></i>'+(S.online?'Online':'Offline')+'</div></div>';}
+function topBar(){return '<div class="top"><div><small>Connected to</small><b>Lenny on your TV</b></div><div class="pill'+(S.online?'':' off')+'"><i></i>'+(S.online?'Online':'Offline')+'</div></div>';}
 function searchBox(ph){return '<label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8AFCB" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" enterkeyhint="search" placeholder="'+ph+'" value="'+esc(S.q)+'" oninput="typed(this.value)"></label>';}
 function typed(v){S.q=v;clearTimeout(typed.t);typed.t=setTimeout(function(){if(S.tab==='lib')loadLib();else loadLive();},350);}
 function chips(list,cur,fn){return '<div class="chips">'+list.map(function(c){return '<button class="chip'+(c[0]===cur?' on':'')+'" onclick="'+fn+'(\''+c[0]+'\')">'+c[1]+'</button>';}).join('')+'</div>';}
@@ -165,7 +165,7 @@ function loadLib(){if(S.q.trim().length>=2){api('search?q='+encodeURIComponent(S
  if(S.lib==='home'){api('home').then(function(d){S.home=d;render();}).catch(render);}else{S.libStart=0;S.libItems=[];moreLib();}}
 function moreLib(){api('library?type='+(S.lib==='films'?'movie':'show')+'&start='+S.libStart).then(function(d){S.libItems=S.libItems.concat(d.items||[]);S.libMore=!!d.more;S.libStart+=60;render();}).catch(render);}
 function setLib(v){S.lib=v;S.home=v==='home'?S.home:null;render();loadLib();}
-function libView(){var h=top()+searchBox('Search films, shows and channels')+chips([['home','Home'],['films','Films'],['shows','TV shows']],S.lib,'setLib');
+function libView(){var h=topBar()+searchBox('Search films, shows and channels')+chips([['home','Home'],['films','Films'],['shows','TV shows']],S.lib,'setLib');
  if(S.res){var r=S.res;if(!(r.items||[]).length&&!(r.channels||[]).length)return h+'<div class="empty">Nothing found.</div>';
   if((r.items||[]).length)h+='<div class="sec"><h2>Films and TV shows</h2><div class="grid">'+r.items.map(posterCard).join('')+'</div></div>';
   if((r.channels||[]).length)h+='<div class="sec"><h2>Channels</h2>'+r.channels.map(chRow).join('')+'</div>';return h;}
