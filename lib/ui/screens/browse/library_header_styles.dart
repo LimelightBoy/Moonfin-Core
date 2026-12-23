@@ -223,6 +223,7 @@ class ModernLibraryHeader extends StatelessWidget {
                               gap,
                               FocusableToolbarButton(
                                 icon: Icons.route_rounded,
+                                label: 'Universes',
                                 tooltip: 'Universes',
                                 size: 44 * scale,
                                 iconSize: 22 * scale,
@@ -307,6 +308,7 @@ class CompactLibraryHeader extends StatelessWidget {
               if (showControls && m.onUniverses != null)
                 FocusableToolbarButton(
                   icon: Icons.route_rounded,
+                  label: 'Universes',
                   tooltip: 'Universes',
                   size: 40,
                   iconSize: 22,

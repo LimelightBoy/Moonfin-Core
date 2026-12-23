@@ -2718,6 +2718,7 @@ class _LibraryHeader extends StatelessWidget {
                 SizedBox(width: 2 * desktopScale),
                 FocusableToolbarButton(
                   icon: Icons.route_rounded,
+                  label: 'Universes',
                   size: 30 * desktopScale,
                   iconSize: 20 * desktopScale,
                   unfocusedIconAlpha: 128,

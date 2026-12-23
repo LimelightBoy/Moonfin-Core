@@ -6173,6 +6173,10 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
 
   bool _playLaunchInFlight = false;
   bool _autoPlayTriggered = false;
+
+  // Lenny: the universe link under the buttons, when it shows.
+  final FocusNode _lennyLinkNode = FocusNode(debugLabel: 'lennyUniverseLink');
+  bool _lennyLinkShown = false;
   bool _availableOffline = false;
   DownloadService? _downloadService;
   StreamSubscription<Object?>? _userSub;
@@ -6312,6 +6316,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
 
   @override
   void dispose() {
+    _lennyLinkNode.dispose();
     _downloadService?.removeListener(_onDownloadChanged);
     _userSub?.cancel();
     _localTvPlayFocusNode.dispose();
@@ -6518,6 +6523,10 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
   }
 
   void _focusDownTarget() {
+    if (_lennyLinkShown && _lennyLinkNode.context != null) {
+      _lennyLinkNode.requestFocus();
+      return;
+    }
     _focusTarget(widget.downTarget, alignment: 0.42);
   }
 
@@ -8618,7 +8627,15 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
               children: [
                 withDownloads,
                 // Lenny: the universe this film is part of, under the buttons.
-                _LennyUniverseLink(itemId: viewModel.item!.id),
+                _LennyUniverseLink(
+                  itemId: viewModel.item!.id,
+                  title: viewModel.item!.name,
+                  year: viewModel.item!.productionYear,
+                  focusNode: _lennyLinkNode,
+                  onShown: (shown) => _lennyLinkShown = shown,
+                  onUp: () => _primaryNodePlain(0).requestFocus(),
+                  onDown: () => _focusTarget(widget.downTarget, alignment: 0.42),
+                ),
               ],
             )
           : withDownloads,
@@ -14286,8 +14303,22 @@ class _SpotlightOverflowTileState extends State<_SpotlightOverflowTile> {
 /// Lenny: "Part of the Marvel Cinematic Universe · #8 of 23", from what
 /// Universes found last time; nothing loads for it.
 class _LennyUniverseLink extends StatefulWidget {
-  const _LennyUniverseLink({required this.itemId});
+  const _LennyUniverseLink({
+    required this.itemId,
+    required this.title,
+    required this.year,
+    required this.focusNode,
+    required this.onShown,
+    required this.onUp,
+    required this.onDown,
+  });
   final String itemId;
+  final String title;
+  final int? year;
+  final FocusNode focusNode;
+  final void Function(bool) onShown;
+  final VoidCallback onUp;
+  final VoidCallback onDown;
 
   @override
   State<_LennyUniverseLink> createState() => _LennyUniverseLinkState();
@@ -14295,68 +14326,162 @@ class _LennyUniverseLink extends StatefulWidget {
 
 class _LennyUniverseLinkState extends State<_LennyUniverseLink> {
   ({String id, String name, int place, int of, String order})? _link;
+  bool _loaded = false;
   bool _focused = false;
+  bool _addFocused = false;
+  bool _opening = false;
+  final _addNode = FocusNode(debugLabel: 'lennyUniverseAdd');
 
   @override
   void initState() {
     super.initState();
-    unawaited(PlusUniverses.linkFor(widget.itemId).then((l) {
-      if (mounted) setState(() => _link = l);
-    }));
+    widget.onShown(true);
+    unawaited(_refresh());
   }
 
-  void _open() {
+  Future<void> _refresh() async {
+    final l = await PlusUniverses.linkFor(widget.itemId);
+    if (mounted) setState(() {
+      _link = l;
+      _loaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.onShown(false);
+    _addNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
     final l = _link;
-    if (l == null) return;
-    unawaited(PlusUniverseScreen.openById(context, l.id, startAt: widget.itemId));
+    if (l == null) {
+      await _add();
+      return;
+    }
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      await PlusUniverseScreen.openById(context, l.id, startAt: widget.itemId);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  Future<void> _add() async {
+    await showPlusUniversePicker(
+      context,
+      plexId: widget.itemId,
+      title: widget.title,
+      year: widget.year,
+    );
+    if (mounted) unawaited(_refresh());
+  }
+
+  KeyEventResult _keys(KeyEvent e, {required bool main}) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowUp) {
+      widget.onUp();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      widget.onDown();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight && main && _link != null) {
+      _addNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft && !main) {
+      widget.focusNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.handled;
+    }
+    if (e is KeyDownEvent &&
+        (k == LogicalKeyboardKey.select ||
+            k == LogicalKeyboardKey.enter ||
+            k == LogicalKeyboardKey.gameButtonA)) {
+      unawaited(main ? _open() : _add());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _pill({
+    required bool focused,
+    required IconData icon,
+    String? text,
+    bool chevron = false,
+  }) {
+    final fg = focused ? Colors.black : Colors.white;
+    return Container(
+      padding: EdgeInsets.fromLTRB(10, 8, text == null ? 10 : 16, 8),
+      decoration: BoxDecoration(
+        color: focused ? Colors.white : Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: focused ? Colors.white : Colors.white24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: fg, size: 22),
+          if (text != null) ...[
+            const SizedBox(width: 10),
+            Text(text, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600)),
+          ],
+          if (chevron) ...[
+            const SizedBox(width: 6),
+            _opening
+                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                : Icon(Icons.chevron_right_rounded, color: focused ? Colors.black : Colors.white70, size: 20),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_loaded) return const SizedBox.shrink();
     final l = _link;
-    if (l == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: Focus(
-        onFocusChange: (f) => setState(() => _focused = f),
-        onKeyEvent: (_, e) {
-          if (e is KeyDownEvent &&
-              (e.logicalKey == LogicalKeyboardKey.select ||
-                  e.logicalKey == LogicalKeyboardKey.enter ||
-                  e.logicalKey == LogicalKeyboardKey.gameButtonA)) {
-            _open();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: GestureDetector(
-          onTap: _open,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
-            decoration: BoxDecoration(
-              color: _focused ? Colors.white : Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _focused ? Colors.white : Colors.white24),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.route_rounded, color: _focused ? Colors.black : Colors.white, size: 22),
-                const SizedBox(width: 10),
-                Text(
-                  'Part of ${l.name} · #${l.place} of ${l.of} in ${l.order.toLowerCase()}',
-                  style: TextStyle(
-                    color: _focused ? Colors.black : Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Icon(Icons.chevron_right_rounded, color: _focused ? Colors.black : Colors.white70, size: 20),
-              ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Focus(
+            focusNode: widget.focusNode,
+            onFocusChange: (f) => setState(() => _focused = f),
+            onKeyEvent: (_, e) => _keys(e, main: true),
+            child: GestureDetector(
+              onTap: () => unawaited(_open()),
+              child: _pill(
+                focused: _focused,
+                icon: l == null ? Icons.add_rounded : Icons.route_rounded,
+                text: l == null
+                    ? 'Add to a universe'
+                    : 'Part of ${l.name} · #${l.place} of ${l.of} in ${l.order.toLowerCase()}',
+                chevron: l != null,
+              ),
             ),
           ),
-        ),
+          if (l != null) ...[
+            const SizedBox(width: 10),
+            Focus(
+              focusNode: _addNode,
+              onFocusChange: (f) => setState(() => _addFocused = f),
+              onKeyEvent: (_, e) => _keys(e, main: false),
+              child: GestureDetector(
+                onTap: () => unawaited(_add()),
+                child: _pill(focused: _addFocused, icon: Icons.add_rounded, text: 'Add to another'),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

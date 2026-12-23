@@ -170,6 +170,7 @@ class PlusUniverses {
     if (PlusTmdb.instance.hasKey) {
       out.addAll(await _automatic(p, library, usedTitles));
     }
+    await _applyManual(p, out, library);
     out.sort((a, b) {
       final started = (b.watched > 0 ? 1 : 0) - (a.watched > 0 ? 1 : 0);
       if (started != 0) return started;
@@ -318,9 +319,10 @@ class PlusUniverses {
     } catch (_) {
       parts = {};
     }
-    final out = <PlusUniverse>[];
     final today = DateTime.now();
     var n = 0;
+    // Each collection you own a film from, as its films in release order.
+    final colls = <({int id, String name, List<PlusUniverseFilm> films})>[];
     for (final cid in owned.keys) {
       n++;
       progress.value = 'Building universes… $n of ${owned.length}';
@@ -348,13 +350,13 @@ class PlusUniverses {
         }
       }
       if (d is! Map) continue;
-      final list = <PlusUniverseFilm>[];
       final sorted = [
         for (final f in d['parts'] as List? ?? const [])
           if (f is Map && DateTime.tryParse('${f['d'] ?? ''}') != null && !DateTime.parse('${f['d']}').isAfter(today)) f,
       ]..sort((a, b) => '${a['d']}'.compareTo('${b['d']}'));
-      if (sorted.length < 3) continue;
+      if (sorted.isEmpty) continue;
       if (sorted.any((f) => used.contains(_norm('${f['t']}')))) continue;
+      final list = <PlusUniverseFilm>[];
       for (final f in sorted) {
         final id = (f['id'] as num).toInt();
         final mine = films[id];
@@ -371,18 +373,228 @@ class PlusUniverses {
         }
         list.add(film);
       }
-      if (!list.any((f) => f.owned)) continue;
+      final name = '${d['name'] ?? ''}'.replaceFirst(RegExp(r'\s+Collection$'), '');
+      colls.add((id: cid, name: name, films: list));
+    }
+
+    // Remakes and reboots share a name ("Halloween", "Halloween (Rob
+    // Zombie)"); spin-offs are joined by Lenny's list ("Rocky" and "Creed").
+    final related = <String, String>{};
+    for (final group in await _relatedGroups(p)) {
+      for (final name in group) {
+        related[_base(name)] = _base(group.first);
+      }
+    }
+    String keyOf(String name) => related[_base(name)] ?? _base(name);
+    final groups = <String, List<({int id, String name, List<PlusUniverseFilm> films})>>{};
+    for (final c in colls) {
+      (groups[keyOf(c.name)] ??= []).add(c);
+    }
+
+    // Films of yours in no collection that share a franchise's name, like a
+    // remake that stands alone.
+    final loose = <String, List<Map<String, dynamic>>>{};
+    for (final e in films.entries) {
+      if (((collOf['${e.key}'] as num?)?.toInt() ?? -1) != 0) continue;
+      final k = keyOf('${e.value['Name'] ?? ''}');
+      if (groups.containsKey(k)) (loose[k] ??= []).add(e.value);
+    }
+
+    final out = <PlusUniverse>[];
+    groups.forEach((k, list) {
+      list.sort((a, b) => (a.films.first.year ?? 0).compareTo(b.films.first.year ?? 0));
+      final main = list.first;
+      final seen = <int>{};
+      final all = <PlusUniverseFilm>[];
+      final orders = <String, List<PlusUniverseFilm>>{};
+      for (final c in list) {
+        final mine = <PlusUniverseFilm>[];
+        for (var i = 0; i < c.films.length; i++) {
+          var f = c.films[i];
+          if (f.tmdbId != null && !seen.add(f.tmdbId!)) continue;
+          // Where a spin-off or remake series starts on the road.
+          if (c != main && mine.isEmpty) f = _withChapter(f, _subLabel(c.name, main.name));
+          mine.add(f);
+        }
+        all.addAll(mine);
+        if (list.length > 1 && mine.isNotEmpty) orders[c.name] = mine;
+      }
+      for (final m in loose[k] ?? const <Map<String, dynamic>>[]) {
+        final f = PlusUniverseFilm(
+          title: '${m['Name'] ?? ''}',
+          year: (m['ProductionYear'] as num?)?.toInt(),
+          chapter: 'Remake',
+          plexId: '${m['Id']}',
+          played: (m['UserData'] as Map?)?['Played'] == true,
+          tmdbId: int.tryParse('${(m['ProviderIds'] as Map?)?['Tmdb'] ?? ''}'),
+        );
+        if (f.tmdbId != null && !seen.add(f.tmdbId!)) continue;
+        all.add(f);
+      }
+      all.sort((a, b) => (a.year ?? 0).compareTo(b.year ?? 0));
+      if (all.length < 3 || !all.any((f) => f.owned)) return;
       out.add(PlusUniverse(
-        id: 'tmdb-$cid',
-        name: '${d['name'] ?? ''}'.replaceFirst(RegExp(r'\s+Collection$'), ''),
+        id: 'tmdb-${main.id}',
+        name: list.length > 1 ? _display(main.name) : main.name,
         kind: 'Films',
         style: 'plain',
         accent: 0xFFA06CF0,
-        orders: {'Release order': list},
+        orders: {'Release order': all, ...orders},
       ));
-    }
+    });
     await p.setString(_partsKey, jsonEncode(parts));
     return out;
+  }
+
+  /// A franchise's plain name, for matching remakes, reboots and Lenny's
+  /// spin-off list: "Halloween (Rob Zombie) Collection" is "halloween".
+  static String _base(String name) {
+    var s = name.toLowerCase();
+    s = s.replaceAll(RegExp(r'\(.*?\)|\[|\]'), ' ');
+    s = s.replaceAll(RegExp(r'\b(collection|saga|series|trilogy|franchise|reboot|remake|legacy|universe|films?|movies?)\b'), ' ');
+    s = s.replaceAll(RegExp(r'\b(19|20)\d\d\b'), ' ');
+    s = s.replaceAll(RegExp(r'^\s*the\s+'), ' ');
+    return _norm(s.trim());
+  }
+
+  /// The tidy franchise name for a joined universe.
+  static String _display(String name) =>
+      name.replaceAll(RegExp(r'\s*\(.*?\)'), '').replaceAll(RegExp(r'\s+(Reboot|Remake)$'), '').trim();
+
+  /// What to call a joined series where it starts on the road.
+  static String _subLabel(String name, String main) {
+    if (_base(name) == _base(main)) {
+      final inBrackets = RegExp(r'\((.*?)\)').firstMatch(name)?.group(1);
+      return inBrackets == null ? 'Remake' : 'Remake · $inBrackets';
+    }
+    return 'Spin-off · $name';
+  }
+
+  static Future<List<List<String>>> _relatedGroups(SharedPreferences p) async {
+    try {
+      final raw = jsonDecode(p.getString(_listKey) ?? '{}') as Map;
+      return [
+        for (final g in raw['related'] as List? ?? const [])
+          if (g is List && g.length > 1) [for (final n in g) '$n'],
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  // ---- Films you added yourself ----
+
+  static const _manualKey = 'lenny_universes_manual';
+
+  static Future<Map<String, dynamic>> _manual(SharedPreferences p) async {
+    try {
+      return (jsonDecode(p.getString(_manualKey) ?? '{}') as Map).cast<String, dynamic>();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Adds a film of yours to a universe, or to a new one when [newName] is
+  /// given. Kept on the TV, and placed by year on the road.
+  static Future<String> addFilm({
+    String? universeId,
+    String? newName,
+    required String plexId,
+    required String title,
+    int? year,
+  }) async {
+    final p = await SharedPreferences.getInstance();
+    final m = await _manual(p);
+    final made = (m['made'] as Map? ?? {}).cast<String, dynamic>();
+    final adds = (m['adds'] as Map? ?? {}).cast<String, dynamic>();
+    var id = universeId;
+    if (id == null) {
+      id = 'mine-${DateTime.now().millisecondsSinceEpoch}';
+      made[id] = {'name': (newName ?? title).trim()};
+    }
+    final list = [for (final e in adds[id] as List? ?? const []) if (e is Map && e['id'] != plexId) e];
+    list.add({'id': plexId, 't': title, 'y': year});
+    adds[id] = list;
+    m['made'] = made;
+    m['adds'] = adds;
+    await p.setString(_manualKey, jsonEncode(m));
+    _last = const [];
+    unawaited(load());
+    return id;
+  }
+
+  /// Takes a film you added back out of a universe.
+  static Future<void> removeFilm(String universeId, String plexId) async {
+    final p = await SharedPreferences.getInstance();
+    final m = await _manual(p);
+    final adds = (m['adds'] as Map? ?? {}).cast<String, dynamic>();
+    final list = [for (final e in adds[universeId] as List? ?? const []) if (e is Map && e['id'] != plexId) e];
+    if (list.isEmpty) {
+      adds.remove(universeId);
+      (m['made'] as Map?)?.remove(universeId);
+    } else {
+      adds[universeId] = list;
+    }
+    m['adds'] = adds;
+    await p.setString(_manualKey, jsonEncode(m));
+    _last = const [];
+    unawaited(load());
+  }
+
+  /// Whether [plexId] was added to [universeId] by hand.
+  static Future<bool> addedByHand(String universeId, String plexId) async {
+    final p = await SharedPreferences.getInstance();
+    final adds = (await _manual(p))['adds'] as Map? ?? {};
+    return (adds[universeId] as List? ?? const []).any((e) => e is Map && e['id'] == plexId);
+  }
+
+  static Future<void> _applyManual(
+    SharedPreferences p,
+    List<PlusUniverse> out,
+    List<Map<String, dynamic>> library,
+  ) async {
+    final m = await _manual(p);
+    final made = (m['made'] as Map? ?? {}).cast<String, dynamic>();
+    final adds = (m['adds'] as Map? ?? {}).cast<String, dynamic>();
+    final byId = {for (final i in library) '${i['Id']}': i};
+    made.forEach((id, v) {
+      if (out.any((u) => u.id == id)) return;
+      out.add(PlusUniverse(
+        id: id,
+        name: '${(v as Map)['name'] ?? 'My universe'}',
+        kind: 'Films',
+        style: 'plain',
+        accent: 0xFF5AA9E6,
+        orders: {'Release order': []},
+      ));
+    });
+    adds.forEach((id, list) {
+      final u = out.where((u) => u.id == id).firstOrNull;
+      if (u == null) return;
+      for (final e in list as List? ?? const []) {
+        if (e is! Map) continue;
+        final plexId = '${e['id']}';
+        if (u.orders.values.any((o) => o.any((f) => f.plexId == plexId))) continue;
+        final mine = byId[plexId];
+        final f = PlusUniverseFilm(
+          title: '${mine?['Name'] ?? e['t'] ?? ''}',
+          year: (mine?['ProductionYear'] as num?)?.toInt() ?? (e['y'] as num?)?.toInt(),
+          plexId: mine == null ? null : plexId,
+          played: (mine?['UserData'] as Map?)?['Played'] == true,
+          tmdbId: int.tryParse('${(mine?['ProviderIds'] as Map?)?['Tmdb'] ?? ''}'),
+        );
+        if (f.plexId == null) continue; // No longer in your library.
+        u.orders.forEach((name, o) {
+          if (name.toLowerCase().contains('release') || o == u.orders.values.first) {
+            final at = o.indexWhere((x) => (x.year ?? 0) > (f.year ?? 0));
+            o.insert(at < 0 ? o.length : at, f);
+          } else {
+            o.add(f);
+          }
+        });
+      }
+    });
+    out.removeWhere((u) => u.id.startsWith('mine-') && u.films.isEmpty);
   }
 
   /// Which universe each of your films is in, kept on the TV so a film's

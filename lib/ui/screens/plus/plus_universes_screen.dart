@@ -7,8 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/services/plus_saved.dart';
+import '../../../data/services/theme_music_service.dart';
+import '../../../data/services/youtube_stream_resolver.dart';
 import '../../../data/services/plus_universes.dart';
 import '../../navigation/app_router.dart';
 import '../../navigation/destinations.dart';
@@ -113,7 +116,8 @@ class _PlusUniversesScreenState extends State<PlusUniversesScreen> {
       backgroundColor: const Color(0xFF120E1A),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(48, 28, 48, 0),
+          // Kept well inside the TV's edges.
+          padding: const EdgeInsets.fromLTRB(72, 32, 72, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -167,7 +171,9 @@ class _PlusUniversesScreenState extends State<PlusUniversesScreen> {
                         ),
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.only(bottom: 40),
+                        // Room for a focused card's grow on every side.
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 40),
+                        clipBehavior: Clip.none,
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 4,
                           mainAxisSpacing: 18,
@@ -224,8 +230,12 @@ class _UniverseCardState extends State<_UniverseCard> {
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              color: Color.lerp(accent, Colors.black, 0.7),
+              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFF1C1726),
+            ),
+            // The highlight sits over the picture, on the same corners.
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _focused ? Colors.white : Colors.transparent, width: 3),
             ),
             child: Stack(
@@ -293,9 +303,11 @@ class PlusUniverseScreen extends StatefulWidget {
 
   /// From a film's page: finds the universe and opens it at that film.
   static Future<void> openById(BuildContext context, String id, {String? startAt}) async {
-    final all = await PlusUniverses.load();
-    final u = all.where((u) => u.id == id).firstOrNull;
-    if (u != null && context.mounted) await open(context, u, startAt: startAt);
+    final ready = PlusUniverses.last.where((u) => u.id == id).firstOrNull;
+    if (ready != null) return open(context, ready, startAt: startAt);
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => _UniverseLoader(id: id, startAt: startAt)),
+    );
   }
 
   @override
@@ -309,6 +321,35 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
   final _scroll = ScrollController();
   final List<FocusNode> _nodes = [];
   final _playFocus = FocusNode();
+  final _detailsFocus = FocusNode();
+  ThemeMusicService? get _theme =>
+      GetIt.instance.isRegistered<ThemeMusicService>() ? GetIt.instance<ThemeMusicService>() : null;
+
+  /// Back to the top of the page and its buttons.
+  void _toTop() {
+    unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut));
+    final hasNext = _films.any((f) => !f.played && f.owned);
+    (hasNext ? _playFocus : _detailsFocus).requestFocus();
+  }
+
+  /// Lenny: the franchise's theme, from YouTube, while you're on its page.
+  void _playTheme() {
+    unawaited(() async {
+      final u = widget.universe;
+      final p = await SharedPreferences.getInstance();
+      final key = 'lenny_universe_theme_${u.id}';
+      var video = p.getString(key);
+      if (video == null) {
+        video = await YouTubeStreamResolver.searchFilmTheme(u.name);
+        if (video == null) return;
+        await p.setString(key, video);
+      }
+      if (!mounted) return;
+      final stream = await YouTubeStreamResolver.resolve(video);
+      if (stream == null || !mounted) return;
+      await _theme?.playForUrl('lennyuniverse:${u.id}', stream.url);
+    }());
+  }
 
   List<PlusUniverseFilm> get _films => widget.universe.orders[_order] ?? widget.universe.films;
 
@@ -336,12 +377,17 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
     if (start >= 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _node(start).requestFocus());
     }
+    _theme?.registerDetailScreen(this);
+    _playTheme();
   }
 
   @override
   void dispose() {
+    _theme?.fadeOutAndStop();
+    _theme?.unregisterDetailScreen(this);
     _scroll.dispose();
     _playFocus.dispose();
+    _detailsFocus.dispose();
     for (final n in _nodes) {
       n.dispose();
     }
@@ -382,9 +428,38 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
         : 'NOT IN YOUR LIBRARY';
     final onAccent = accent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
 
+    // A smaller copy of the picture covers the whole page behind the road.
+    final page = sel == null ? null : (sel.owned ? _plexImage(sel.plexId, backdrop: true, width: 780) : sel.backdrop);
     return Scaffold(
       backgroundColor: const Color(0xFF0B0A0D),
-      body: SingleChildScrollView(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 500),
+              child: page == null
+                  ? const SizedBox.expand(key: ValueKey('nopage'))
+                  : SizedBox.expand(
+                      key: ValueKey('page$page'),
+                      child: Image.network(page, fit: BoxFit.cover, filterQuality: FilterQuality.low, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                    ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    const Color(0xD90B0A0D),
+                    Color.lerp(accent, const Color(0xFF0B0A0D), 0.82)!.withValues(alpha: 0.88),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SingleChildScrollView(
         controller: _scroll,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -430,7 +505,8 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0xFF0B0A0D)],
+                        // Fades into the page's own picture below.
+                        colors: [Colors.transparent, Color(0xDD0B0A0D)],
                         stops: [0.6, 1],
                       ),
                     ),
@@ -502,6 +578,7 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
                             if (next != null) const SizedBox(width: 12),
                             if (sel != null)
                               _Big(
+                                focusNode: _detailsFocus,
                                 label: 'DETAILS',
                                 bg: Colors.black.withValues(alpha: 0.4),
                                 fg: Colors.white,
@@ -575,12 +652,192 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
                 unawaited(_pick(i));
               },
               onOpen: (f) => _openFilm(context, f),
-              onUpFromFirst: () => _playFocus.requestFocus(),
+              onUpFromFirst: _toTop,
             ),
             const SizedBox(height: 80),
           ],
         ),
       ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lenny: opens a universe from a film's page, showing its progress while
+/// the franchises are worked out the first time.
+class _UniverseLoader extends StatefulWidget {
+  const _UniverseLoader({required this.id, this.startAt});
+  final String id;
+  final String? startAt;
+
+  @override
+  State<_UniverseLoader> createState() => _UniverseLoaderState();
+}
+
+class _UniverseLoaderState extends State<_UniverseLoader> {
+  bool _missing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(PlusUniverses.load().then((all) {
+      if (!mounted) return;
+      final u = all.where((u) => u.id == widget.id).firstOrNull;
+      if (u == null) {
+        setState(() => _missing = true);
+        return;
+      }
+      unawaited(Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => PlusUniverseScreen(universe: u, startAt: widget.startAt)),
+      ));
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF0B0A0D),
+    body: Center(
+      child: _missing
+          ? const Text("That universe isn't there any more.", style: TextStyle(color: Colors.white, fontSize: 18))
+          : ValueListenableBuilder<String?>(
+              valueListenable: PlusUniverses.progress,
+              builder: (_, text, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(text ?? 'Opening…', style: const TextStyle(color: Color(0xFFCFC7DE), fontSize: 16)),
+                ],
+              ),
+            ),
+    ),
+  );
+}
+
+/// Lenny: adds a film of yours to a universe, or to a new one, or takes it
+/// out of one you added it to.
+Future<void> showPlusUniversePicker(
+  BuildContext context, {
+  required String plexId,
+  required String title,
+  int? year,
+}) async {
+  final picked = await showDialog<Object>(
+    context: context,
+    builder: (_) => _UniversePicker(plexId: plexId, title: title),
+  );
+  if (picked == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (picked is (String, bool)) {
+    final (id, remove) = picked;
+    final name = PlusUniverses.last.where((u) => u.id == id).firstOrNull?.name ?? 'the universe';
+    if (remove) {
+      await PlusUniverses.removeFilm(id, plexId);
+      messenger?.showSnackBar(SnackBar(content: Text('Taken out of $name.')));
+    } else {
+      await PlusUniverses.addFilm(universeId: id, plexId: plexId, title: title, year: year);
+      messenger?.showSnackBar(SnackBar(content: Text('Added to $name.')));
+    }
+    return;
+  }
+  if (picked == 'new' && context.mounted) {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New universe'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Its name'),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('Make it')),
+        ],
+      ),
+    );
+    if (name == null || name.trim().isEmpty) return;
+    await PlusUniverses.addFilm(newName: name, plexId: plexId, title: title, year: year);
+    messenger?.showSnackBar(SnackBar(content: Text('Made ${name.trim()} with $title in it.')));
+  }
+}
+
+class _UniversePicker extends StatefulWidget {
+  const _UniversePicker({required this.plexId, required this.title});
+  final String plexId;
+  final String title;
+
+  @override
+  State<_UniversePicker> createState() => _UniversePickerState();
+}
+
+class _UniversePickerState extends State<_UniversePicker> {
+  List<PlusUniverse>? _all;
+  final _byHand = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(() async {
+      final all = [...await PlusUniverses.load()]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      for (final u in all) {
+        if (await PlusUniverses.addedByHand(u.id, widget.plexId)) _byHand.add(u.id);
+      }
+      if (mounted) setState(() => _all = all);
+    }());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = _all;
+    return AlertDialog(
+      title: Text('Add ${widget.title} to a universe'),
+      content: SizedBox(
+        width: 520,
+        height: 440,
+        child: all == null
+            ? Center(
+                child: ValueListenableBuilder<String?>(
+                  valueListenable: PlusUniverses.progress,
+                  builder: (_, text, _) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [const CircularProgressIndicator(), const SizedBox(height: 12), Text(text ?? 'Loading universes…')],
+                  ),
+                ),
+              )
+            : ListView(
+                children: [
+                  ListTile(
+                    autofocus: true,
+                    leading: const Icon(Icons.add_rounded),
+                    title: const Text('New universe…'),
+                    onTap: () => Navigator.of(context).pop('new'),
+                  ),
+                  for (final u in all)
+                    () {
+                      final inIt = u.films.any((f) => f.plexId == widget.plexId);
+                      final mine = _byHand.contains(u.id);
+                      return ListTile(
+                        leading: Icon(inIt ? Icons.check_rounded : Icons.route_rounded),
+                        title: Text(u.name),
+                        subtitle: Text(
+                          mine
+                              ? 'Added by you · choose to take it out'
+                              : inIt
+                              ? 'Already in it'
+                              : '${u.films.length} films',
+                        ),
+                        enabled: mine || !inIt,
+                        onTap: () => Navigator.of(context).pop((u.id, mine)),
+                      );
+                    }(),
+                ],
+              ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
     );
   }
 }

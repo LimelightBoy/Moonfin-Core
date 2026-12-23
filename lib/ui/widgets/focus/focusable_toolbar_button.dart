@@ -31,6 +31,9 @@ class FocusableToolbarButton extends StatefulWidget {
   final FocusNode? focusNode;
   final VoidCallback? onUpKey;
 
+  /// Lenny: a word in place of the icon, like "Universes".
+  final String? label;
+
   const FocusableToolbarButton({
     super.key,
     required this.icon,
@@ -44,6 +47,7 @@ class FocusableToolbarButton extends StatefulWidget {
     this.scaleOnFocus = 1.0,
     this.focusNode,
     this.onUpKey,
+    this.label,
   });
 
   @override
@@ -58,8 +62,10 @@ class _FocusableToolbarButtonState extends State<FocusableToolbarButton>
 
     Widget content = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
-      width: widget.size,
+      width: widget.label == null ? widget.size : null,
       height: widget.size,
+      padding: widget.label == null ? null : EdgeInsets.symmetric(horizontal: widget.iconSize * 0.6),
+      alignment: Alignment.center,
       decoration: FocusTheme.focusDecoration(
         isFocused: showFocusBorder,
         radius: 6,
@@ -67,11 +73,21 @@ class _FocusableToolbarButtonState extends State<FocusableToolbarButton>
         backgroundColor: _backgroundColor(),
         suppressFocusGlow: ThemeRegistry.active.id == ThemeRegistry.neonPulseId,
       ),
-      child: Icon(
-        widget.icon,
-        size: widget.iconSize,
-        color: _iconColor(),
-      ),
+      child: widget.label != null
+          ? Text(
+              widget.label!,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: widget.iconSize * 0.78,
+                fontWeight: FontWeight.w700,
+                color: _iconColor(),
+              ),
+            )
+          : Icon(
+              widget.icon,
+              size: widget.iconSize,
+              color: _iconColor(),
+            ),
     );
 
     if (widget.scaleOnFocus != 1.0) {
