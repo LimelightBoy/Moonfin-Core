@@ -720,6 +720,28 @@ class HomeViewModel extends ChangeNotifier {
       }
 
       _loadDeferredSection = loadConfigItem;
+
+      // Lenny: quick start. On a cold start from recent saved rows, only the
+      // rows that change minute to minute load now; the rest stay as saved
+      // and refresh quietly once Home has settled.
+      final quickHours = _prefs.get(UserPreferences.plusQuickStartHours);
+      final cacheAge = _cacheStore.lastReadAge;
+      final quick = hydratedFromCache &&
+          !forceRefresh &&
+          !newSectionsOnly &&
+          quickHours > 0 &&
+          cacheAge != null &&
+          cacheAge < Duration(hours: quickHours);
+      final laterSections = <HomeSectionConfig>[];
+      if (quick) {
+        sectionsToLoad.removeWhere((cfg) {
+          final wait = !_lennyAlwaysFresh(cfg) &&
+              _rowsForConfig(_rows, cfg).any((r) => !r.isLoading);
+          if (wait) laterSections.add(cfg);
+          return wait;
+        });
+      }
+
       PlusStartup.beginRows(sectionsToLoad.length);
       await mapBounded<HomeSectionConfig, void>(
         sectionsToLoad,
@@ -732,9 +754,20 @@ class HomeViewModel extends ChangeNotifier {
         },
       );
 
-      PlusStartup.setStatus('Lenny rows', 0.9);
-      await _addLennyRows();
+      final hasLennyRows = _rows.any((r) => r.id.startsWith('lenny'));
+      // On a quick start the saved Lenny rows stay and refresh later too.
+      if (!(quick && hasLennyRows)) {
+        PlusStartup.setStatus('Lenny rows', 0.9);
+        await _addLennyRows();
+      }
       _saveRowCache();
+      if (quick) {
+        _lennyRefreshLater(
+          laterSections,
+          loadConfigItem,
+          lennyRows: hasLennyRows,
+        );
+      }
       _topShelf.update(_rows);
       _watchNext.update(_rows);
       _tvChannels.update();
@@ -762,6 +795,40 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   bool get hasDeferredSections => _deferredSections.isNotEmpty;
+
+  /// Lenny: rows that always load at start-up, even on a quick start.
+  static bool _lennyAlwaysFresh(HomeSectionConfig cfg) =>
+      cfg.isBuiltin &&
+      switch (cfg.type) {
+        HomeSectionType.resume ||
+        HomeSectionType.nextUp ||
+        HomeSectionType.liveTv ||
+        HomeSectionType.mdblistWatchingNow => true,
+        _ => false,
+      };
+
+  /// Lenny: refreshes the rows a quick start kept as saved, one at a time,
+  /// once Home has had a moment to settle.
+  void _lennyRefreshLater(
+    List<HomeSectionConfig> sections,
+    Future<void> Function(HomeSectionConfig) loadSection, {
+    required bool lennyRows,
+  }) {
+    if (sections.isEmpty && !lennyRows) return;
+    unawaited(() async {
+      await Future<void>.delayed(const Duration(seconds: 20));
+      if (_isLoading) return; // A full reload is already under way.
+      for (final cfg in sections) {
+        try {
+          await loadSection(cfg);
+        } catch (_) {}
+      }
+      if (lennyRows) await _addLennyRows();
+      _saveRowCache();
+      _topShelf.update(_rows);
+      _watchNext.update(_rows);
+    }());
+  }
 
   /// Loads the deferred sections behind [nearRows], the rows on or near the
   /// screen.

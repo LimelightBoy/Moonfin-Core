@@ -823,6 +823,25 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               ),
             ),
             ListTile(
+              leading: const Icon(Icons.bolt_outlined),
+              title: const Text('Quick start'),
+              subtitle: Text(
+                switch (_prefs.get(UserPreferences.plusQuickStartHours)) {
+                  0 => 'Off: every Home row loads fresh when Lenny opens',
+                  final h => 'Rows saved in the last $h hours show straight away '
+                      'and refresh in the background. Continue watching, '
+                      'Next up and Live TV always load fresh',
+                },
+              ),
+              onTap: () async {
+                const options = [3, 6, 12, 24, 0];
+                final now = _prefs.get(UserPreferences.plusQuickStartHours);
+                final next = options[(options.indexOf(now) + 1) % options.length];
+                await _prefs.set(UserPreferences.plusQuickStartHours, next);
+                if (mounted) setState(() {});
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.skip_next_outlined),
               title: const Text('Next episode screen'),
               subtitle: Text(

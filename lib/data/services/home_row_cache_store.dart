@@ -33,7 +33,11 @@ class HomeRowCacheStore {
 
   /// Returns the cached rows for [cacheKey], or null on any miss (no file,
   /// signature mismatch, too old, corrupt, or empty).
+  /// Lenny: how old the rows from the last good [read] were.
+  Duration? lastReadAge;
+
   Future<List<HomeRow>?> read(String cacheKey) async {
+    lastReadAge = null;
     try {
       final file = await _file();
       if (!file.existsSync()) return null;
@@ -46,6 +50,7 @@ class HomeRowCacheStore {
       if (savedAt is int) {
         final age = DateTime.now().millisecondsSinceEpoch - savedAt;
         if (age < 0 || age > _maxAge.inMilliseconds) return null;
+        lastReadAge = Duration(milliseconds: age);
       }
       final rawRows = decoded['rows'];
       if (rawRows is! List) return null;

@@ -4304,6 +4304,14 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: 15,
   );
 
+  /// Lenny: quick start. Home rows saved less than this many hours ago are
+  /// shown as they are at start-up and refreshed quietly a little later.
+  /// Continue watching, Next up and Live TV always refresh. 0 switches it off.
+  static const plusQuickStartHours = Preference(
+    key: 'plus_quick_start_hours',
+    defaultValue: 6,
+  );
+
   /// Lenny: home rows that can be switched off in Settings > Lenny.
   static const plusRowTop10 = Preference(key: 'plus_row_top10', defaultValue: true);
   static const plusRowClassics = Preference(key: 'plus_row_classics', defaultValue: true);
