@@ -31,7 +31,7 @@ class PlusCompanion {
 
   /// Set by the live TV player while it is open: the channel and programme
   /// on screen.
-  static ({String id, String name, String? programme, DateTime? start, DateTime? end})
+  static ({String id, String name, String? programme, DateTime? start, DateTime? end})?
   Function()? liveNow;
 
   /// Set by the live TV player while it is open: change to a channel in its
