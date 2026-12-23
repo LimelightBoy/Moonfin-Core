@@ -234,6 +234,76 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   /// Lenny: the next two programmes after the one on now, for the banner.
   List<_LennyProg> _lennyLater = const [];
 
+  /// Lenny: another channel looked at in the banner with up and down,
+  /// without changing what plays. Null shows the channel that's on.
+  int? _lennyBrowse;
+  _LennyProg? _lennyBrowseNow;
+  List<_LennyProg> _lennyBrowseLater = const [];
+  int _lennyBrowseRevision = 0;
+
+  void _lennyBrowseStep(int delta) {
+    final count = _syncedChannels.length;
+    if (count < 2) return;
+    final next = ((_lennyBrowse ?? _currentIndex) + delta) % count;
+    _scheduleHide();
+    if (next == _currentIndex) {
+      _lennyStopBrowsing();
+      return;
+    }
+    setState(() {
+      _lennyBrowse = next;
+      _lennyBrowseNow = null;
+      _lennyBrowseLater = const [];
+    });
+    unawaited(_lennyBrowseFetch(next));
+  }
+
+  void _lennyStopBrowsing() {
+    if (_lennyBrowse == null) return;
+    setState(() {
+      _lennyBrowse = null;
+      _lennyBrowseNow = null;
+      _lennyBrowseLater = const [];
+    });
+  }
+
+  Future<void> _lennyBrowseFetch(int index) async {
+    final revision = ++_lennyBrowseRevision;
+    final channelId = _syncedChannels[index].id;
+    try {
+      final now = DateTime.now();
+      final response = await _client.liveTvApi.getGuide(
+        startDate: now.subtract(const Duration(minutes: 30)),
+        endDate: now.add(const Duration(hours: 4)),
+        channelIds: [channelId],
+        fields: 'Overview',
+        enableTotalRecordCount: false,
+        userId: _client.userId,
+      );
+      if (!mounted || revision != _lennyBrowseRevision) return;
+      final progs = <_LennyProg>[];
+      for (final item in (response['Items'] as List?) ?? const []) {
+        final raw = item as Map<String, dynamic>;
+        final start = parseServerDate(raw['StartDate'])?.toLocal();
+        final end = parseServerDate(raw['EndDate'])?.toLocal();
+        if (start == null || end == null || !end.isAfter(now)) continue;
+        progs.add(_LennyProg(
+          name: raw['Name']?.toString() ?? '',
+          episode: raw['EpisodeTitle'] as String?,
+          overview: raw['Overview'] as String?,
+          start: start,
+          end: end,
+        ));
+      }
+      progs.sort((a, b) => a.start.compareTo(b.start));
+      final current = progs.isNotEmpty && !progs.first.start.isAfter(now) ? progs.first : null;
+      setState(() {
+        _lennyBrowseNow = current;
+        _lennyBrowseLater = progs.where((p) => p != current).take(2).toList();
+      });
+    } catch (_) {}
+  }
+
   /// Lenny: the banner's three programmes, for picking one.
   final List<FocusNode> _lennySlotFocus = [
     for (var i = 0; i < 3; i++) FocusNode(debugLabel: 'LennyBannerSlot$i'),
@@ -1620,7 +1690,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         _scheduleHide();
         return;
       }
-      setState(() => _infoVisible = false);
+      setState(() {
+        _infoVisible = false;
+        _lennyBrowse = null;
+      });
       if (PlatformDetection.isTV) {
         _focusPlayerRoot();
       }
@@ -1702,6 +1775,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   void _hideInfo() {
     _hideTimer?.cancel();
+    _lennyBrowse = null;
     if (_infoVisible) {
       setState(() => _infoVisible = false);
     }
@@ -2435,6 +2509,12 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           _scheduleHide();
           return KeyEventResult.handled;
         }
+        if (PlatformDetection.isTV && PlatformDetection.useLeanbackUi) {
+          // Lenny: up looks at the channel above in the banner.
+          _lennySlotFocus.first.requestFocus();
+          _lennyBrowseStep(-1);
+          return KeyEventResult.handled;
+        }
         if (PlatformDetection.isTV) {
           _showChannelCarousel();
           return KeyEventResult.handled;
@@ -2593,6 +2673,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
           return;
         }
         if (_isBackNavigationSuppressed) return;
+        // Lenny: Back from another channel in the banner goes back to the
+        // one that's on.
+        if (_lennyBrowse != null) {
+          _lennyStopBrowsing();
+          _scheduleHide();
+          return;
+        }
         // Back dismisses the on-screen controls first; only exit the player once
         // the OSD is already hidden (e.g. after returning from the EPG overlay,
         // where a focused control otherwise keeps the OSD pinned open).
@@ -3215,8 +3302,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   /// Lenny: the now-and-next banner above the player's buttons.
   Widget _lennyBanner() {
-    final channel = _currentChannel;
-    final program = _currentProgram;
+    final browsing = _lennyBrowse != null && _lennyBrowse! < _syncedChannels.length;
+    final channel = browsing ? _syncedChannels[_lennyBrowse!] : _currentChannel;
+    final shown = browsing ? null : _currentProgram;
+    final browseNow = browsing ? _lennyBrowseNow : null;
     final now = DateTime.now();
     String? logo;
     final tag = channel.imageTag;
@@ -3228,6 +3317,11 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     String two(int v) => v.toString().padLeft(2, '0');
     String clock(DateTime t) => '${two(t.hour)}:${two(t.minute)}';
+    final ({DateTime startDate, DateTime endDate, String name})? program = shown != null
+        ? (startDate: shown.startDate, endDate: shown.endDate, name: shown.name)
+        : browseNow != null
+        ? (startDate: browseNow.start, endDate: browseNow.end, name: browseNow.name)
+        : null;
     String started() {
       if (program == null) return 'On now';
       final mins = now.difference(program.startDate).inMinutes;
@@ -3271,19 +3365,32 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
             return KeyEventResult.handled;
           }
           if (key.isRightKey) {
-            final last = _lennyLater.length;
+            final last = (_lennyBrowse != null ? _lennyBrowseLater : _lennyLater).length;
             if (index < last) _lennySlotFocus[index + 1].requestFocus();
             return KeyEventResult.handled;
           }
+          // Lenny: up and down look at the channels above and below in the
+          // banner, without changing what plays.
           if (key.isDownKey) {
-            _tvPlayPauseFocus.requestFocus();
+            _lennyBrowseStep(1);
             return KeyEventResult.handled;
           }
           if (key.isUpKey) {
-            _showChannelCarousel();
+            _lennyBrowseStep(-1);
             return KeyEventResult.handled;
           }
           if (key.isSelectKey && event is KeyDownEvent) {
+            final b = _lennyBrowse;
+            if (b != null) {
+              // OK on another channel changes to it.
+              setState(() {
+                _lennyBrowse = null;
+                _lennyBrowseNow = null;
+                _lennyBrowseLater = const [];
+              });
+              unawaited(_switchChannel(b));
+              return KeyEventResult.handled;
+            }
             onOpen();
             return KeyEventResult.handled;
           }
@@ -3347,7 +3454,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
       ],
     );
 
-    final later = _lennyLater;
+    final later = browsing ? _lennyBrowseLater : _lennyLater;
     return LennyGlassBox(
       // Solid, so the live picture is never blurred.
       frosted: false,
@@ -3388,7 +3495,12 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                     style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
                   ),
                 ),
-                if (program?.hasTimer == true)
+                if (browsing)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 14),
+                    child: Text('Not playing', style: TextStyle(color: dim, fontSize: 17)),
+                  ),
+                if (shown?.hasTimer == true)
                   const Padding(
                     padding: EdgeInsets.only(left: 14),
                     child: Icon(Icons.fiber_manual_record, color: Color(0xFFE5484D), size: 16),
@@ -3423,10 +3535,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                 slot(
                   0,
                   started(),
-                  program?.name ?? 'No programme information',
+                  program?.name ?? (browsing ? 'Loading…' : 'No programme information'),
                   bar: program == null ? null : progress,
                   onOpen: () {
-                    final p = program;
+                    final p = shown;
                     if (p == null) return;
                     unawaited(
                       _lennyProgrammeCard(
@@ -3465,8 +3577,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
               spacing: 26,
               runSpacing: 8,
               children: [
-                hint(null, 'OK', 'Play / pause'),
-                hint(null, '▲', 'Pick a programme'),
+                if (browsing) ...[
+                  hint(null, 'OK', 'Watch this channel'),
+                  hint(null, 'BACK', 'Back to what\'s on'),
+                ] else ...[
+                  hint(null, 'OK', 'Programme info'),
+                  hint(null, '▲▼', 'Other channels'),
+                ],
                 hint(const Color(0xFFE5484D), '', channel.isFavorite ? 'Unfavourite' : 'Favourite'),
                 hint(const Color(0xFFF5C542), '', 'Next fav'),
                 hint(const Color(0xFF46A758), '', 'Prev fav'),
