@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:server_plex/server_plex.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plus_quiet.dart';
@@ -27,6 +28,7 @@ class PlusWebGuide {
   static const _picksKey = 'lenny_web_guide_picks';
   static const _cacheName = 'lenny_web_guide.json';
   static const _namesName = 'lenny_web_guide_names.json';
+  static const _moreName = 'lenny_more_logos.json';
 
   /// Programmes by saved channel address: (start, stop, title, sub-title).
   static Map<String, List<(DateTime, DateTime, String, String)>> _byUrl = {};
@@ -98,7 +100,8 @@ class PlusWebGuide {
   static Future<void> _refresh() async {
     try {
       final saved = await PlusSaved.ofKind(PlusSavedKind.channel);
-      if (saved.isEmpty) return;
+      // Lenny: fetched even with no website channels saved, for the logos
+      // that fill in playlist channels without one.
       final r = await Dio().get<List<int>>(
         url,
         options: Options(
@@ -121,12 +124,25 @@ class PlusWebGuide {
       final dir = await getApplicationSupportDirectory();
       await File('${dir.path}/$_cacheName').writeAsString(jsonEncode(result['kept']));
       await File('${dir.path}/$_namesName').writeAsString(jsonEncode(result['names']));
+      final more = result['more'] as Map;
+      if (more.isNotEmpty) {
+        await File('${dir.path}/$_moreName').writeAsString(jsonEncode(more));
+        plexIptvLogoFallback = {for (final e in more.entries) '${e.key}': '${e.value}'};
+      }
       await p.setInt(_lastKey, DateTime.now().millisecondsSinceEpoch);
       await p.setStringList(_forKey, [for (final t in saved) t.url]);
       _apply(result['kept'] as Map);
       // Saved channels take the listings' logo, which is cleaner than the
-      // picture guessed from the website.
-      if (_logos.isNotEmpty) await PlusSaved.setLogos(_logos);
+      // picture guessed from the website. Channels with no listings (a
+      // 24-hour stream like Court TV) take one found by name.
+      final found = {
+        for (final e in (result['logoOnly'] as Map).entries) '${e.key}': '${e.value}',
+        ..._logos,
+      };
+      if (found.isNotEmpty) await PlusSaved.setLogos(found);
+      // A channel saved with the website's page title ("Watch Court TV Live
+      // | ...") takes the listings' tidy name.
+      await _tidyNames(saved);
     } catch (e) {
       debugPrint('[PlusWebGuide] $e');
     }
@@ -172,9 +188,37 @@ class PlusWebGuide {
     }
   }
 
+  static Future<void> _tidyNames(List<PlusSavedTitle> saved) async {
+    for (final t in saved) {
+      final listing = _usedName[t.url];
+      if (listing == null || listing == t.title) continue;
+      final messy = t.title.contains('|') ||
+          t.title.contains(' - ') ||
+          t.title.contains(' – ') ||
+          RegExp(r'\b(watch|live stream|stream|free|online)\b', caseSensitive: false).hasMatch(t.title) ||
+          t.title.length > listing.length + 12;
+      if (!messy) continue;
+      await PlusSaved.save(PlusSavedTitle(
+        url: t.url,
+        title: listing,
+        kind: t.kind,
+        poster: t.poster,
+        service: t.service,
+        savedAt: t.savedAt,
+        year: t.year,
+        art: t.art,
+      ));
+    }
+  }
+
   static Future<void> _loadStored() async {
     try {
       final dir = await getApplicationSupportDirectory();
+      final m = File('${dir.path}/$_moreName');
+      if (m.existsSync()) {
+        final more = jsonDecode(await m.readAsString()) as Map;
+        plexIptvLogoFallback = {for (final e in more.entries) '${e.key}': '${e.value}'};
+      }
       final f = File('${dir.path}/$_cacheName');
       if (f.existsSync()) _apply(jsonDecode(await f.readAsString()) as Map);
     } catch (_) {}
@@ -219,6 +263,8 @@ Map<String, Object> _pick(Map<String, Object> job) {
   final file = jsonDecode(utf8.decode(raw)) as Map;
   final all = file['channels'] as Map;
   final logos = (file['logos'] as Map?) ?? const {};
+  final more = (file['more_logos'] as Map?) ?? const {};
+  final logoOnly = <String, String>{};
   final byKey = <String, String>{};
   for (final name in all.keys) {
     final k = PlusWebGuide.key('$name');
@@ -257,15 +303,22 @@ Map<String, Object> _pick(Map<String, Object> job) {
         }
       }
     }
-    if (name == null) continue;
+    final byName = more[PlusWebGuide.key('${c['name']}')];
+    if (name == null) {
+      if (byName is String) logoOnly['${c['url']}'] = byName;
+      continue;
+    }
+    final logo = logos[name] ?? more[PlusWebGuide.key(name)] ?? byName;
     kept['${c['url']}'] = {
       'name': name,
       'progs': all[name],
-      if (logos[name] is String) 'logo': logos[name],
+      if (logo is String) 'logo': logo,
     };
   }
   return {
     'kept': kept,
+    'logoOnly': logoOnly,
+    'more': more,
     'names': (all.keys.map((n) => '$n').toList()..sort()),
   };
 }

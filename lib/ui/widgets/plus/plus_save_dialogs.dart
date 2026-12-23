@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/services/plus_saved.dart';
+import '../../../data/services/plus_web_guide.dart';
 import '../../../data/services/plus_startup.dart';
 import '../../../data/services/plus_title_match.dart';
 
@@ -248,6 +249,8 @@ Future<bool> plusAskToSave(
   );
   // Lenny: a live stream saved to Live TV goes in your favourites too.
   if (kind == PlusSavedKind.channel) await PlusWebFavourites.set(url, true);
+  // Lenny: its listings, logo and tidy name straight away, not the next day.
+  if (kind == PlusSavedKind.channel) unawaited(PlusWebGuide.refresh(force: true));
   _notice(
     'Added "${kind == PlusSavedKind.channel ? _streamName(title, otherTitles) : shownTitle}" '
     'to ${kind == PlusSavedKind.channel ? 'your Live TV favourites' : _where(kind)}',

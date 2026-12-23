@@ -494,7 +494,9 @@ class LiveTvGuideViewModel extends ChangeNotifier {
   List<GuideChannel> get _filteredByGuideFilter {
     if (_filter == GuideFilter.all) return _channels;
     if (_filter == GuideFilter.favorites) {
-      return _channels.where((ch) => ch.isFavorite).toList();
+      // Lenny: favourites in A to Z order.
+      return _channels.where((ch) => ch.isFavorite).toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     }
     if (_categoryLoadedFor != _filter) return const [];
     return _channels

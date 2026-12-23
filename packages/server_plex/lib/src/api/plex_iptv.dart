@@ -284,13 +284,20 @@ List<PlexIptvChannel> parseM3u(String text, {required String playlistUrl}) {
     }
     String? nonEmpty(String? value) =>
         value == null || value.isEmpty ? null : value;
+    // Lenny: radio stations stay out of live TV.
+    if (plexIptvIsRadio(name, attributes)) {
+      attributes = null;
+      title = null;
+      continue;
+    }
     channels.add(
       PlexIptvChannel(
         key: key,
         name: name,
         url: line,
         playlist: playlistUrl,
-        logo: nonEmpty(attributes['tvg-logo']),
+        // Lenny: a logo found by name when the playlist has none.
+        logo: nonEmpty(attributes['tvg-logo']) ?? plexIptvLogoFallback[plexIptvLogoKey(name)],
         number: nonEmpty(attributes['tvg-chno'] ?? attributes['channel-number']),
         group: nonEmpty(attributes['group-title']),
         guideId: nonEmpty(guideId),
@@ -301,6 +308,32 @@ List<PlexIptvChannel> parseM3u(String text, {required String playlistUrl}) {
     title = null;
   }
   return channels;
+}
+
+/// Lenny: logos by channel name for channels whose playlist has none, keyed
+/// by [plexIptvLogoKey]. Filled by the app from Lenny's daily guide file.
+Map<String, String> plexIptvLogoFallback = const {};
+
+/// Lenny: a channel name boiled down for matching logos (the same as the
+/// app's website-guide key).
+String plexIptvLogoKey(String name) => name
+    .toLowerCase()
+    .replaceAll(RegExp(r'\((.*?)\)'), ' ')
+    .replaceAll(RegExp(r'\b(hd|uhd|4k|east|west|us|usa|uk|live|tv|channel|network)\b'), ' ')
+    .replaceAll('&', 'and')
+    .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+/// Lenny: whether a playlist entry is a radio station rather than TV.
+bool plexIptvIsRadio(String name, Map<String, String> attributes) {
+  final group = (attributes['group-title'] ?? '').toLowerCase();
+  if (RegExp(r'\bradio\b').hasMatch(group)) return true;
+  if ((attributes['radio'] ?? '').toLowerCase() == 'true') return true;
+  if ((attributes['tvg-type'] ?? '').toLowerCase() == 'radio') return true;
+  final n = name.toLowerCase();
+  if (RegExp(r'\bradio\b').hasMatch(n) && !RegExp(r'radio times').hasMatch(n)) return true;
+  // "Heart 106.2 FM", "Capital FM", "Kiss FM".
+  if (RegExp(r'\b\d{2,3}(\.\d)?\s?fm\b|\bfm\b$').hasMatch(n)) return true;
+  return false;
 }
 
 /// A channel's country from its `tvg-country`, or from an iptv-org style

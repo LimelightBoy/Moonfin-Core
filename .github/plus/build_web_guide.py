@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 """Lenny: a small TV guide for website channels, made once a day on GitHub.
 
@@ -60,6 +61,54 @@ def logo(name, url):
     name = " ".join((name or "").split())
     if name and url and url.startswith("http") and name not in LOGOS:
         LOGOS[name] = url
+
+
+def key(name):
+    """The same as PlusWebGuide.key in Lenny, so names match up there."""
+    n = (name or "").lower()
+    n = re.sub(r"\((.*?)\)", " ", n)
+    n = re.sub(r"\b(hd|uhd|4k|east|west|us|usa|uk|live|tv|channel|network)\b", " ", n)
+    n = n.replace("&", "and")
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+IPTV_ORG = "https://iptv-org.github.io/api/"
+LOGO_COUNTRIES = {"US", "UK", "GB", "CA", "AU", "IE", "NZ"}
+
+
+def more_logos():
+    """Logos for channels the listings don't have (Court TV, Dateline 24/7
+    and so on), from the iptv-org channel database, by matching name."""
+    channels = json.loads(fetch(IPTV_ORG + "channels.json"))
+    try:
+        logo_rows = json.loads(fetch(IPTV_ORG + "logos.json"))
+    except Exception:
+        logo_rows = []
+    best = {}
+    for row in logo_rows:
+        if row.get("feed"):
+            continue
+        url = row.get("url") or ""
+        if not url.startswith("http"):
+            continue
+        score = (row.get("format") in ("PNG", "SVG"), row.get("width") or 0)
+        old = best.get(row.get("channel"))
+        if old is None or score > old[0]:
+            best[row.get("channel")] = (score, url)
+    out = {}
+    for c in channels:
+        if c.get("is_nsfw") or c.get("closed"):
+            continue
+        if c.get("country") not in LOGO_COUNTRIES:
+            continue
+        url = (best.get(c.get("id")) or (None, c.get("logo")))[1]
+        if not url or not str(url).startswith("http"):
+            continue
+        for name in [c.get("name")] + list(c.get("alt_names") or []):
+            k = key(name)
+            if len(k) >= 3 and k not in out:
+                out[k] = url
+    return out
 
 
 def from_xmltv(raw, now, end, out):
@@ -141,7 +190,13 @@ def main():
         sys.exit(1)
     logos = {n: u for n, u in LOGOS.items() if n in out}
     print(f"{len(logos)} channel logos")
-    body = json.dumps({"made": int(time.time()), "channels": out, "logos": logos},
+    try:
+        extra = more_logos()
+        print(f"{len(extra)} more logos by name")
+    except Exception as e:
+        extra = {}
+        print(f"More logos: failed ({e}); carrying on without them")
+    body = json.dumps({"made": int(time.time()), "channels": out, "logos": logos, "more_logos": extra},
                       separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     with open(path, "wb") as f:
         f.write(gzip.compress(body, 9))

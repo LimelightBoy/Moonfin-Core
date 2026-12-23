@@ -398,6 +398,7 @@ class PlusCompanion {
         final c = key == null ? null : byKey[key];
         if (c != null) picked.add(c);
       }
+      picked.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     } else {
       final seen = <String>{};
       for (final c in _channels!) {

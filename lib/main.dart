@@ -1,6 +1,7 @@
 import 'data/services/plus_recorder.dart';
 import 'ui/widgets/plus/plus_reminder_popup.dart';
 import 'data/services/plus_nas_watch.dart';
+import 'data/services/plus_web_guide.dart';
 import 'data/services/plus_phone_keyboard.dart';
 import 'data/services/plus_settings_sync.dart';
 import 'data/services/plus_startup.dart';
@@ -893,6 +894,8 @@ void main() async {
   // Lenny: recordings, the pause buffer and reminders.
   unawaited(PlusRecorder.instance.init());
   PlusNasWatch.start();
+  // Lenny: stored listings and channel logos, ready before the guide opens.
+  unawaited(PlusWebGuide.start());
   // Lenny: the last update's download isn't needed once it's installed.
   unawaited(PlusUpdater.tidyUp());
   plusListenForReminders();
