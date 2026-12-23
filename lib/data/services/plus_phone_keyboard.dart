@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../preference/user_preferences.dart';
 
@@ -23,8 +24,11 @@ class PlusPhoneKeyboard {
   /// A fixed port, so a bookmarked page keeps working after a restart.
   static const port = 8770;
 
-  /// A random path, so only someone who scanned the code can type.
-  final String _token = _randomToken();
+  /// A random path, so only someone who scanned the code can type. Kept on
+  /// the TV, so a page saved to a phone's Home Screen still works after
+  /// Lenny restarts.
+  String _token = _randomToken();
+  static const _tokenKey = 'lenny_phone_token';
   HttpServer? _server;
 
   /// The page's address, once the server is up and the TV has a LAN address.
@@ -50,6 +54,15 @@ class PlusPhoneKeyboard {
     // phone" code or server.
     if (defaultTargetPlatform == TargetPlatform.iOS) return;
     if (_server != null || kIsWeb) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_tokenKey);
+      if (saved != null && RegExp(r'^[a-z2-9]{8}$').hasMatch(saved)) {
+        _token = saved;
+      } else {
+        await prefs.setString(_tokenKey, _token);
+      }
+    } catch (_) {}
     try {
       _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
     } catch (_) {
@@ -250,12 +263,26 @@ class PlusPhoneKeyboard {
         }
       } else {
         response.statusCode = HttpStatus.notFound;
+        // Lenny: an old saved link (from before the link stayed the same)
+        // says so, instead of a blank white page.
+        if (request.method == 'GET' && !path.contains('/api/')) {
+          response
+            ..headers.contentType = ContentType.html
+            ..write(_oldLinkPage);
+        }
       }
     } catch (_) {
       response.statusCode = HttpStatus.badRequest;
     }
     await response.close();
   }
+
+  static const _oldLinkPage = '<!doctype html><html><head><meta charset="utf-8">'
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Lenny</title></head>'
+      '<body style="margin:0;font-family:-apple-system,system-ui,sans-serif;background:#16121F;color:#fff;padding:32px 24px">'
+      '<h2 style="margin:40px 0 12px">This Lenny link is out of date</h2>'
+      '<p style="color:#B8AFCB;line-height:1.5">On the TV, open Quick settings, choose Phone companion and scan the new code. '
+      'Then add that page to your Home Screen again. The new link keeps working after Lenny restarts.</p></body></html>';
 
   static String _randomToken() {
     final r = Random.secure();
