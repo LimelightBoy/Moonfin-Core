@@ -165,7 +165,12 @@ class PlexIptvChannel {
     this.group,
     this.guideId,
     this.country,
+    this.web,
   });
+
+  /// Lenny: the channel's page on its own website (Pluto TV's live page),
+  /// where it plays in Lenny's browser when the stream itself doesn't.
+  final String? web;
 
   PlexIptvChannel copyWith({
     String? service,
@@ -184,6 +189,7 @@ class PlexIptvChannel {
     group: group ?? this.group,
     guideId: guideId ?? this.guideId,
     country: country ?? this.country,
+    web: web,
   );
 
   /// Stable across refreshes: it comes from the playlist and the channel's
@@ -302,6 +308,7 @@ List<PlexIptvChannel> parseM3u(String text, {required String playlistUrl}) {
         group: nonEmpty(attributes['group-title']),
         guideId: nonEmpty(guideId),
         country: _countryOf(attributes['tvg-country'], guideId),
+        web: nonEmpty(attributes['lenny-web']),
       ),
     );
     attributes = null;

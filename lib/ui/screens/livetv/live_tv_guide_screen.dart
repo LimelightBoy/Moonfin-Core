@@ -2765,11 +2765,13 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
   /// (a service or genre in On now), so channel up and down stay in it.
   Future<void> _watchChannel(String channelId, {List<GuideChannel>? within}) async {
     // Lenny: a stream saved from a website plays in Lenny's browser.
-    if (channelId.startsWith('lennyweb:')) {
-      final channel = _vm.filteredChannels
-          .where((c) => c.id == channelId)
-          .firstOrNull;
-      final url = channel?.rawData['LennyWebUrl'] as String?;
+    final webChannel = _vm.filteredChannels
+        .where((c) => c.id == channelId)
+        .firstOrNull;
+    final webUrl = webChannel?.rawData['LennyWebUrl'] as String?;
+    if (channelId.startsWith('lennyweb:') || webUrl != null) {
+      final channel = webChannel;
+      final url = webUrl;
       if (url != null) {
         await PlusWebScreen.open(context, url: url, title: channel!.name, liveChannel: true);
       }
@@ -2789,7 +2791,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     // out website channels, which play in Lenny's web player instead.
     final channels = [
       for (final c in within ?? _vm.filteredChannels)
-        if (!c.id.startsWith('lennyweb:')) c,
+        if (!c.id.startsWith('lennyweb:') && c.rawData['LennyWebUrl'] == null) c,
     ];
     final index = channels.indexWhere((channel) => channel.id == channelId);
     if (index < 0) return;

@@ -134,6 +134,9 @@ class PlutoTv {
         }
       }
       final group = categories[id] ?? 'Pluto TV';
+      // Lenny: its page on Pluto's website, for when the stream won't play.
+      final slug = c['slug'] as String?;
+      final web = 'https://pluto.tv/live-tv/${slug == null || slug.isEmpty ? id : slug}';
       final params = session.params;
       final url =
           '${session.stitcher}/v2/stream/hls/stitch/channel/$id/master.m3u8'
@@ -141,6 +144,7 @@ class PlutoTv {
       out
         ..write('#EXTINF:-1 tvg-id="$id" tvg-chno="${c['number'] ?? ''}"')
         ..write(logo == null ? '' : ' tvg-logo="$logo"')
+        ..write(' lenny-web="$web"')
         ..write(' group-title="$group",$name\n')
         ..write('$url\n');
     }

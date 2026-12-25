@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart';
 import 'package:server_plex/server_plex.dart' show PlexLiveTvApi;
+import '../plus/plus_web_screen.dart';
 
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/viewmodels/live_tv_guide_view_model.dart';
@@ -95,6 +96,26 @@ class _LiveTvChannelPlayerLoaderState extends State<LiveTvChannelPlayerLoader> {
         return;
       }
     }
+
+    // Lenny: a channel that plays from its web page (a Pluto TV channel
+    // whose stream doesn't work) opens there instead of the player.
+    final webUrl = channels[index].rawData['LennyWebUrl'] as String?;
+    if (webUrl != null) {
+      if (!mounted) return;
+      final name = channels[index].name;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => PlusWebScreen(url: webUrl, title: name, liveChannel: true),
+        ),
+      );
+      return;
+    }
+    // Leave it out of channel up and down in the player.
+    channels = [
+      for (final c in channels)
+        if (c.rawData['LennyWebUrl'] == null) c,
+    ];
+    index = channels.indexWhere((c) => c.id == widget.channelId);
 
     // Shown in place rather than pushed, so the route that opened this one
     // gets its answer when the external player host closes it.

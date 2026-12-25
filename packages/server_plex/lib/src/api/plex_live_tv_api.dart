@@ -347,9 +347,12 @@ class PlexLiveTvApi implements LiveTvApi {
     final iptv = _iptv;
     if (iptv == null) return const [];
     final favourites = iptv.store.favoriteChannels();
+    // Lenny: a channel whose stream doesn't work but that has its own web
+    // page (Pluto TV's) stays, and plays from that page instead.
     bool hide(PlexIptvChannel channel) =>
         !plexIptvShowDead &&
         plexIptvDeadChannels.contains(channel.key) &&
+        channel.web == null &&
         !favourites.contains(_channelId(plexIptvSource, channel.key));
     return [
       for (final channel in await iptv.channels())
@@ -380,6 +383,9 @@ class PlexLiveTvApi implements LiveTvApi {
             final flag => '$flag ${channel.name}',
           },
           'PlusCountry': ?channel.country,
+          // Lenny: plays from its web page when its stream doesn't work.
+          if (channel.web != null && plexIptvDeadChannels.contains(channel.key))
+            'LennyWebUrl': channel.web,
           'Type': 'TvChannel',
           'ChannelNumber': ?channel.number,
           'ChannelGroup': ?channel.group,
