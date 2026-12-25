@@ -169,8 +169,11 @@ jobs:
           sudo xcode-select -s "$newest/Contents/Developer"
           xcodebuild -version | tee -a "$LOG"
 
+      # Lenny: a stuck download once held this step for over an hour, so it
+      # gives up after 20 minutes rather than holding the whole job.
       - name: Resolve dependencies
-        run: flutter pub get
+        timeout-minutes: 20
+        run: flutter pub get || (sleep 10 && flutter pub get)
 
       - name: Provision the bundled libretro cores
         run: |
