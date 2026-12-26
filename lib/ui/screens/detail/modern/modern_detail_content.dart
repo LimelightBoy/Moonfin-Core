@@ -104,6 +104,7 @@ import '../../../../data/services/plus_trending.dart';
 import '../../../widgets/plus/plus_service_logo.dart';
 import '../../../widgets/plus/plus_save_dialogs.dart';
 import '../../../../data/services/plus_saved.dart';
+import '../../plus/plus_saved_details_screen.dart';
 
 double _desktopUiScale({UserPreferences? prefs}) {
   final effectivePrefs = prefs ?? GetIt.instance<UserPreferences>();
@@ -3750,10 +3751,19 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                         return KeyEventResult.ignored;
                       },
                       onTap: () {
+                        // Lenny: Lenny's details page first; Play there
+                        // goes to the service.
                         if (entry.rawData['LennyService'] case final String svc) {
                           final service = plusStreamingServiceNamed(svc);
                           if (service != null) {
-                            unawaited(openPlusStreamingApp(service, entry.name));
+                            unawaited(PlusSavedDetailsScreen.openStreaming(
+                              context,
+                              name: entry.name,
+                              isShow: entry.type == 'Series',
+                              service: service.name,
+                              poster: _imageUrl(entry),
+                              year: entry.productionYear,
+                            ));
                           }
                           return;
                         }
