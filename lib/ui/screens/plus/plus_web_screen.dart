@@ -592,6 +592,18 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     if (!p) { pinY = null; window.__lennyPinned = false; return; }
     window.__lennyPinned = true;
     var box = rootOf(p);
+    // Lenny: on a live channel the playing picture is held over the whole
+    // screen straight away, so nothing the site adds above it (adverts,
+    // banners, a schedule loading) can push it up and back. Holding OK lets
+    // it go if you want the page.
+    if (window.__lennyLive && !fitUserOff && !box.__lennyFull && !(p.__lennyHeldAt > Date.now() - 3000)) {
+      p.__lennyHeldAt = Date.now();
+      holdFull(p);
+      fitOn = true;
+      document.documentElement.style.overflow = 'hidden';
+      return;
+    }
+    if (box.__lennyFull) return;
     fit(box, p);
     var r = box.getBoundingClientRect();
     if (pinY === null) {
@@ -629,7 +641,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   }
   // Lenny's "fit to screen" (holding OK): every frame holds its own big
   // picture, or lets it go again, and passes the word to frames inside it.
-  var fitOn = false;
+  var fitOn = false, fitUserOff = false;
   function fitAll(on){
     fitOn = on;
     var v = null, a = 0;
@@ -645,7 +657,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   window.addEventListener('message', function(e){
     if (e.data && typeof e.data.lennyFit === 'boolean' && e.source === window.parent) fitAll(e.data.lennyFit);
   });
-  if (top) window.__lennyFitToggle = function(){ fitAll(!fitOn); return fitOn ? 'on' : 'off'; };
+  if (top) window.__lennyFitToggle = function(){ fitAll(!fitOn); fitUserOff = !fitOn; if (!fitOn) document.documentElement.style.overflow = ''; return fitOn ? 'on' : 'off'; };
   // Every frame pins its own page, so a player inside another site's frame
   // can't slide either when its menus open.
   // A video counts as being watched once it plays with sound. Pausing and
@@ -665,6 +677,16 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   });
   window.addEventListener('scroll', function(){ if (pinY !== null) pin(); }, {passive: true});
   setInterval(pin, 1000);
+  // Lenny: the page changing size (adverts or a schedule loading above the
+  // player) puts the player back at once, rather than up to a second later.
+  try {
+    var shifted = null;
+    new ResizeObserver(function(){
+      if (pinY === null) return;
+      clearTimeout(shifted);
+      shifted = setTimeout(function(){ pinY = null; pin(); }, 60);
+    }).observe(document.documentElement);
+  } catch(x) {}
   // Lenny: scrolling with the remote lets go of a held player (except on a
   // live channel), so the page can always be moved.
   window.__lennyRelease = function(){
