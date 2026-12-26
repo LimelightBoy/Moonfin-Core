@@ -394,7 +394,11 @@ class SearchViewModel extends ChangeNotifier {
 
   /// Lenny: TMDB's matches for [query] that stream on the viewer's
   /// services in the UK, as cards that open the service's app.
-  Future<List<AggregatedItem>> _lennyServiceResults(String query) async {
+  Future<List<AggregatedItem>> _lennyServiceResults(String query) =>
+      lennyServiceSearch(query);
+
+  /// Also used by the phone companion's search.
+  static Future<List<AggregatedItem>> lennyServiceSearch(String query) async {
     if (!PlusTmdb.instance.hasKey || query.trim().length < 2) return const [];
     try {
       final data = await PlusTmdb.instance.searchMulti(query.trim());

@@ -165,20 +165,42 @@ function renderSheet(){var el=document.getElementById('sheet');var c=S.menu;if(!
 function hideCh(k){var c=DATA[k];S.menu=null;renderSheet();if(!c)return;api('hide',{id:c.id,name:c.name}).then(function(d){toast(d.message||'Hidden');if(d.ok){S.chans=(S.chans||[]).filter(function(x){return x.id!==c.id;});if(S.home&&S.home.live)S.home.live=S.home.live.filter(function(x){return x.id!==c.id;});render();}}).catch(function(){toast("Can't reach the TV.");});}
 
 function tapItem(k){var it=DATA[k];if(!it)return;
+ if(it.type==='Service'){openService(it);return;}
  if(it.type==='Series'||it.type==='Movie'||it.type==='Saved'){openShow(it.id);return;}
  play(it.id,it.name);}
+function epRow(e){var k=keep(e);var sub=[e.series,e.se].filter(Boolean).join(' · ');
+ return '<button class="ep" onclick="var x=DATA[\''+k+'\'];play(x.id,x.name)"><div class="pic">'+img(e.wide)+bar(e.played?100:e.pct)+'</div><div class="mid"><b>'+esc(e.name)+'</b><span>'+esc(sub)+'</span></div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C9A8FF" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="#C9A8FF" stroke="none"/></svg></button>';}
+function progRow(p){var k=keep(p);var when=p.onNow?'On now':(dayName(p.start)+hm(p.start));
+ return '<div class="chw"><button class="ch" onclick="tapProg(\''+k+'\')"><div class="logo">'+(p.logo?img(p.logo):esc((p.channel||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(p.name)+'</b><span>'+esc(when+' · '+p.channel)+'</span></div><span class="go">'+(p.onNow?'Watch':(p.url?'':'Record'))+'</span></button></div>';}
+function dayName(t){var d=new Date(t),n=new Date();var a=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime(),b=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();var days=Math.round((b-a)/864e5);
+ return days===0?'':days===1?'Tomorrow ':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' ';}
+function tapProg(k){var p=DATA[k];if(!p)return;
+ if(p.onNow){api('channel',{id:p.id,url:p.url,name:p.channel}).then(function(){toast('Switching to '+p.channel);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});return;}
+ if(p.url){toast(p.name+' starts '+(dayName(p.start)+hm(p.start)).trim()+' on '+p.channel);return;}
+ api('record',{id:p.id,title:p.name,start:p.start,end:p.end,name:p.channel}).then(function(d){toast(d.message||(d.ok?'Recording set':'Could not record'));}).catch(function(){toast("Can't reach the TV.");});}
+function openService(it){api('openservice',{name:it.name,show:it.show,service:it.service,poster:it.poster}).then(function(d){toast(d.ok?'Opening on the TV: '+it.name:'Lenny needs to be open on the TV.');}).catch(function(){toast("Can't reach the TV.");});}
 function play(id,name){api('play',{id:id}).then(function(){toast('Playing on the TV'+(name?': '+name:''));}).catch(function(){toast("Can't reach the TV.");});}
 function tapChannel(k){var c=DATA[k];if(!c)return;api('channel',{id:c.id,url:c.url,name:c.name}).then(function(){toast('Switching to '+c.name);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});}
 
 // ---- Library
-function loadLib(){if(S.q.trim().length>=2){api('search?q='+encodeURIComponent(S.q)).then(function(d){S.res=d;render();});return;}S.res=null;
+function loadLib(){if(S.q.trim().length>=2){var q=S.q;
+  // The quick half first (your library, saved titles, channels), then the
+  // slower half (streaming services, programmes coming up), as on the TV.
+  api('search?q='+encodeURIComponent(q)).then(function(d){if(q!==S.q)return;d.services=S.res&&S.res.q===q?S.res.services:null;d.programmes=S.res&&S.res.q===q?S.res.programmes:null;d.q=q;S.res=d;render();});
+  api('search/more?q='+encodeURIComponent(q)).then(function(d){if(q!==S.q)return;if(!S.res||S.res.q!==q)S.res={q:q,items:[],episodes:[],channels:[]};S.res.services=d.services||[];S.res.programmes=d.programmes||[];render();});
+  return;}S.res=null;
  if(S.lib==='home'){api('home').then(function(d){S.home=d;render();}).catch(render);}else{S.libStart=0;S.libItems=[];moreLib();}}
 function moreLib(){api('library?type='+(S.lib==='films'?'movie':'show')+'&start='+S.libStart).then(function(d){S.libItems=S.libItems.concat(d.items||[]);S.libMore=!!d.more;S.libStart+=60;render();}).catch(render);}
 function setLib(v){S.lib=v;S.home=v==='home'?S.home:null;render();loadLib();}
 function libView(){var h=topBar()+searchBox('Search films, shows and channels')+chips([['home','Home'],['films','Films'],['shows','TV shows']],S.lib,'setLib')+onTv();
- if(S.res){var r=S.res;if(!(r.items||[]).length&&!(r.channels||[]).length)return h+'<div class="empty">Nothing found.</div>';
+ if(S.res){var r=S.res;if(r.services!=null&&!['items','episodes','services','channels','programmes'].some(function(x){return (r[x]||[]).length;}))return h+'<div class="empty">Nothing found.</div>';
   if((r.items||[]).length)h+='<div class="sec"><h2>Films and TV shows</h2><div class="grid">'+r.items.map(posterCard).join('')+'</div></div>';
-  if((r.channels||[]).length)h+='<div class="sec"><h2>Channels</h2>'+r.channels.map(chRow).join('')+'</div>';return h;}
+  if((r.episodes||[]).length)h+='<div class="sec"><h2>Episodes</h2>'+r.episodes.map(epRow).join('')+'</div>';
+  if((r.services||[]).length)h+='<div class="sec"><h2>On your services</h2><div class="grid">'+r.services.map(posterCard).join('')+'</div></div>';
+  if((r.channels||[]).length)h+='<div class="sec"><h2>Channels</h2>'+r.channels.map(chRow).join('')+'</div>';
+  if((r.programmes||[]).length)h+='<div class="sec"><h2>On Live TV soon</h2>'+r.programmes.map(progRow).join('')+'</div>';
+  if(r.services==null)h+='<div class="empty" style="padding:12px 20px">Looking on your streaming services…</div>';
+  return h;}
  if(S.lib==='home'){var d=S.home;if(!d)return h+'<div class="empty">Loading…</div>';if(d.error)return h+'<div class="empty">'+esc(d.error)+'</div>';
   if((d.continue||[]).length)h+='<div class="sec"><h2>Continue watching</h2><div class="row">'+d.continue.map(wideCard).join('')+'</div></div>';
   if((d.films||[]).length)h+='<div class="sec"><h2>Recently added films</h2><div class="row">'+d.films.map(posterCard).join('')+'</div></div>';

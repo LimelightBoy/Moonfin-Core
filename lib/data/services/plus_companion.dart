@@ -18,6 +18,9 @@ import 'plus_companion_page.dart';
 import 'plus_plex.dart';
 import 'plus_recorder.dart';
 import 'plus_saved.dart';
+import 'plus_tv_search.dart';
+import '../models/aggregated_item.dart';
+import '../viewmodels/search_view_model.dart';
 import 'plus_vpn.dart';
 import 'plus_web_guide.dart';
 
@@ -96,6 +99,10 @@ class PlusCompanion {
         out = await _library(q['type'] == 'show' ? 'Series' : 'Movie', int.tryParse(q['start'] ?? '') ?? 0);
       case '/api/search':
         out = await _search(q['q'] ?? '');
+      case '/api/search/more':
+        out = await _searchMore(q['q'] ?? '');
+      case '/api/openservice':
+        out = await _openService(body);
       case '/api/show':
         final id = q['id'] ?? '';
         out = id.startsWith(_savedPrefix) ? await _savedShow(id) : await _show(id, q['season']);
@@ -322,9 +329,92 @@ class PlusCompanion {
         ];
       } catch (_) {}
     }
+    var episodes = <Map<String, dynamic>>[];
+    if (c != null) {
+      try {
+        episodes = [
+          for (final m in _items(await c.itemsApi
+              .getItems(
+                searchTerm: q,
+                includeItemTypes: const ['Episode'],
+                recursive: true,
+                limit: 20,
+                enableUserData: true,
+              )
+              .timeout(const Duration(seconds: 15))))
+            _card(m),
+        ];
+      } catch (_) {}
+    }
     final saved = await _saved(const [PlusSavedKind.show, PlusSavedKind.film], query: q);
     final live = await _live('all', q, limit: 20);
-    return {'items': [...saved, ...items], 'channels': live['channels']};
+    return {
+      'items': [...saved, ...items],
+      'episodes': episodes,
+      'channels': live['channels'],
+    };
+  }
+
+  /// Lenny: the slower half of search, like the TV's: what's on your
+  /// streaming services, and programmes coming up on Live TV.
+  static Future<Map<String, dynamic>> _searchMore(String query) async {
+    final q = query.trim();
+    if (q.length < 2) return {'services': [], 'programmes': []};
+    final results = await Future.wait<Object>([
+      SearchViewModel.lennyServiceSearch(q)
+          .timeout(const Duration(seconds: 20), onTimeout: () => const <AggregatedItem>[])
+          .catchError((Object _) => const <AggregatedItem>[]),
+      PlusTvSearch.search(q)
+          .then<Object>((r) => r.programmes)
+          .catchError((Object _) => const <PlusTvHit>[]),
+    ]);
+    final services = [
+      for (final it in results[0] as List<AggregatedItem>)
+        {
+          'id': it.id,
+          'type': 'Service',
+          'name': '${it.rawData['Name'] ?? ''}',
+          'show': it.rawData['Type'] == 'Series',
+          'service': it.rawData['PlusStreamingService'],
+          'sub': it.rawData['Subtitle'],
+          'poster': (it.rawData['PosterPath'] as String?)?.isEmpty ?? true
+              ? null
+              : it.rawData['PosterPath'],
+          'pct': 0,
+        },
+    ];
+    final programmes = [
+      for (final h in (results[1] as List<PlusTvHit>).take(20))
+        {
+          'name': h.title,
+          'id': h.channelId,
+          'url': h.webUrl,
+          'channel': h.channelName,
+          'logo': h.logo,
+          'start': h.start?.millisecondsSinceEpoch,
+          'end': h.end?.millisecondsSinceEpoch,
+          'onNow': h.onNow,
+        },
+    ];
+    return {'services': services, 'programmes': programmes};
+  }
+
+  /// Opens a streaming title's Lenny page on the TV.
+  static Future<Map<String, dynamic>> _openService(Map<String, dynamic> b) async {
+    final service = '${b['service'] ?? ''}';
+    if (service.isEmpty) return {'ok': false};
+    appRouter.go(Destinations.home);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final context = appRouter.routerDelegate.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return {'ok': false};
+    unawaited(PlusSavedDetailsScreen.openStreaming(
+      context,
+      name: '${b['name'] ?? ''}',
+      isShow: b['show'] == true,
+      service: service,
+      poster: b['poster'] as String?,
+    ));
+    return {'ok': true};
   }
 
   static Future<Map<String, dynamic>> _show(String id, String? seasonId) async {
