@@ -10,7 +10,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Lenny: closes the installer (Downloader) after an update. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <!-- Lenny: recordings start on time even when Lenny is closed. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>

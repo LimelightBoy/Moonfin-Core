@@ -18,9 +18,7 @@ import kotlin.concurrent.thread
 /**
  * Lenny: installs a new Lenny that the app downloaded itself, through
  * Android's own installer, so no other app is needed. Android always asks
- * the person to confirm, unless Lenny installed itself last time on Android
- * 12 or newer: then Android lets an app update itself without asking, which
- * is what automatic updates use.
+ * the person to confirm; nothing installs silently.
  */
 class LennyUpdater(private val activity: Activity) : MethodChannel.MethodCallHandler {
     companion object {
@@ -30,14 +28,10 @@ class LennyUpdater(private val activity: Activity) : MethodChannel.MethodCallHan
 
     private var receiverRegistered = false
 
-    /** An automatic update leaves Android's question unasked: Lenny asks
-     *  at its next start instead of popping up over whatever is on. */
-    @Volatile private var quiet = false
-
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
-            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && !quiet) {
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 @Suppress("DEPRECATION")
                 val confirm = if (Build.VERSION.SDK_INT >= 33) {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -58,19 +52,6 @@ class LennyUpdater(private val activity: Activity) : MethodChannel.MethodCallHan
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     activity.packageManager.canRequestPackageInstalls(),
             )
-            // Lenny: Android 12+ updates an app without asking when that app
-            // installed itself last time.
-            "canSilent" -> result.success(
-                Build.VERSION.SDK_INT >= 31 && try {
-                    activity.packageManager.getInstallSourceInfo(activity.packageName)
-                        .installingPackageName == activity.packageName
-                } catch (_: Exception) {
-                    false
-                },
-            )
-            "inPip" -> result.success(
-                Build.VERSION.SDK_INT >= 24 && activity.isInPictureInPictureMode,
-            )
             "openInstallSetting" -> {
                 try {
                     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -89,7 +70,6 @@ class LennyUpdater(private val activity: Activity) : MethodChannel.MethodCallHan
             }
             "install" -> {
                 val path = call.argument<String>("path")
-                quiet = call.argument<Boolean>("quiet") ?: false
                 if (path == null || !File(path).exists()) {
                     result.success("missing")
                     return
@@ -122,9 +102,6 @@ class LennyUpdater(private val activity: Activity) : MethodChannel.MethodCallHan
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(activity.packageName)
         params.setSize(apk.length())
-        if (Build.VERSION.SDK_INT >= 31) {
-            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             apk.inputStream().use { input ->
