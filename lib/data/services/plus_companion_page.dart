@@ -65,6 +65,16 @@ h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .sheet{position:fixed;inset:0;z-index:20}.sbg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .sbox{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#1C1628;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .sbox b{font-size:17px}.sbox span{font-size:13px;color:#B8AFCB;margin-top:-6px}.sbox .btn{flex:none;height:48px;font-size:15px}
+.ontv{position:relative;margin:2px 20px 14px;border-radius:16px;background:linear-gradient(135deg,#2A2140,#17112A);display:flex;align-items:center;overflow:hidden}
+.ontv-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px;background:none;border:0;color:inherit;font:inherit}
+.ontv .pic{flex:0 0 46px;height:46px;border-radius:10px;background:#231C33;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.ontv .pic img{width:100%;height:100%;object-fit:cover}
+.ontv b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ontv span:not(.lbl){display:block;font-size:13px;color:#B8AFCB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ontv-pp{flex:none;width:44px;height:44px;margin-right:12px;border-radius:50%;border:0;background:#C9A8FF;color:#17112A;display:flex;align-items:center;justify-content:center}
+.ontv-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.1)}
+.ontv-bar div{height:100%;background:#C9A8FF}
+.tvdot{width:12px;height:12px;border-radius:50%;background:#E5383B;box-shadow:0 0 0 4px rgba(229,56,59,.25)}
 .nowcard{margin:0 20px 14px;border-radius:16px;background:linear-gradient(135deg,#2A2140,#17112A);padding:14px;display:flex;flex-direction:column;gap:8px}
 .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;color:#C9A8FF}
 .prog{height:4px;border-radius:2px;background:rgba(255,255,255,.15)}
@@ -165,7 +175,7 @@ function loadLib(){if(S.q.trim().length>=2){api('search?q='+encodeURIComponent(S
  if(S.lib==='home'){api('home').then(function(d){S.home=d;render();}).catch(render);}else{S.libStart=0;S.libItems=[];moreLib();}}
 function moreLib(){api('library?type='+(S.lib==='films'?'movie':'show')+'&start='+S.libStart).then(function(d){S.libItems=S.libItems.concat(d.items||[]);S.libMore=!!d.more;S.libStart+=60;render();}).catch(render);}
 function setLib(v){S.lib=v;S.home=v==='home'?S.home:null;render();loadLib();}
-function libView(){var h=topBar()+searchBox('Search films, shows and channels')+chips([['home','Home'],['films','Films'],['shows','TV shows']],S.lib,'setLib');
+function libView(){var h=topBar()+searchBox('Search films, shows and channels')+chips([['home','Home'],['films','Films'],['shows','TV shows']],S.lib,'setLib')+onTv();
  if(S.res){var r=S.res;if(!(r.items||[]).length&&!(r.channels||[]).length)return h+'<div class="empty">Nothing found.</div>';
   if((r.items||[]).length)h+='<div class="sec"><h2>Films and TV shows</h2><div class="grid">'+r.items.map(posterCard).join('')+'</div></div>';
   if((r.channels||[]).length)h+='<div class="sec"><h2>Channels</h2>'+r.channels.map(chRow).join('')+'</div>';return h;}
@@ -222,6 +232,15 @@ function miniNow(){var n=S.now;if(!n||n.kind==='none')return '<div class="mini">
  if(n.kind==='live')return '<div class="mini"><div style="min-width:0"><span class="lbl">LIVE ON TV</span><b>'+esc(n.title)+'</b><span>'+esc(n.channel)+'</span></div></div>';
  var pos=Math.floor(n.pos/60)+':'+('0'+n.pos%60).slice(-2),dur=Math.floor(n.dur/60)+':'+('0'+n.dur%60).slice(-2);
  return '<div class="mini"><div class="pic">'+img(n.poster)+'</div><div style="min-width:0"><span class="lbl">'+(n.playing?'PLAYING ON TV':'PAUSED ON TV')+'</span><b>'+esc(n.type==='Episode'?(n.series||'')+' · '+(n.se||''):n.name)+'</b><span>'+pos+' of '+dur+'</span></div></div>';}
+// What's on the TV, under the tabs: tap it for the remote.
+function onTv(){var n=S.now;if(!n||n.kind==='none')return '';
+ var live=n.kind==='live';var title=live?n.title:(n.type==='Episode'?(n.series||n.name):n.name);
+ var sub=live?n.channel:(n.type==='Episode'?[n.se,n.name].filter(Boolean).join(' · '):(n.year||''));
+ var p=live?pct(n.start,n.end):(n.dur?Math.round(n.pos*100/n.dur):0);var paused=!live&&!n.playing;
+ return '<div class="ontv"><button class="ontv-main" onclick="go(\'remote\')"><div class="pic">'+(live?'<div class="tvdot"></div>':img(n.poster))+'</div><div style="min-width:0;flex:1;text-align:left"><span class="lbl">'+(live?'LIVE ON TV':paused?'PAUSED ON TV':'PLAYING ON TV')+'</span><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div></button>'+
+ '<button class="ontv-pp" aria-label="'+(paused?'Play':'Pause')+'" onclick="ppNow()">'+(paused?'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>')+'</button>'+
+ '<div class="ontv-bar"><div style="width:'+p+'%"></div></div></div>';}
+function ppNow(){key('playpause');if(S.now&&S.now.kind==='video'){S.now.playing=!S.now.playing;var y=window.scrollY;render();window.scrollTo(0,y);}setTimeout(loadNow,900);}
 function vpnCard(){var v=S.vpn;if(!v)return '';return '<div class="nowcard" style="flex-direction:row;align-items:center;gap:12px;margin:4px 20px 6px"><div class="logo" style="font-size:22px;background:rgba(255,255,255,.08)">'+(v.flag||'🌐')+'</div><div style="flex:1;min-width:0"><span class="lbl">VPN</span><b style="display:block;font-size:15px">'+(v.on?'On':'Off')+(v.country?' · '+esc(v.country):'')+'</b></div><button class="btn" style="flex:none;padding:0 14px" onclick="openVpn()">Open ExpressVPN</button></div>';}
 function openVpn(){api('vpn/open',{}).then(function(d){toast(d.ok?'ExpressVPN is open on the TV. Use the remote below to connect.':"ExpressVPN isn't installed on the TV.");setTimeout(loadVpn,8000);});}
 function loadVpn(){api('vpn').then(function(d){S.vpn=d;if(S.tab==='remote'&&!S.show){var y=window.scrollY;render();window.scrollTo(0,y);}}).catch(function(){});}
@@ -235,13 +254,16 @@ function remoteView(){return miniNow()+vpnCard()+'<div class="remote"><div class
  '<div class="rrow"><button class="col" style="background:#E5383B" aria-label="Red" onclick="key(\'red\')"></button><button class="col" style="background:#2BB673" aria-label="Green" onclick="key(\'green\')"></button><button class="col" style="background:#F4C430" aria-label="Yellow" onclick="key(\'yellow\')"></button><button class="col" style="background:#2F7BFF" aria-label="Blue" onclick="key(\'blue\')"></button></div>'+
  '<div class="rrow">'+rb('chup','Channel up','CH +')+rb('chdown','Channel down','CH −')+rb('menu','Menu')+rb('guide','Guide')+rb('home','Home')+'<a class="rk" style="text-decoration:none;color:inherit" href="'+KB+'">Keyboard</a></div></div>';}
 
-function loadNow(){api('now').then(function(d){S.now=d;if(S.tab!=='lib'||!S.show){var y=window.scrollY;if(S.tab==='remote'||S.tab==='live'){render();window.scrollTo(0,y);}}}).catch(function(){});}
+function loadNow(){api('now').then(function(d){var was=JSON.stringify(S.now);S.now=d;if(S.show||was===JSON.stringify(d))return;
+ // On Home only the bar is redrawn, so the posters underneath don't flicker.
+ if(S.tab==='lib'){var el=document.querySelector('.ontv'),html=onTv();if(el&&html){el.outerHTML=html;return;}if(!el&&!html)return;}
+ var y=window.scrollY;render();window.scrollTo(0,y);}).catch(function(){});}
 function render(){var focused=document.activeElement&&document.activeElement.id==='q';var pos=focused?document.activeElement.selectionStart:null;
  DATA={};
  $app.innerHTML=S.show?showView():S.tab==='lib'?libView():S.tab==='live'?liveView():remoteView();
  if(focused){var q=document.getElementById('q');if(q){q.focus();try{q.setSelectionRange(pos,pos);}catch(e){}}}}
 go('lib');loadLib();loadNow();
-setInterval(function(){if(document.hidden)return;if(S.tab==='remote'||S.tab==='live')loadNow();},5000);
+setInterval(function(){if(document.hidden)return;loadNow();},5000);
 setInterval(function(){if(!document.hidden&&S.tab==='remote')loadVpn();},15000);
 setInterval(function(){if(!document.hidden&&S.tab==='live'&&!S.show)loadLive();},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){loadNow();if(S.tab==='lib'&&S.lib==='home'&&!S.q)loadLib();}});
