@@ -398,9 +398,10 @@ Future<void> showPlusCompanionCode(BuildContext context) {
                 padding: const EdgeInsets.all(10),
                 child: QrImageView(data: link, size: 180, padding: EdgeInsets.zero),
               ),
+              // Lenny: the text takes whatever width is left, so it wraps
+              // inside the box instead of running past its edge.
               const SizedBox(width: 24),
-              const SizedBox(
-                width: 300,
+              const Flexible(
                 child: Text(
                   'Scan with your phone\'s camera to browse your films, shows and '
                   'channels, send them to the TV, and use your phone as a remote.\n\n'
