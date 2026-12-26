@@ -29,6 +29,16 @@ class PlusUpdater {
     } catch (_) {}
   }
 
+  /// Lenny: the day this build was made (set by the build), as "26 Dec 2026".
+  static const _buildDate = String.fromEnvironment('LENNY_BUILD_DATE');
+
+  static String withBuildDate(String version) {
+    final d = DateTime.tryParse(_buildDate);
+    if (d == null) return version;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '$version · updated ${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
   static int? _buildOf(String tag) =>
       int.tryParse(RegExp(r'(\d+)$').firstMatch(tag)?.group(1) ?? '');
 
@@ -74,6 +84,7 @@ class PlusUpdater {
     }
     if (!context.mounted) return;
     messenger?.hideCurrentSnackBar();
+    final notes = patchNotes('${release?['body'] ?? ''}');
     final go = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
@@ -83,10 +94,31 @@ class PlusUpdater {
           '${release?['name'] ?? 'Lenny $tag'} is ready',
           style: const TextStyle(color: Colors.white),
         ),
-        content: Text(
-          'You have ${info.version}. Download it and install it now? '
-          'Android will ask you to confirm.',
-          style: const TextStyle(color: Colors.white70),
+        // Lenny: the patch notes, scrolling if they're long.
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (notes.isNotEmpty) ...[
+                const Text(
+                  "What's new",
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: _NotesList(notes: notes),
+                ),
+                const SizedBox(height: 16),
+              ],
+              Text(
+                'You have ${info.version}. Download it and install it now? '
+                'Android will ask you to confirm.',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Not now')),
@@ -198,5 +230,61 @@ class PlusUpdater {
     if (answer != 'started') {
       tell("Android's installer didn't start ($answer).");
     }
+  }
+}
+
+
+/// Lenny: the "What's new" lines from a release's notes: everything before
+/// the end marker, one change per line, without the channel list check or
+/// the commit trailers older releases carried.
+List<String> patchNotes(String body) {
+  final end = body.indexOf('<!-- lenny-notes-end -->');
+  final part = end >= 0 ? body.substring(0, end) : body.split('\n### ').first;
+  final lines = <String>[];
+  for (var line in part.split('\n')) {
+    line = line.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    if (line.startsWith('Co-Authored-By') || line.startsWith('Claude-Session')) {
+      continue;
+    }
+    if (line.startsWith('- ')) line = line.substring(2);
+    // A change's own explanation stays out: only its first line.
+    if (end < 0 && lines.isNotEmpty) break;
+    lines.add(line);
+  }
+  return lines;
+}
+
+/// Lenny: a TV remote can scroll this with the arrows.
+class _NotesList extends StatelessWidget {
+  const _NotesList({required this.notes});
+  final List<String> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 300),
+      child: Focus(
+        canRequestFocus: false,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final n in notes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('•  ', style: TextStyle(color: Colors.white70)),
+                    Expanded(
+                      child: Text(n, style: const TextStyle(color: Colors.white70)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }

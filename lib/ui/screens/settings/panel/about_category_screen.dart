@@ -5,7 +5,10 @@ class _AboutCategoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appVersion = AppBeta.label(GetIt.instance<DeviceInfo>().appVersion);
+    // Lenny: the version with the day it was built.
+    final appVersion = PlusUpdater.withBuildDate(
+      AppBeta.label(GetIt.instance<DeviceInfo>().appVersion),
+    );
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: buildSettingsAppBar(context, Text(l10n.aboutTitle)),

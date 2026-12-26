@@ -95,7 +95,8 @@ jobs:
             --flavor mobile \
             --build-name "${{ steps.version.outputs.name }}" \
             --build-number "${{ github.run_number }}" \
-            --dart-define=DISTRIBUTION_CHANNEL=apk 2>&1 | tee -a "$LOG"
+            --dart-define=DISTRIBUTION_CHANNEL=apk \
+            --dart-define=LENNY_BUILD_DATE="$(date -u +%Y-%m-%d)" 2>&1 | tee -a "$LOG"
           cp build/app/outputs/flutter-apk/app-mobile-release.apk MoonfinPlus.apk
           # The same file under the new name. MoonfinPlus.apk stays so the
           # old download link keeps working.
@@ -110,7 +111,8 @@ jobs:
               --target-platform "android-$abi" \
               --build-name "${{ steps.version.outputs.name }}" \
               --build-number "${{ github.run_number }}" \
-              --dart-define=DISTRIBUTION_CHANNEL=apk 2>&1 | tee -a "$LOG"
+              --dart-define=DISTRIBUTION_CHANNEL=apk \
+            --dart-define=LENNY_BUILD_DATE="$(date -u +%Y-%m-%d)" 2>&1 | tee -a "$LOG"
             cp build/app/outputs/flutter-apk/app-mobile-release.apk "Lenny-$abi.apk"
           done
 
@@ -120,7 +122,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${{ steps.version.outputs.name }}"
-          { git log -1 --format=%B; echo; cat lenny-check.md 2>/dev/null; } > notes.md
+          # Lenny: patch notes are every change since the last release, one
+          # line each, shown in Lenny's update box. The marker ends them.
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" -q .tag_name 2>/dev/null || true)
+          {
+            echo "## What's new"
+            echo
+            if [ -n "$prev" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/compare/$prev...$GITHUB_SHA" \
+                -q '.commits[].commit.message | split("\n")[0] | "- " + .' 2>/dev/null \
+                | grep -v '^- Merge ' || git log -1 --format='- %s'
+            else
+              git log -1 --format='- %s'
+            fi
+            echo
+            echo "<!-- lenny-notes-end -->"
+            echo
+            cat lenny-check.md 2>/dev/null
+          } > notes.md
           gh release create "$tag" Lenny.apk MoonfinPlus.apk Lenny-arm.apk Lenny-arm64.apk \
             --target "$GITHUB_SHA" \
             --title "Lenny ${{ steps.version.outputs.name }}" \
@@ -197,7 +216,8 @@ jobs:
         run: |
           set -o pipefail
           flutter build ipa --release --no-codesign \
-            --dart-define=DISTRIBUTION_CHANNEL=ios_unsigned 2>&1 | tee -a "$LOG"
+            --dart-define=DISTRIBUTION_CHANNEL=ios_unsigned \
+            --dart-define=LENNY_BUILD_DATE="$(date -u +%Y-%m-%d)" 2>&1 | tee -a "$LOG"
           APP_PATH=$(find build/ios/archive -type d -path '*/Products/Applications/*.app' | head -1)
           TMP=$(mktemp -d)
           mkdir -p "$TMP/Payload"
