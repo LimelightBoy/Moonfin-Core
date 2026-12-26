@@ -1,6 +1,7 @@
 import '../../widgets/plus/plus_web_listing_picker.dart';
 import 'dart:async';
 import '../../../data/services/plus_plex.dart';
+import '../../../data/services/plus_fast_start.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -820,6 +821,21 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                               '${PlusStartup.slowest.value == null ? '' : '. Slowest: ${PlusStartup.slowest.value}'}',
                   ),
                 ),
+              ),
+            ),
+            StatefulBuilder(
+              builder: (context, setTile) => SwitchListTile(
+                secondary: const Icon(Icons.play_circle_outline_rounded),
+                title: const Text('Faster play'),
+                subtitle: const Text(
+                  'Gets a film or episode ready to play while you look at it, '
+                  'so pressing OK starts it sooner',
+                ),
+                value: PlusFastStart.on,
+                onChanged: (v) async {
+                  await PlusFastStart.set(v);
+                  setTile(() {});
+                },
               ),
             ),
             ListTile(

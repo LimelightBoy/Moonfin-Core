@@ -110,12 +110,17 @@ String plexClientProfile(Map<String, dynamic>? profile) {
   ].join('+');
 }
 
+/// Lenny: gets a film or episode's link ready before OK is pressed, so play
+/// starts sooner. Set by the Plex client; null for other servers.
+Future<void> Function(String itemId)? plexPrewarm;
+
 class PlexPlaybackApi implements PlaybackApi {
   final Dio _dio;
   final Map<String, String> _identity;
   final PlexIptv? _iptv;
 
   PlexPlaybackApi(this._dio, this._identity, {PlexIptv? iptv}) : _iptv = iptv {
+    plexPrewarm = prewarm;
     plexLiveRecordUrl = (channelId) {
       final channel = plexChannelOf(channelId);
       if (channel == null || channel.source != plexCloudSource) return null;
@@ -251,6 +256,52 @@ class PlexPlaybackApi implements PlaybackApi {
   /// each playing file sits, by play session.
   final _spans = <String, ({String key, int offset, int total})>{};
 
+  // ---- Lenny: faster start ----
+  //
+  // Starting play asks Plex for the item's files and then for its decision
+  // on how to play them. Both answers are kept for a few minutes, and are
+  // fetched ahead when a film or episode's page opens, so pressing Play only
+  // waits for what's left.
+
+  static const _keepFor = Duration(minutes: 3);
+  final _ahead = <String, (DateTime, Future<Map<String, dynamic>>)>{};
+
+  /// The last play's settings (device profile, bitrate), so a fetch ahead
+  /// asks Plex the same question the real start will.
+  Map<String, dynamic>? _lastRequest;
+
+  Future<Map<String, dynamic>> _kept(String path) {
+    final now = DateTime.now();
+    _ahead.removeWhere((_, v) => now.difference(v.$1) > _keepFor);
+    final hit = _ahead[path];
+    if (hit != null) return hit.$2;
+    final fetch = plexContainer(_dio, path);
+    _ahead[path] = (now, fetch);
+    // A failed fetch isn't kept.
+    fetch.catchError((Object _) {
+      _ahead.remove(path);
+      return const <String, dynamic>{};
+    });
+    return fetch;
+  }
+
+  void _forget(String key) =>
+      _ahead.removeWhere((path, _) => path.contains('/library/metadata/$key'));
+
+  /// Fetches ahead what pressing Play on [itemId] will need.
+  Future<void> prewarm(String itemId) async {
+    if (plexChannelOf(itemId) != null) return;
+    final key = plexPartOf(itemId)?.$1 ?? itemId;
+    try {
+      final last = _lastRequest;
+      if (last == null) {
+        await _kept('/library/metadata/$key');
+      } else {
+        await getPlaybackInfo(itemId, requestBody: last, prewarming: true);
+      }
+    } catch (_) {}
+  }
+
   /// Answers in Jellyfin's PlaybackInfo shape from Plex's own transcode
   /// decision, with the original file as Path for direct play.
   @override
@@ -260,16 +311,30 @@ class PlexPlaybackApi implements PlaybackApi {
     String? userId,
     int? startTimeTicks,
     bool waitForMediaProbe = false,
+    bool prewarming = false,
   }) async {
     final request = requestBody ?? const <String, dynamic>{};
     if (plexChannelOf(itemId) case final channel?) {
       return _livePlaybackInfo(itemId, channel, request);
     }
+    if (!prewarming && request['DeviceProfile'] != null) {
+      _lastRequest = {
+        for (final e in request.entries)
+          if (!const {
+            'AudioStreamIndex',
+            'SubtitleStreamIndex',
+            'MediaSourceId',
+            'StartTimeTicks',
+            'ItemId',
+          }.contains(e.key))
+            e.key: e.value,
+      };
+    }
     // A part id names its own file. Anything else plays the first file of
     // the version its source id names.
     final target = plexPartOf(itemId);
     final key = target?.$1 ?? itemId;
-    final container = await plexContainer(_dio, '/library/metadata/$key');
+    final container = await _kept('/library/metadata/$key');
     final item = _first(container['Metadata']);
     final medias = (item?['Media'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
@@ -308,6 +373,8 @@ class PlexPlaybackApi implements PlaybackApi {
     final audioIndex = request['AudioStreamIndex'] as int?;
     final subtitleIndex = request['SubtitleStreamIndex'] as int?;
     if (audioIndex != null || subtitleIndex != null) {
+      // The kept answers name the old tracks.
+      _forget(key);
       await _dio.put<dynamic>(
         '/library/parts/${part['id']}',
         queryParameters: {
@@ -328,7 +395,7 @@ class PlexPlaybackApi implements PlaybackApi {
         : subtitle['index'] ?? subtitle['id'];
 
     final session = _newSession();
-    if (parts.length > 1) {
+    if (parts.length > 1 && !prewarming) {
       _spans[session] = (
         key: key,
         offset: parts
@@ -371,10 +438,12 @@ class PlexPlaybackApi implements PlaybackApi {
     Future<({bool directPlay, String? why})> decide(
       Map<String, String> query,
     ) async {
-      final decision = await plexContainer(
-        _dio,
-        '$transcoder/decision?${_query(query)}',
-      );
+      final path = '$transcoder/decision?${_query(query)}';
+      // Lenny: the first decision has no session, so the same question
+      // gets the same answer and can be kept from a fetch ahead.
+      final decision = query.containsKey('session')
+          ? await plexContainer(_dio, path)
+          : await _kept(path);
       final decided = _first(
         _first(_first(decision['Metadata'])?['Media'])?['Part'],
       )?['decision'];
@@ -395,6 +464,9 @@ class PlexPlaybackApi implements PlaybackApi {
     // also the one whose reason counts, since the start always turns direct
     // play off.
     final (:directPlay, :why) = await decide(params);
+    if (prewarming) {
+      return const {'MediaSources': <Object>[]};
+    }
     final start = {
       ...params,
       'directPlay': '0',

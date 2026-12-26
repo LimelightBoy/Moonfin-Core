@@ -1,4 +1,5 @@
 import '../../../data/services/plus_cbs.dart';
+import '../../../data/services/plus_fast_start.dart';
 import '../../../data/services/plus_tmdb.dart';
 import '../plus/plus_web_screen.dart';
 import '../plus/plus_service_browse_screen.dart';
@@ -2973,6 +2974,8 @@ class _ContentRowsState extends State<_ContentRows>
     final forceReveal = _forceRevealOnNextRowFocusFromMediaBar;
     _forceRevealOnNextRowFocusFromMediaBar = false;
     widget.onItemSelected(item);
+    // Lenny: a film or episode held for a moment gets its link ready.
+    PlusFastStart.focused(item?.id, item?.type);
     unawaited(_revealAndScrollToPinnedInfo(ignoreScrollCooldown: forceReveal));
     _finishSharedPreview();
   }

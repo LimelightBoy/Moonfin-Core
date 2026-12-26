@@ -1,4 +1,6 @@
 import '../services/plus_plex.dart';
+import '../services/plus_fast_start.dart';
+import 'package:server_plex/server_plex.dart' show plexPrewarm;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -1196,6 +1198,11 @@ class ItemDetailViewModel extends ChangeNotifier {
       _selectedAudioIndex = savedAudioIndex == -2 ? null : savedAudioIndex;
       _state = ItemDetailState.ready;
       notifyListeners();
+      // Lenny: a faster start. The film or episode's link gets ready while
+      // the page is read, so Play starts sooner.
+      if (PlusFastStart.on && const {'Movie', 'Episode'}.contains(_item?.type)) {
+        unawaited(plexPrewarm?.call(itemId));
+      }
 
       _loadSecondary();
     } catch (e) {
@@ -1539,6 +1546,10 @@ class ItemDetailViewModel extends ChangeNotifier {
     if (_isDisposed || request != _nextUpRequest) return;
     final previousId = _nextUp?.id;
     _nextUp = nextUp;
+    // Lenny: a show's page gets its next episode's link ready.
+    if (PlusFastStart.on && nextUp != null && previousId != nextUp.id) {
+      unawaited(plexPrewarm?.call(nextUp.id));
+    }
     if (previousId != _nextUp?.id) {
       notifyListeners();
     }

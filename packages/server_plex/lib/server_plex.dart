@@ -11,3 +11,4 @@ export 'src/plex_media_server_client.dart';
 export 'src/api/plex_live_tv_api.dart'
     show PlexLiveTvApi, plexIptvKeyFromChannelId, plexLiveRecordUrl, plexIsCloudChannel;
 export 'src/api/pluto_tv.dart' show PlutoTv;
+export 'src/api/plex_playback_api.dart' show plexPrewarm;
