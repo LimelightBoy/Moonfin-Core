@@ -8,6 +8,7 @@ import 'data/services/plus_startup.dart';
 import 'data/services/plus_look.dart';
 import 'dart:async';
 import 'data/services/plus_updater.dart';
+import 'data/services/plus_auto_update.dart';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
@@ -898,6 +899,8 @@ void main() async {
   unawaited(PlusWebGuide.start());
   // Lenny: the last update's download isn't needed once it's installed.
   unawaited(PlusUpdater.tidyUp());
+  // Lenny: automatic updates (Settings > About).
+  PlusAutoUpdate.instance.start();
   plusListenForReminders();
 
   if (!PlatformDetection.isWeb && PlatformDetection.isWindows) {

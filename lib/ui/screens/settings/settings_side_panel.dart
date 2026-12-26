@@ -129,6 +129,7 @@ import '../playback/osd_buttons.dart';
 import '../watch_party/watch_together_route.dart';
 import '../../../watch_party/silo_watch_party_manager.dart';
 import '../../../data/services/plus_updater.dart';
+import '../../../data/services/plus_auto_update.dart';
 
 part 'panel/settings_panel_infra.dart';
 part 'panel/settings_search_field.dart';

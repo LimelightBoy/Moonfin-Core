@@ -45,6 +45,7 @@ class _AboutCategoryScreen extends StatelessWidget {
                 ),
                 onTap: () => PlusUpdater.run(context),
               ),
+              const _LennyAutoUpdateTile(),
               _TvSettingsListTile(
                 leading: const Icon(Icons.speed_rounded),
                 title: const Text('Speed check'),
@@ -183,5 +184,48 @@ class _CheckForUpdatesTileState extends State<_CheckForUpdatesTile> {
       subtitle: Text(l10n.settingsCheckForUpdatesSubtitle),
       onTap: _checking ? null : _check,
     );
+  }
+}
+
+
+/// Lenny: automatic updates on or off.
+class _LennyAutoUpdateTile extends StatefulWidget {
+  const _LennyAutoUpdateTile();
+
+  @override
+  State<_LennyAutoUpdateTile> createState() => _LennyAutoUpdateTileState();
+}
+
+class _LennyAutoUpdateTileState extends State<_LennyAutoUpdateTile> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    PlusAutoUpdate.enabled().then((on) {
+      if (mounted) setState(() => _on = on);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _on ?? true;
+    return _TvSettingsListTile(
+      leading: const Icon(Icons.autorenew_rounded),
+      title: const Text('Automatic updates'),
+      subtitle: Text(
+        on
+            ? 'On: new versions download by themselves and install a minute '
+                'after you leave Lenny or turn the TV off'
+            : 'Off: use Update Lenny to update',
+      ),
+      trailing: Switch(value: on, onChanged: _set),
+      onTap: () => _set(!on),
+    );
+  }
+
+  Future<void> _set(bool on) async {
+    setState(() => _on = on);
+    await PlusAutoUpdate.setEnabled(on);
   }
 }
