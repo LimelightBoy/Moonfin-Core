@@ -165,19 +165,35 @@ function renderSheet(){var el=document.getElementById('sheet');var c=S.menu;if(!
 function hideCh(k){var c=DATA[k];S.menu=null;renderSheet();if(!c)return;api('hide',{id:c.id,name:c.name}).then(function(d){toast(d.message||'Hidden');if(d.ok){S.chans=(S.chans||[]).filter(function(x){return x.id!==c.id;});if(S.home&&S.home.live)S.home.live=S.home.live.filter(function(x){return x.id!==c.id;});render();}}).catch(function(){toast("Can't reach the TV.");});}
 
 function tapItem(k){var it=DATA[k];if(!it)return;
- if(it.type==='Service'){openService(it);return;}
+ if(it.type==='Service'){tapService(it);return;}
  if(it.type==='Series'||it.type==='Movie'||it.type==='Saved'){openShow(it.id);return;}
  play(it.id,it.name);}
 function epRow(e){var k=keep(e);var sub=[e.series,e.se].filter(Boolean).join(' · ');
  return '<button class="ep" onclick="var x=DATA[\''+k+'\'];play(x.id,x.name)"><div class="pic">'+img(e.wide)+bar(e.played?100:e.pct)+'</div><div class="mid"><b>'+esc(e.name)+'</b><span>'+esc(sub)+'</span></div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C9A8FF" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="#C9A8FF" stroke="none"/></svg></button>';}
 function progRow(p){var k=keep(p);var when=p.onNow?'On now':(dayName(p.start)+hm(p.start));
- return '<div class="chw"><button class="ch" onclick="tapProg(\''+k+'\')"><div class="logo">'+(p.logo?img(p.logo):esc((p.channel||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(p.name)+'</b><span>'+esc(when+' · '+p.channel)+'</span></div><span class="go">'+(p.onNow?'Watch':(p.url?'':'Record'))+'</span></button></div>';}
+ return '<div class="chw"><button class="ch" onclick="tapProg(\''+k+'\')"><div class="logo">'+(p.logo?img(p.logo):esc((p.channel||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(p.name)+'</b><span>'+esc(when+' · '+p.channel)+'</span></div><span class="go">'+(p.onNow?'Watch':'Remind me')+'</span></button></div>';}
 function dayName(t){var d=new Date(t),n=new Date();var a=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime(),b=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();var days=Math.round((b-a)/864e5);
  return days===0?'':days===1?'Tomorrow ':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' ';}
+// A programme on now: Watch switches the TV to it. One that hasn't started:
+// Remind me, and Record where the channel can be recorded.
 function tapProg(k){var p=DATA[k];if(!p)return;
  if(p.onNow){api('channel',{id:p.id,url:p.url,name:p.channel}).then(function(){toast('Switching to '+p.channel);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});return;}
- if(p.url){toast(p.name+' starts '+(dayName(p.start)+hm(p.start)).trim()+' on '+p.channel);return;}
- api('record',{id:p.id,title:p.name,start:p.start,end:p.end,name:p.channel}).then(function(d){toast(d.message||(d.ok?'Recording set':'Could not record'));}).catch(function(){toast("Can't reach the TV.");});}
+ sheet('<b>'+esc(p.name)+'</b><span>'+esc((dayName(p.start)+hm(p.start)).trim()+' · '+p.channel)+'</span>'+
+  '<button class="btn main" onclick="closeSheet();remindProg(\''+k+'\')">Remind me</button>'+
+  (p.url?'':'<button class="btn rec" onclick="closeSheet();recProg(\''+k+'\')">Record</button>')+
+  '<button class="btn" onclick="closeSheet()">Cancel</button>');}
+function remindProg(k){var p=DATA[k];api('remind',{id:p.id,title:p.name,start:p.start,name:p.channel,url:p.url,logo:p.logo}).then(function(d){toast(d.message||'Reminder set');}).catch(function(){toast("Can't reach the TV.");});}
+function recProg(k){var p=DATA[k];api('record',{id:p.id,title:p.name,start:p.start,end:p.end,name:p.channel}).then(function(d){toast(d.message||(d.ok?'Recording set':'Could not record'));}).catch(function(){toast("Can't reach the TV.");});}
+function sheet(inner){var el=document.getElementById('sheet');el.className='sheet';el.innerHTML='<div class="sbg" onclick="closeSheet()"></div><div class="sbox">'+inner+'</div>';}
+function closeSheet(){var el=document.getElementById('sheet');el.className='sheet hide';el.innerHTML='';S.menu=null;}
+// A title on a streaming service: Watch plays it on the TV straight away;
+// Details opens its Lenny page there.
+function tapService(it){var k=keep(it);
+ sheet('<b>'+esc(it.name)+'</b>'+(it.sub?'<span>'+esc(it.sub)+'</span>':'')+
+  '<button class="btn main" onclick="closeSheet();watchService(DATA[\''+k+'\'])">Watch on TV</button>'+
+  '<button class="btn" onclick="closeSheet();openService(DATA[\''+k+'\'])">Details on TV</button>'+
+  '<button class="btn" onclick="closeSheet()">Cancel</button>');}
+function watchService(it){api('watchservice',{name:it.name,service:it.service}).then(function(d){toast(d.ok?'Opening on the TV: '+it.name:(d.message||'Lenny needs to be open on the TV.'));setTimeout(loadNow,3000);}).catch(function(){toast("Can't reach the TV.");});}
 function openService(it){api('openservice',{name:it.name,show:it.show,service:it.service,poster:it.poster}).then(function(d){toast(d.ok?'Opening on the TV: '+it.name:'Lenny needs to be open on the TV.');}).catch(function(){toast("Can't reach the TV.");});}
 function play(id,name){api('play',{id:id}).then(function(){toast('Playing on the TV'+(name?': '+name:''));}).catch(function(){toast("Can't reach the TV.");});}
 function tapChannel(k){var c=DATA[k];if(!c)return;api('channel',{id:c.id,url:c.url,name:c.name}).then(function(){toast('Switching to '+c.name);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});}

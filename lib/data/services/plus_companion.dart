@@ -18,6 +18,7 @@ import 'plus_companion_page.dart';
 import 'plus_plex.dart';
 import 'plus_recorder.dart';
 import 'plus_saved.dart';
+import 'plus_streaming.dart';
 import 'plus_tv_search.dart';
 import '../models/aggregated_item.dart';
 import '../viewmodels/search_view_model.dart';
@@ -103,6 +104,10 @@ class PlusCompanion {
         out = await _searchMore(q['q'] ?? '');
       case '/api/openservice':
         out = await _openService(body);
+      case '/api/watchservice':
+        out = await _watchService(body);
+      case '/api/remind':
+        out = await _remind(body);
       case '/api/show':
         final id = q['id'] ?? '';
         out = id.startsWith(_savedPrefix) ? await _savedShow(id) : await _show(id, q['season']);
@@ -397,6 +402,37 @@ class PlusCompanion {
         },
     ];
     return {'services': services, 'programmes': programmes};
+  }
+
+  /// Plays a streaming title straight away on the TV, in its service.
+  static Future<Map<String, dynamic>> _watchService(Map<String, dynamic> b) async {
+    final service = plusStreamingServiceNamed('${b['service'] ?? ''}');
+    if (service == null) return {'ok': false};
+    final result = await openPlusStreamingApp(service, '${b['name'] ?? ''}');
+    return {
+      'ok': result != 'missing',
+      'message': result == 'missing' ? "That service's app isn't on the TV." : null,
+    };
+  }
+
+  /// A reminder on the TV 5 minutes before a programme starts.
+  static Future<Map<String, dynamic>> _remind(Map<String, dynamic> b) async {
+    final start = _int(b['start']);
+    if (start == null) return {'ok': false, 'message': 'There are no listings for that.'};
+    final title = '${b['title'] ?? ''}';
+    await PlusRecorder.instance.addReminder(
+      PlusReminder(
+        id: '${b['id']}|$start',
+        title: title,
+        channelName: '${b['name'] ?? ''}',
+        channelId: '${b['id']}',
+        start: DateTime.fromMillisecondsSinceEpoch(start),
+        leadMinutes: 5,
+        webUrl: b['url'] as String?,
+        logo: b['logo'] as String?,
+      ),
+    );
+    return {'ok': true, 'message': 'Lenny will remind you on the TV 5 minutes before $title starts.'};
   }
 
   /// Opens a streaming title's Lenny page on the TV.
