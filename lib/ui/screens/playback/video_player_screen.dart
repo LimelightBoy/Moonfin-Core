@@ -63,6 +63,7 @@ import '../../../data/models/media_segment.dart';
 import '../../../data/models/trickplay_info.dart';
 import '../../../data/models/trickplay_prefetch_planner.dart';
 import '../../../data/models/trickplay_preview_layout.dart';
+import '../../../data/services/plus_remote_activity.dart';
 import '../../../data/services/cast/cast_service.dart';
 import '../../../data/services/cast/cast_target.dart';
 import '../../../data/services/cast/native_airplay_channel.dart';
@@ -1061,7 +1062,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       _loadSegmentsForCurrentItem();
       unawaited(_loadNextAirDate());
       _manager.suppressAutoNext = false;
-      _consecutiveEpisodes++;
+      // Lenny: only episodes that ran with no remote button pressed count.
+      if (PlusRemoteActivity.pressedSince(_lennyEpisodeStartedAt)) {
+        _consecutiveEpisodes = 1;
+      } else {
+        _consecutiveEpisodes++;
+      }
+      _lennyEpisodeStartedAt = DateTime.now();
+      _lennyLongFilmAsked = false;
       unawaited(_pushMedia3UiMetadata());
       _syncMedia3VolumeBoostLevel();
       unawaited(_syncAutoHdrSwitching());
@@ -2511,6 +2519,38 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     }
   }
 
+  // ---- Lenny: "Are you still watching?" at the end of a long film ----
+
+  DateTime _lennyEpisodeStartedAt = DateTime.now();
+  bool _lennyLongFilmAsked = false;
+
+  /// A film over 2 hours that has run to its credits (or its last 4 minutes)
+  /// with no remote button pressed for 2 hours pauses and asks.
+  void _lennyCheckLongFilm(Duration position) {
+    if (_lennyLongFilmAsked || !_state.isPlaying) return;
+    final behavior = _prefs.get(UserPreferences.stillWatchingBehavior);
+    if (behavior == StillWatchingBehavior.disabled) return;
+    final duration = _state.duration;
+    if (duration <= const Duration(hours: 2)) return;
+    final raw = _rawDataForQueueItem(_queue.currentItem);
+    if (raw?['Type'] != 'Movie') return;
+    final credits = _segmentService.activeSegment?.type == MediaSegmentType.outro;
+    if (!credits && position < duration - const Duration(minutes: 4)) return;
+    if (PlusRemoteActivity.idle < const Duration(hours: 2)) return;
+    _lennyLongFilmAsked = true;
+    unawaited(() async {
+      _manager.pause();
+      final carryOn = await StillWatchingDialog.show(context);
+      if (!mounted) return;
+      if (carryOn == true) {
+        _manager.resume();
+      } else {
+        _markCurrentItemPlayedForOutroSkip();
+        unawaited(_exitPlayback(finished: true));
+      }
+    }());
+  }
+
   void _onPositionUpdate(Duration position) {
     // Lenny: the picture is showing once playback is moving.
     if (!_lennyStarted &&
@@ -2524,6 +2564,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       }
     }
     if (!mounted || _isSeeking || _isRestoringPosition) return;
+    _lennyCheckLongFilm(position);
     if (PlatformDetection.useNativeVideoSurface) {
       _syncSubtitleActive();
     }
@@ -2981,7 +3022,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   Future<bool> _checkStillWatching() async {
     final behavior = _prefs.get(UserPreferences.stillWatchingBehavior);
     if (behavior == StillWatchingBehavior.disabled) return true;
-    if (_consecutiveEpisodes < behavior.episodes) return true;
+    // Lenny: the episode just finished counts too, so "2 episodes" asks
+    // before the third; a button pressed during it means someone's there.
+    if (PlusRemoteActivity.pressedSince(_lennyEpisodeStartedAt)) return true;
+    if (_consecutiveEpisodes + 1 < behavior.episodes) return true;
 
     final pendingItem = _queue.currentItem;
     _manager.pause();

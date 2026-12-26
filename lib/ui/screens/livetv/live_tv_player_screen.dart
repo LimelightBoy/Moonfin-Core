@@ -2,6 +2,8 @@ import '../../../data/services/plus_plex.dart';
 import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIptvKeyFromChannelId, plexIsCloudChannel;
 import '../../../data/services/plus_companion.dart';
 import '../../../data/services/plus_recorder.dart';
+import '../../../data/services/plus_remote_activity.dart';
+import '../../widgets/playback/still_watching_dialog.dart';
 import '../../widgets/plus/lenny_glass.dart';
 import '../playback/plus_direct_player_screen.dart';
 import '../../widgets/plus/plus_live_window.dart';
@@ -345,6 +347,11 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   void initState() {
     super.initState();
     unawaited(PlusLiveWindow.instance.close());
+    // Lenny: "Are you still watching?" after 2 hours with no button pressed.
+    _lennyStillTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _lennyCheckStillWatching(),
+    );
     _syncedChannels = [
       for (final channel in widget.channels) channel.withSyncedUserData(),
     ];
@@ -444,6 +451,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   @override
   void dispose() {
+    _lennyStillTimer?.cancel();
     // Only if a newer player hasn't taken over.
     if (PlusCompanion.liveFromStart == _lennyWatchFromStart) {
       PlusCompanion.liveNow = null;
@@ -2292,6 +2300,33 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     );
     if (selectedIndex >= 0) {
       await _switchChannel(selectedIndex);
+    }
+  }
+
+  Timer? _lennyStillTimer;
+  bool _lennyStillAsking = false;
+  final DateTime _lennyOpenedAt = DateTime.now();
+
+  Future<void> _lennyCheckStillWatching() async {
+    if (_lennyStillAsking || !mounted || !_state.isPlaying) return;
+    final behavior = _prefs.get(UserPreferences.stillWatchingBehavior);
+    if (behavior == StillWatchingBehavior.disabled) return;
+    const limit = Duration(minutes: 120);
+    if (PlusRemoteActivity.idle < limit) return;
+    if (DateTime.now().difference(_lennyOpenedAt) < limit) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _lennyStillAsking = true;
+    try {
+      _manager.pause();
+      final carryOn = await StillWatchingDialog.show(context);
+      if (!mounted) return;
+      if (carryOn == true) {
+        _manager.resume();
+      } else {
+        await _exitPlayback();
+      }
+    } finally {
+      _lennyStillAsking = false;
     }
   }
 

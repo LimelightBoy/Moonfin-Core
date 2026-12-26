@@ -10,6 +10,7 @@ import 'dart:async';
 import 'data/services/plus_updater.dart';
 import 'data/services/plus_auto_update.dart';
 import 'data/services/plus_fast_start.dart';
+import 'data/services/plus_remote_activity.dart';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
@@ -903,6 +904,7 @@ void main() async {
   // Lenny: automatic updates (Settings > About).
   PlusAutoUpdate.instance.start();
   unawaited(PlusFastStart.init());
+  PlusRemoteActivity.start();
   plusListenForReminders();
 
   if (!PlatformDetection.isWeb && PlatformDetection.isWindows) {

@@ -2488,7 +2488,8 @@ class UserPreferences extends ChangeNotifier {
 
   static final stillWatchingBehavior = EnumPreference(
     key: 'enable_still_watching',
-    defaultValue: StillWatchingBehavior.disabled,
+    // Lenny: on by default, after 2 episodes with no remote button pressed.
+    defaultValue: StillWatchingBehavior.short_,
     values: StillWatchingBehavior.values,
   );
 
