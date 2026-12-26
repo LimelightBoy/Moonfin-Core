@@ -828,7 +828,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 secondary: const Icon(Icons.play_circle_outline_rounded),
                 title: const Text('Faster play'),
                 subtitle: const Text(
-                  'Gets a film or episode ready to play while you look at it, '
+                  'Gets a film or episode ready to play while its page is open, '
                   'so pressing OK starts it sooner',
                 ),
                 value: PlusFastStart.on,
