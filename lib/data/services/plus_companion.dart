@@ -19,6 +19,7 @@ import 'plus_plex.dart';
 import 'plus_recorder.dart';
 import 'plus_saved.dart';
 import 'plus_streaming.dart';
+import 'plus_tmdb.dart';
 import 'plus_tv_search.dart';
 import '../models/aggregated_item.dart';
 import '../viewmodels/search_view_model.dart';
@@ -104,13 +105,21 @@ class PlusCompanion {
         out = await _searchMore(q['q'] ?? '');
       case '/api/openservice':
         out = await _openService(body);
+      case '/api/svcshow':
+        out = await _serviceShow(q);
+      case '/api/watchsaved':
+        out = await _watchSaved(body);
+      case '/api/chinfo':
+        out = await _channelInfo(q['id'] ?? '', q['url']);
       case '/api/watchservice':
         out = await _watchService(body);
       case '/api/remind':
         out = await _remind(body);
       case '/api/show':
         final id = q['id'] ?? '';
-        out = id.startsWith(_savedPrefix) ? await _savedShow(id) : await _show(id, q['season']);
+        out = id.startsWith(_savedPrefix)
+            ? await _savedShow(id, season: q['season'])
+            : await _show(id, q['season']);
       case '/api/live':
         out = await _live(q['f'] ?? 'fav', q['q'] ?? '');
       case '/api/now':
@@ -236,9 +245,37 @@ class PlusCompanion {
     }
   }
 
-  static Future<Map<String, dynamic>> _savedShow(String id) async {
+  static Future<Map<String, dynamic>> _savedShow(String id, {String? season}) async {
     final t = await PlusSaved.find(id.substring(_savedPrefix.length)).catchError((_) => null);
     if (t == null) return {'error': 'Not found'};
+    // Lenny: the same details as anything else, found on TMDB by its name.
+    final isShow = t.kind == PlusSavedKind.show;
+    try {
+      final found = await PlusTmdb.instance.searchMulti(t.title);
+      final want = isShow ? 'tv' : 'movie';
+      int? tmdbId;
+      for (final r in (found?['results'] as List? ?? const [])) {
+        if (r is! Map || r['media_type'] != want) continue;
+        final date = '${r[isShow ? 'first_air_date' : 'release_date'] ?? ''}';
+        if (t.year != null && date.length >= 4 && date.substring(0, 4) != '${t.year}') continue;
+        tmdbId = _int(r['id']);
+        break;
+      }
+      if (tmdbId != null) {
+        final d = await _tmdbDetails(
+          tmdbId,
+          isShow: isShow,
+          service: t.service,
+          label: t.service,
+          season: season,
+          savedUrl: t.url,
+        );
+        if (d['show'] is Map) {
+          (d['show'] as Map)['id'] = id;
+          return d;
+        }
+      }
+    } catch (_) {}
     return {'show': _savedCard(t)};
   }
 
@@ -402,6 +439,168 @@ class PlusCompanion {
         },
     ];
     return {'services': services, 'programmes': programmes};
+  }
+
+  /// A streaming title's details for the phone, from TMDB: the same facts
+  /// the TV's details page shows, with a show's seasons and episodes.
+  static Future<Map<String, dynamic>> _serviceShow(Map<String, String> q) async {
+    final id = int.tryParse((q['id'] ?? '').replaceFirst('svc:', ''));
+    if (id == null) return {'error': 'Not found'};
+    return _tmdbDetails(
+      id,
+      isShow: q['show'] == '1',
+      service: q['service'],
+      label: q['label'],
+      season: q['season'],
+    );
+  }
+
+  static Future<Map<String, dynamic>> _tmdbDetails(
+    int id, {
+    required bool isShow,
+    String? service,
+    String? label,
+    String? season,
+    String? savedUrl,
+  }) async {
+    final tmdb = PlusTmdb.instance;
+    final d = await tmdb.fullDetails(id, show: isShow).catchError((Object _) => null);
+    if (d == null) return {'error': "Couldn't load the details."};
+    String? pic(Object? path, String size) =>
+        path is String && path.isNotEmpty ? '${PlusTmdb.imageBase}$size$path' : null;
+    final date = '${d[isShow ? 'first_air_date' : 'release_date'] ?? ''}';
+    final runtime = isShow
+        ? ((d['episode_run_time'] as List?)?.whereType<num>().firstOrNull)?.toInt()
+        : _int(d['runtime']);
+    final vote = d['vote_average'];
+    final show = <String, dynamic>{
+      'id': 'svc:$id',
+      'type': 'Service',
+      'show': isShow,
+      'name': '${d[isShow ? 'name' : 'title'] ?? ''}',
+      'year': date.length >= 4 ? date.substring(0, 4) : null,
+      'overview': d['overview'],
+      'backdrop': pic(d['backdrop_path'], 'w780') ?? pic(d['poster_path'], 'w500'),
+      'poster': pic(d['poster_path'], 'w342'),
+      'genres': ((d['genres'] as List?) ?? const [])
+          .whereType<Map>()
+          .take(2)
+          .map((g) => g['name'])
+          .join(', '),
+      'rating': vote is num && vote > 0 ? '★ ${vote.toStringAsFixed(1)}' : null,
+      'mins': runtime,
+      'service': service,
+      'saved': savedUrl,
+      'sub': (service ?? '').isEmpty
+          ? (savedUrl == null ? null : 'Saved to Lenny')
+          : 'On ${label ?? service}',
+      'cast': [
+        for (final c in ((d['credits'] as Map?)?['cast'] as List? ?? const []).take(8))
+          if (c is Map) '${c['name']}',
+      ],
+    };
+    if (!isShow) return {'show': show};
+    final seasons = [
+      for (final s in (d['seasons'] as List? ?? const []))
+        if (s is Map && (_int(s['season_number']) ?? 0) > 0)
+          {'id': '${s['season_number']}', 'n': _int(s['season_number'])},
+    ];
+    final pick = season ?? (seasons.isEmpty ? null : seasons.first['id'] as String);
+    var episodes = <Map<String, dynamic>>[];
+    if (pick != null) {
+      final s = await tmdb.tvSeason(id, int.parse(pick)).catchError((Object _) => null);
+      episodes = [
+        for (final e in (s?['episodes'] as List? ?? const []))
+          if (e is Map)
+            {
+              'name': '${e['name'] ?? ''}',
+              'ep': _int(e['episode_number']),
+              'mins': _int(e['runtime']),
+              'wide': pic(e['still_path'], 'w300'),
+              'overview': e['overview'],
+              'aired': e['air_date'],
+            },
+      ];
+    }
+    return {'show': show, 'seasons': seasons, 'season': pick, 'episodes': episodes};
+  }
+
+  /// Plays a saved title on the TV: in its service, or its own web page.
+  static Future<Map<String, dynamic>> _watchSaved(Map<String, dynamic> b) async {
+    final t = await PlusSaved.find('${b['url'] ?? ''}').catchError((_) => null);
+    if (t == null) return {'ok': false};
+    final service = plusStreamingServiceNamed(t.service);
+    if (service != null) {
+      final r = await openPlusStreamingApp(service, t.title);
+      return {'ok': r != 'missing'};
+    }
+    final context = appRouter.routerDelegate.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return {'ok': false};
+    unawaited(PlusWebScreen.open(context, url: t.url, title: t.title));
+    return {'ok': true};
+  }
+
+  /// Lenny: a channel's page on the phone: what's on now with its
+  /// description, and what's coming up.
+  static Future<Map<String, dynamic>> _channelInfo(String id, String? url) async {
+    final now = DateTime.now();
+    final shows = <Map<String, dynamic>>[];
+    String? name, logo;
+    var web = false;
+    if (id.startsWith('lennyweb:') || url != null && url.isNotEmpty) {
+      web = true;
+      final t = (await PlusSaved.ofKind(PlusSavedKind.channel))
+          .where((t) => t.url == url || 'lennyweb:${t.url.hashCode}' == id)
+          .firstOrNull;
+      if (t == null) return {'error': 'Not found'};
+      name = t.title;
+      logo = t.poster;
+      url = t.url;
+      final list = [...?PlusWebGuide.all[t.url]]..sort((a, b) => a.$1.compareTo(b.$1));
+      for (final l in list) {
+        if (!l.$2.isAfter(now)) continue;
+        shows.add({
+          'name': l.$3,
+          'desc': l.$4.isEmpty ? null : l.$4,
+          'start': l.$1.millisecondsSinceEpoch,
+          'end': l.$2.millisecondsSinceEpoch,
+        });
+        if (shows.length >= 12) break;
+      }
+    } else {
+      final iptv = plusPlex()?.iptv;
+      final key = plexIptvKeyFromChannelId(id);
+      if (iptv == null || key == null) return {'error': 'Not found'};
+      _channels ??= await iptv.channels().catchError((Object _) => <PlexIptvChannel>[]);
+      final c = _channels!.where((c) => c.key == key).firstOrNull;
+      name = c?.name;
+      logo = c?.logo;
+      try {
+        final list = (await iptv
+                .programmes(now.subtract(const Duration(hours: 3)), now.add(const Duration(hours: 24)), keys: {key})
+                .timeout(const Duration(seconds: 20)))
+            .map((e) => e.$2)
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+        for (final p in list) {
+          if (!p.stop.isAfter(now)) continue;
+          shows.add({
+            'name': p.title,
+            'sub': p.subTitle,
+            'desc': p.description,
+            'pic': p.icon,
+            'se': p.season != null && p.episode != null ? 'S${p.season} · E${p.episode}' : null,
+            'start': p.start.millisecondsSinceEpoch,
+            'end': p.stop.millisecondsSinceEpoch,
+          });
+          if (shows.length >= 16) break;
+        }
+      } catch (_) {}
+    }
+    return {
+      'channel': {'id': id, 'name': name ?? 'Channel', 'logo': logo, 'url': url, 'web': web},
+      'shows': shows,
+    };
   }
 
   /// Plays a streaming title straight away on the TV, in its service.

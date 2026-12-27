@@ -60,11 +60,15 @@ h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .ch .mid b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch .mid span{display:block;font-size:12px;color:#B8AFCB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .ch .go{font-size:12px;font-weight:600;color:#C9A8FF}
-.chw{position:relative;margin:0 20px 8px}.chw .ch{margin:0;width:100%;padding-right:52px}
+.chw{position:relative;margin:0 20px 8px}.chw .ch{margin:0;width:100%;padding-right:118px}
+.gobtn{position:absolute;right:50px;top:50%;transform:translateY(-50%);height:34px;padding:0 12px;border-radius:17px;border:0;background:rgba(201,168,255,.16);color:#C9A8FF;font:inherit;font-size:13px;font-weight:600}
+.gobtn.edge{right:12px}
 .dots{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px}
 .sheet{position:fixed;inset:0;z-index:20}.sbg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .sbox{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#1C1628;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .sbox b{font-size:17px}.sbox span{font-size:13px;color:#B8AFCB;margin-top:-6px}.sbox .btn{flex:none;height:48px;font-size:15px}
+.chlogo{width:56px;height:56px;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px;display:flex;align-items:center;justify-content:center}
+.chlogo img{width:100%;height:100%;object-fit:contain}
 .ontv{position:relative;margin:2px 20px 14px;border-radius:16px;background:linear-gradient(135deg,#2A2140,#17112A);display:flex;align-items:center;overflow:hidden}
 .ontv-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px;background:none;border:0;color:inherit;font:inherit}
 .ontv .pic{flex:0 0 46px;height:46px;border-radius:10px;background:#231C33;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -155,7 +159,7 @@ function wideCard(it){var k=keep(it);var sub=it.type==='Episode'?esc(it.series||
  return '<button class="wide" onclick="tapItem(\''+k+'\')"><div class="pic">'+img(it.wide)+'<div class="shade"></div><div class="t">'+esc(it.type==='Episode'?(it.series||it.name):it.name)+'</div>'+bar(it.pct)+'</div><div class="sub">'+sub+'</div></button>';}
 function posterCard(it){var k=keep(it);return '<button class="poster" onclick="tapItem(\''+k+'\')"><div class="pic">'+img(it.poster)+bar(it.pct)+'</div><div class="nm">'+esc(it.name)+'</div></button>';}
 function chRow(c){var k=keep(c);var sub=c.now?esc(c.now)+(c.next?' · Next: '+esc(c.next):''):(c.next?'Next: '+esc(c.next):'No listings');
- return '<div class="chw"><button class="ch" onclick="tapChannel(\''+k+'\')"><div class="logo">'+(c.logo?img(c.logo):esc((c.name||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(c.name)+'</b><span>'+sub+'</span></div><span class="go">Switch</span></button>'+(c.web?'':'<button class="dots" aria-label="More for '+esc(c.name)+'" onclick="chMenu(\''+k+'\')"><svg width="20" height="20" viewBox="0 0 24 24" fill="#B8AFCB"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>')+'</div>';}
+ return '<div class="chw"><button class="ch" onclick="tapChannel(\''+k+'\')"><div class="logo">'+(c.logo?img(c.logo):esc((c.name||'').slice(0,4)))+'</div><div class="mid"><b>'+esc(c.name)+'</b><span>'+sub+'</span></div></button><button class="gobtn'+(c.web?' edge':'')+'" onclick="switchTo(DATA[\''+k+'\'])">Watch</button>'+(c.web?'':'<button class="dots" aria-label="More for '+esc(c.name)+'" onclick="chMenu(\''+k+'\')"><svg width="20" height="20" viewBox="0 0 24 24" fill="#B8AFCB"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>')+'</div>';}
 function chMenu(k){var c=DATA[k];if(!c)return;S.menu=c;renderSheet();}
 function renderSheet(){var el=document.getElementById('sheet');var c=S.menu;if(!c){el.className='sheet hide';el.innerHTML='';return;}var k=keep(c);
  el.className='sheet';el.innerHTML='<div class="sbg" onclick="S.menu=null;renderSheet()"></div><div class="sbox"><b>'+esc(c.name)+'</b>'+(c.now?'<span>'+esc(c.now)+'</span>':'')+
@@ -177,6 +181,7 @@ function dayName(t){var d=new Date(t),n=new Date();var a=new Date(n.getFullYear(
 // A programme on now: Watch switches the TV to it. One that hasn't started:
 // Remind me, and Record where the channel can be recorded.
 function tapProg(k){var p=DATA[k];if(!p)return;
+ if(p.id){openChannel(p.id,p.url,p.onNow?null:p.start);return;}
  if(p.onNow){api('channel',{id:p.id,url:p.url,name:p.channel}).then(function(){toast('Switching to '+p.channel);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});return;}
  sheet('<b>'+esc(p.name)+'</b><span>'+esc((dayName(p.start)+hm(p.start)).trim()+' · '+p.channel)+'</span>'+
   '<button class="btn main" onclick="closeSheet();remindProg(\''+k+'\')">Remind me</button>'+
@@ -186,17 +191,44 @@ function remindProg(k){var p=DATA[k];api('remind',{id:p.id,title:p.name,start:p.
 function recProg(k){var p=DATA[k];api('record',{id:p.id,title:p.name,start:p.start,end:p.end,name:p.channel}).then(function(d){toast(d.message||(d.ok?'Recording set':'Could not record'));}).catch(function(){toast("Can't reach the TV.");});}
 function sheet(inner){var el=document.getElementById('sheet');el.className='sheet';el.innerHTML='<div class="sbg" onclick="closeSheet()"></div><div class="sbox">'+inner+'</div>';}
 function closeSheet(){var el=document.getElementById('sheet');el.className='sheet hide';el.innerHTML='';S.menu=null;}
-// A title on a streaming service: Watch plays it on the TV straight away;
-// Details opens its Lenny page there.
-function tapService(it){var k=keep(it);
- sheet('<b>'+esc(it.name)+'</b>'+(it.sub?'<span>'+esc(it.sub)+'</span>':'')+
-  '<button class="btn main" onclick="closeSheet();watchService(DATA[\''+k+'\'])">Watch on TV</button>'+
-  '<button class="btn" onclick="closeSheet();openService(DATA[\''+k+'\'])">Details on TV</button>'+
-  '<button class="btn" onclick="closeSheet()">Cancel</button>');}
-function watchService(it){api('watchservice',{name:it.name,service:it.service}).then(function(d){toast(d.ok?'Opening on the TV: '+it.name:(d.message||'Lenny needs to be open on the TV.'));setTimeout(loadNow,3000);}).catch(function(){toast("Can't reach the TV.");});}
+// A title on a streaming service opens its details here on the phone, with
+// Watch on TV going straight to the stream.
+function tapService(it){S.svc=it;S.show={loading:true};render();window.scrollTo(0,0);
+ api('svcshow?id='+encodeURIComponent(it.id)+'&show='+(it.show?1:0)+'&service='+encodeURIComponent(it.service||'')+'&label='+encodeURIComponent((it.sub||'').replace(/^On /,'')))
+  .then(function(d){S.show=d;render();}).catch(function(){S.show={error:"Can't reach the TV."};render();});}
+function serviceView(d,back){var s=d.show;var meta=[s.year,s.show?((d.seasons||[]).length+' season'+((d.seasons||[]).length===1?'':'s')):(s.mins?s.mins+' min':''),s.genres,s.rating].filter(Boolean).join(' · ');
+ var tk=keep({name:s.name,service:s.service,saved:s.saved});
+ var h='<div class="hero">'+img(s.backdrop)+'<div class="shade"></div>'+back+'<div class="info"><h1>'+esc(s.name)+'</h1><div class="meta">'+esc(meta)+'</div></div></div>';
+ h+='<div class="pad">'+(s.sub?'<div class="meta" style="margin:0 0 12px;color:#C9A8FF">'+esc(s.sub)+'</div>':'')+'<button class="btn main" onclick="watchService(DATA[\''+tk+'\'])"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>Watch on TV</button>';
+ if(s.overview)h+='<p class="ov">'+esc(s.overview)+'</p>';
+ if((s.cast||[]).length)h+='<p class="ov" style="color:#8F86A3">With '+esc(s.cast.join(', '))+'</p>';
+ h+='</div>';
+ if(s.show){h+='<div style="height:14px"></div>'+chips((d.seasons||[]).map(function(x){return [x.id,'Season '+x.n];}),d.season,'pickSeason');
+  h+=(d.episodes||[]).map(function(e){var k=keep(e);var open=S.openEp===k;var sub=[e.mins?e.mins+' min':'',e.aired?new Date(e.aired).toLocaleDateString([], {day:'numeric',month:'short',year:'numeric'}):''].filter(Boolean).join(' · ');
+   return '<button class="ep" onclick="S.openEp=(S.openEp===\''+k+'\'?null:\''+k+'\');var y=window.scrollY;render();window.scrollTo(0,y)"><div class="pic">'+img(e.wide)+'</div><div class="mid"><b>'+(e.ep!=null?e.ep+'. ':'')+esc(e.name)+'</b><span>'+esc(sub)+'</span></div></button>'+
+    (open&&e.overview?'<p class="ov" style="margin:-4px 20px 12px">'+esc(e.overview)+'</p>':'');}).join('');}
+ return h+'<div style="height:16px"></div>';}
+function watchService(it){(it.saved?api('watchsaved',{url:it.saved}):api('watchservice',{name:it.name,service:it.service})).then(function(d){toast(d.ok?'Opening on the TV: '+it.name:(d.message||'Lenny needs to be open on the TV.'));setTimeout(loadNow,3000);}).catch(function(){toast("Can't reach the TV.");});}
 function openService(it){api('openservice',{name:it.name,show:it.show,service:it.service,poster:it.poster}).then(function(d){toast(d.ok?'Opening on the TV: '+it.name:'Lenny needs to be open on the TV.');}).catch(function(){toast("Can't reach the TV.");});}
 function play(id,name){api('play',{id:id}).then(function(){toast('Playing on the TV'+(name?': '+name:''));}).catch(function(){toast("Can't reach the TV.");});}
-function tapChannel(k){var c=DATA[k];if(!c)return;api('channel',{id:c.id,url:c.url,name:c.name}).then(function(){toast('Switching to '+c.name);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});}
+// A channel opens its page here: what's on now and what's coming up.
+function tapChannel(k){var c=DATA[k];if(!c)return;openChannel(c.id,c.url,null);}
+function openChannel(id,url,at){S.show={loading:true};render();window.scrollTo(0,0);
+ api('chinfo?id='+encodeURIComponent(id)+(url?'&url='+encodeURIComponent(url):'')).then(function(d){if(d.error){S.show={error:d.error};render();return;}d.chan=true;d.at=at;S.show=d;
+  (d.shows||[]).forEach(function(p,i){if(at&&p.start===at)S.openEp='p'+i;});render();}).catch(function(){S.show={error:"Can't reach the TV."};render();});}
+function switchTo(c){api('channel',{id:c.id,url:c.url,name:c.name}).then(function(){toast('Switching to '+c.name);setTimeout(loadNow,2500);}).catch(function(){toast("Can't reach the TV.");});}
+function channelView(d,back){var c=d.channel;var ck=keep(c);var shows=d.shows||[];var now=Date.now();var cur=shows[0]&&shows[0].start<=now?shows[0]:null;
+ var h='<div class="hero">'+img(cur&&cur.pic||null)+'<div class="shade"></div>'+back+'<div class="info">'+(c.logo?'<div class="chlogo">'+img(c.logo)+'</div>':'')+'<h1>'+esc(cur?cur.name:c.name)+'</h1><div class="meta">'+esc(cur?[c.name,hm(cur.start)+' – '+hm(cur.end),cur.se].filter(Boolean).join(' · '):'No listings right now')+'</div></div></div>';
+ h+='<div class="pad">'+(cur?'<div class="prog" style="margin:0 0 14px"><div style="width:'+pct(cur.start,cur.end)+'%"></div></div>':'')+'<button class="btn main" onclick="switchTo(DATA[\''+ck+'\'])"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>Watch on TV</button>';
+ if(cur&&!c.web){var pk=keep({id:c.id,title:cur.name,start:cur.start,end:cur.end,name:c.name});h+='<button class="btn rec" style="margin-top:10px" onclick="var n=DATA[\''+pk+'\'];api(\'record\',n).then(function(r){toast(r.message||(r.ok?\'Recording set\':\'Could not record\'));})">Record this</button>';}
+ if(cur&&(cur.sub||cur.desc))h+='<p class="ov">'+(cur.sub?'<b>'+esc(cur.sub)+'</b><br>':'')+esc(cur.desc||'')+'</p>';
+ h+='</div>';
+ var later=shows.filter(function(p){return p.start>now;});
+ if(later.length){h+='<div class="sec"><h2>Coming up</h2>'+later.map(function(p){var i=shows.indexOf(p);var id='p'+i;var open=S.openEp===id;var pk=keep({id:c.id,url:c.url,logo:c.logo,name:p.name,channel:c.name,start:p.start,end:p.end,web:c.web});
+  var h2='<button class="ep" onclick="S.openEp=(S.openEp===\''+id+'\'?null:\''+id+'\');var y=window.scrollY;render();window.scrollTo(0,y)"><div class="mid" style="padding-left:4px"><b>'+esc(p.name)+'</b><span>'+esc([(dayName(p.start)+hm(p.start)).trim(),p.se,p.sub].filter(Boolean).join(' · '))+'</span></div></button>';
+  if(open){h2+='<div style="margin:-4px 20px 14px">'+(p.desc?'<p class="ov" style="margin:0 0 10px">'+esc(p.desc)+'</p>':'')+'<div class="btns"><button class="btn" onclick="remindProg(\''+pk+'\')">Remind me</button>'+(c.web?'':'<button class="btn rec" onclick="recProg(\''+pk+'\')">Record</button>')+'</div></div>';}
+  return h2;}).join('')+'</div>';}
+ return h+'<div style="height:16px"></div>';}
 
 // ---- Library
 function loadLib(){if(S.q.trim().length>=2){var q=S.q;
@@ -228,7 +260,8 @@ function libView(){var h=topBar()+searchBox('Search films, shows and channels')+
 
 // ---- Show / film details
 function openShow(id){S.show={loading:true};render();window.scrollTo(0,0);api('show?id='+encodeURIComponent(id)).then(function(d){S.show=d;render();}).catch(function(){S.show={error:"Can't reach the TV."};render();});}
-function pickSeason(id){var sid=S.show&&S.show.show?S.show.show.id:null;if(!sid)return;api('show?id='+encodeURIComponent(sid)+'&season='+encodeURIComponent(id)).then(function(d){S.show=d;render();});}
+function pickSeason(id){var sid=S.show&&S.show.show?S.show.show.id:null;if(!sid)return;
+ if(S.show.show.type==='Service'&&!S.show.show.saved){var s0=S.show.show;api('svcshow?id='+encodeURIComponent(sid)+'&show=1&season='+encodeURIComponent(id)+'&service='+encodeURIComponent(s0.service||'')+'&label='+encodeURIComponent((s0.sub||'').replace(/^On /,''))).then(function(d){S.show=d;render();});return;}api('show?id='+encodeURIComponent(sid)+'&season='+encodeURIComponent(id)).then(function(d){S.show=d;render();});}
 function closeShow(){S.show=null;render();}
 function savedView(s,back){var tk=keep({id:s.id,name:s.name});var meta=[s.year,s.show?'TV show':'Film',s.service].filter(Boolean).join(' · ');
  var h='<div class="hero">'+img(s.backdrop)+'<div class="shade"></div>'+back+'<div class="info"><h1>'+esc(s.name)+'</h1><div class="meta">'+esc(meta)+'</div></div></div>';
@@ -238,7 +271,7 @@ function savedView(s,back){var tk=keep({id:s.id,name:s.name});var meta=[s.year,s
 function openSaved(id,name){api('play',{id:id}).then(function(d){toast(d.ok?'Opening on the TV: '+name:'Lenny needs to be open on the TV.');}).catch(function(){toast("Can't reach the TV.");});}
 function showView(){var d=S.show;var back='<button class="back" aria-label="Back" onclick="closeShow()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>';
  if(d.loading||d.error)return '<div class="hero">'+back+'</div><div class="empty">'+(d.error?esc(d.error):'Loading…')+'</div>';
- var s=d.show;if(s.type==='Saved')return savedView(s,back);var meta=[s.year,s.type==='Series'?((d.seasons||[]).length+' season'+((d.seasons||[]).length===1?'':'s')):(s.mins?s.mins+' min':''),s.genres,s.rating].filter(Boolean).join(' · ');
+ if(d.chan)return channelView(d,back);var s=d.show;if(s.type==='Saved')return savedView(s,back);if(s.type==='Service')return serviceView(d,back);var meta=[s.year,s.type==='Series'?((d.seasons||[]).length+' season'+((d.seasons||[]).length===1?'':'s')):(s.mins?s.mins+' min':''),s.genres,s.rating].filter(Boolean).join(' · ');
  var label=s.type==='Series'?(d.next?'Play '+d.next.se+' on TV':'Play on TV'):(s.left?'Resume on TV':'Play on TV');
  var target=s.type==='Series'&&d.next?d.next.id:s.id;var tk=keep({id:target,name:s.name});
  var h='<div class="hero">'+img(s.backdrop)+'<div class="shade"></div>'+back+'<div class="info"><h1>'+esc(s.name)+'</h1><div class="meta">'+esc(meta)+'</div></div></div>';
