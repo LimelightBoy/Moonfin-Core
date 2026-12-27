@@ -4,7 +4,7 @@
   {
    "id": "mcu-infinity",
    "name": "Marvel Cinematic Universe",
-   "subtitle": "The Infinity Saga",
+   "subtitle": "The Infinity Saga & The Multiverse Saga",
    "kind": "Superheroes",
    "style": "bold",
    "accent": "#E8323F",
@@ -104,6 +104,73 @@
      [
       "Spider-Man: Far From Home",
       2019
+     ],
+     [
+      "Black Widow",
+      2021,
+      "Phase Four"
+     ],
+     [
+      "Shang-Chi and the Legend of the Ten Rings",
+      2021
+     ],
+     [
+      "Eternals",
+      2021
+     ],
+     [
+      "Spider-Man: No Way Home",
+      2021
+     ],
+     [
+      "Doctor Strange in the Multiverse of Madness",
+      2022
+     ],
+     [
+      "Thor: Love and Thunder",
+      2022
+     ],
+     [
+      "Black Panther: Wakanda Forever",
+      2022
+     ],
+     [
+      "Ant-Man and the Wasp: Quantumania",
+      2023,
+      "Phase Five"
+     ],
+     [
+      "Guardians of the Galaxy Vol. 3",
+      2023
+     ],
+     [
+      "The Marvels",
+      2023
+     ],
+     [
+      "Deadpool & Wolverine|Deadpool and Wolverine",
+      2024
+     ],
+     [
+      "Captain America: Brave New World",
+      2025
+     ],
+     [
+      "Thunderbolts*|Thunderbolts",
+      2025
+     ],
+     [
+      "The Fantastic Four: First Steps|The Fantastic 4: First Steps",
+      2025,
+      "Phase Six"
+     ],
+     [
+      "Spider-Man: Brand New Day",
+      2026
+     ],
+     [
+      "Avengers: Doomsday",
+      2026
      ]
     ],
     "Story order": [
@@ -171,6 +238,10 @@
       "The split"
      ],
      [
+      "Black Widow",
+      2021
+     ],
+     [
       "Black Panther",
       2018
      ],
@@ -202,6 +273,69 @@
      [
       "Spider-Man: Far From Home",
       2019
+     ],
+     [
+      "Shang-Chi and the Legend of the Ten Rings",
+      2021,
+      "The Multiverse Saga"
+     ],
+     [
+      "Eternals",
+      2021
+     ],
+     [
+      "Spider-Man: No Way Home",
+      2021
+     ],
+     [
+      "Doctor Strange in the Multiverse of Madness",
+      2022
+     ],
+     [
+      "Black Panther: Wakanda Forever",
+      2022
+     ],
+     [
+      "Thor: Love and Thunder",
+      2022
+     ],
+     [
+      "Ant-Man and the Wasp: Quantumania",
+      2023
+     ],
+     [
+      "Guardians of the Galaxy Vol. 3",
+      2023
+     ],
+     [
+      "The Marvels",
+      2023
+     ],
+     [
+      "Captain America: Brave New World",
+      2025
+     ],
+     [
+      "Thunderbolts*|Thunderbolts",
+      2025
+     ],
+     [
+      "Spider-Man: Brand New Day",
+      2026
+     ],
+     [
+      "Deadpool & Wolverine|Deadpool and Wolverine",
+      2024,
+      "Other universes"
+     ],
+     [
+      "The Fantastic Four: First Steps|The Fantastic 4: First Steps",
+      2025
+     ],
+     [
+      "Avengers: Doomsday",
+      2026,
+      "Doomsday"
      ]
     ]
    }
@@ -209,7 +343,7 @@
   {
    "id": "star-wars",
    "name": "Star Wars",
-   "subtitle": "The Skywalker Saga",
+   "subtitle": "The Skywalker Saga and its stories",
    "kind": "Sci-fi & space",
    "style": "wide",
    "accent": "#FFD23F",
@@ -253,6 +387,19 @@
      [
       "Star Wars: The Rise of Skywalker",
       2019
+     ],
+     [
+      "Rogue One: A Star Wars Story|Rogue One",
+      2016,
+      "Star Wars stories"
+     ],
+     [
+      "Solo: A Star Wars Story|Solo",
+      2018
+     ],
+     [
+      "Star Wars: The Mandalorian and Grogu|The Mandalorian and Grogu|The Mandalorian & Grogu",
+      2026
      ]
     ],
     "Story order": [
@@ -270,6 +417,14 @@
       2005
      ],
      [
+      "Solo: A Star Wars Story|Solo",
+      2018
+     ],
+     [
+      "Rogue One: A Star Wars Story|Rogue One",
+      2016
+     ],
+     [
       "Star Wars|Star Wars: Episode IV - A New Hope|A New Hope",
       1977,
       "The original trilogy"
@@ -281,6 +436,10 @@
      [
       "Return of the Jedi|Star Wars: Episode VI - Return of the Jedi",
       1983
+     ],
+     [
+      "Star Wars: The Mandalorian and Grogu|The Mandalorian and Grogu|The Mandalorian & Grogu",
+      2026
      ],
      [
       "Star Wars: The Force Awakens",
@@ -504,6 +663,90 @@
      [
       "Harry Potter and the Deathly Hallows: Part 2",
       2011
+     ]
+    ]
+   }
+  },
+  {
+   "id": "alien",
+   "name": "Alien",
+   "subtitle": "Including the prequels and Predator crossovers",
+   "kind": "Sci-fi & horror",
+   "style": "plain",
+   "accent": "#7FD1AE",
+   "orders": {
+    "Release order": [
+     [
+      "Alien",
+      1979,
+      "The Alien films"
+     ],
+     [
+      "Aliens",
+      1986
+     ],
+     [
+      "Alien³|Alien 3",
+      1992
+     ],
+     [
+      "Alien Resurrection|Alien: Resurrection",
+      1997
+     ],
+     [
+      "AVP: Alien vs. Predator|Alien vs. Predator",
+      2004,
+      "Predator crossovers"
+     ],
+     [
+      "Aliens vs Predator: Requiem|AVPR: Aliens vs Predator - Requiem|Aliens vs. Predator: Requiem",
+      2007
+     ],
+     [
+      "Prometheus",
+      2012,
+      "The prequels"
+     ],
+     [
+      "Alien: Covenant",
+      2017
+     ],
+     [
+      "Alien: Romulus",
+      2024,
+      "Back to the start"
+     ]
+    ],
+    "Story order": [
+     [
+      "Prometheus",
+      2012,
+      "Before Alien"
+     ],
+     [
+      "Alien: Covenant",
+      2017
+     ],
+     [
+      "Alien",
+      1979,
+      "The Nostromo and after"
+     ],
+     [
+      "Alien: Romulus",
+      2024
+     ],
+     [
+      "Aliens",
+      1986
+     ],
+     [
+      "Alien³|Alien 3",
+      1992
+     ],
+     [
+      "Alien Resurrection|Alien: Resurrection",
+      1997
      ]
     ]
    }

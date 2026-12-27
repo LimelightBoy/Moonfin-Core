@@ -328,7 +328,7 @@ class PlusUniverses {
       progress.value = 'Building universes… $n of ${owned.length}';
       var d = parts['$cid'];
       final at = d is Map ? DateTime.fromMillisecondsSinceEpoch(((d['at'] as num?) ?? 0).toInt()) : DateTime(2000);
-      if (d is! Map || today.difference(at) > const Duration(days: 7)) {
+      if (d is! Map || today.difference(at) > const Duration(days: 2)) {
         final fresh = await tmdb.fetch('/collection/$cid', {'language': 'en-GB'}).catchError((Object _) => null);
         if (fresh != null) {
           d = {
@@ -432,7 +432,8 @@ class PlusUniverses {
         all.add(f);
       }
       all.sort((a, b) => (a.year ?? 0).compareTo(b.year ?? 0));
-      if (all.length < 3 || !all.any((f) => f.owned)) return;
+      // Lenny: a film and its sequel are enough (Frozen and Frozen II).
+      if (all.length < 2 || !all.any((f) => f.owned)) return;
       out.add(PlusUniverse(
         id: 'tmdb-${main.id}',
         name: list.length > 1 ? _display(main.name) : main.name,
