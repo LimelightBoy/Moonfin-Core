@@ -78,6 +78,10 @@ class PlusStartElsewhere {
     bool withLive = false,
   }) async {
     if (places.isEmpty) return false;
+    if (places.length == 1 && !withLive) {
+      await openPlusStreamingApp(places.first, title, browser: true);
+      return true;
+    }
     final pick = await showDialog<Object>(
       context: context,
       builder: (c) => AlertDialog(

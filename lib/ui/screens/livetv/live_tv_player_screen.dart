@@ -454,6 +454,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   @override
   void dispose() {
     _lennyStillTimer?.cancel();
+    _lennyStartCardTimer?.cancel();
     // Only if a newer player hasn't taken over.
     if (PlusCompanion.liveFromStart == _lennyWatchFromStart) {
       PlusCompanion.liveNow = null;
@@ -1169,8 +1170,102 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _lennyStartPlaces = const [];
     if (p == null) return;
     PlusStartElsewhere.find(_currentChannel.name, p.name).then((v) {
-      if (mounted && _lennyStartKey == key) setState(() => _lennyStartPlaces = v);
+      if (!mounted || _lennyStartKey != key) return;
+      setState(() => _lennyStartPlaces = v);
+      // A programme that's already been on a while, and is on catch-up,
+      // gets the card offering its start.
+      if (v.isNotEmpty &&
+          _lennyStartCardShown != key &&
+          DateTime.now().difference(p.startDate) > const Duration(minutes: 2)) {
+        _lennyStartCardShown = key;
+        _lennyShowStartCard();
+      }
     });
+  }
+
+  // ---- Lenny: "Watch from the start" card, like Skip intro and Up next ----
+
+  static const _lennyStartCardFor = Duration(seconds: 15);
+  String? _lennyStartCardShown;
+  bool _lennyStartCard = false;
+  Timer? _lennyStartCardTimer;
+
+  void _lennyShowStartCard() {
+    _lennyStartCardTimer?.cancel();
+    setState(() => _lennyStartCard = true);
+    _lennyStartCardTimer = Timer(_lennyStartCardFor, _lennyHideStartCard);
+  }
+
+  void _lennyHideStartCard() {
+    _lennyStartCardTimer?.cancel();
+    if (mounted && _lennyStartCard) setState(() => _lennyStartCard = false);
+  }
+
+  Widget _buildLennyStartCard() {
+    final place = _lennyStartPlaces.isEmpty ? null : _lennyStartPlaces.first;
+    return Positioned(
+      right: 56,
+      bottom: 64,
+      child: IgnorePointer(
+        ignoring: !PlatformDetection.isMobile,
+        child: GestureDetector(
+          onTap: () {
+            _lennyHideStartCard();
+            unawaited(_lennyWatchFromStart());
+          },
+          child: Container(
+            width: 340,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+            decoration: BoxDecoration(
+              color: const Color(0xF0141822),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF2F7DF6), width: 2),
+              boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 24)],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.restart_alt_rounded, color: Color(0xFF2F7DF6), size: 26),
+                    SizedBox(width: 10),
+                    Text(
+                      'Watch from the start',
+                      style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  place == null
+                      ? ''
+                      : _lennyStartPlaces.length > 1
+                          ? 'On ${place.name} and more · press OK'
+                          : 'On ${place.name} · press OK',
+                  style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 15),
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(_lennyStartCardShown),
+                    tween: Tween(begin: 1, end: 0),
+                    duration: _lennyStartCardFor,
+                    builder: (_, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 4,
+                      backgroundColor: const Color(0x33FFFFFF),
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFF2F7DF6)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _lennyWatchFromStart() async {
@@ -2426,6 +2521,20 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    // Lenny: the Watch from the start card takes OK, and Back closes it;
+    // any other button closes it and carries on as normal.
+    if (_lennyStartCard && !_infoVisible && !_isGuidePickerOpen && !_isCarouselOpen) {
+      final key = event.logicalKey;
+      if (key.isSelectKey) {
+        if (event is KeyDownEvent) {
+          _lennyHideStartCard();
+          unawaited(_lennyWatchFromStart());
+        }
+        return KeyEventResult.handled;
+      }
+      _lennyHideStartCard();
+      if (key.isBackKey) return KeyEventResult.handled;
+    }
 
     if (event.logicalKey == LogicalKeyboardKey.guide) {
       if (event is KeyDownEvent) {
@@ -2678,6 +2787,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_lennyTvButtons) _lennyCheckStartPlaces();
     final gesturesEnabled =
         PlatformDetection.isMobile &&
         !_isGuidePickerOpen &&
@@ -2777,6 +2887,12 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                       !_isGuidePickerOpen &&
                       !_isCarouselOpen)
                     _buildChannelFailedCard(),
+                  if (_lennyStartCard &&
+                      !_infoVisible &&
+                      !_channelFailed &&
+                      !_isGuidePickerOpen &&
+                      !_isCarouselOpen)
+                    _buildLennyStartCard(),
                 ],
               ),
             ),

@@ -1201,7 +1201,7 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               title: const Text('Recordings, planner and NAS'),
               subtitle: const Text(
                 'Recordings on your NAS, reminders and recordings to come, '
-                'catch-up, and pause and rewind for live TV',
+                'and pause and rewind for live TV',
               ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(

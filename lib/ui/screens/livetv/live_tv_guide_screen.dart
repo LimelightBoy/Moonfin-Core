@@ -2783,18 +2783,6 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       }
       return;
     }
-    // Lenny: a programme that's on catch-up too can be watched from its
-    // start instead (Watch live stays the default).
-    if (!widget.embedded && !widget.miniPlayerMode) {
-      final now = _vm.nowNextForChannel(channelId).now;
-      if (now != null && DateTime.now().difference(now.startDate) > const Duration(minutes: 2)) {
-        final places = PlusStartElsewhere.known(_lennyChannelName(channelId), now.name);
-        if (places != null && places.isNotEmpty) {
-          if (await PlusStartElsewhere.choose(context, places, now.name, withLive: true)) return;
-          if (!mounted) return;
-        }
-      }
-    }
     unawaited(_prefs.set(UserPreferences.liveTvLastChannelId, channelId));
     if (widget.embedded && widget.onChannelSelected != null) {
       widget.onChannelSelected!(channelId);

@@ -10,7 +10,7 @@ import '../playback/plus_direct_player_screen.dart';
 import '../../../data/services/plus_saved.dart';
 
 /// Lenny: recordings on the NAS, the planner (reminders, recordings and
-/// series to come, catch-up channels) and the NAS and live TV settings.
+/// series to come) and the NAS and live TV settings.
 class PlusRecordingsScreen extends StatefulWidget {
   const PlusRecordingsScreen({super.key, this.startOnPlanner = false});
 
@@ -28,7 +28,6 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
   List<Map<String, dynamic>> _running = [];
   List<PlusReminder> _reminders = [];
   List<PlusSeriesRule> _rules = [];
-  List<String> _catchup = [];
   PlusNas _nas = PlusNas.empty;
   bool _pause = true;
   bool _window = false;
@@ -66,7 +65,7 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
       _running = results[2] as List<Map<String, dynamic>>;
       _reminders = results[3] as List<PlusReminder>;
       _rules = results[4] as List<PlusSeriesRule>;
-      _catchup = results[5] as List<String>;
+
       _nas = results[6] as PlusNas;
       _pause = results[7] as bool;
       _window = results[8] as bool;
@@ -564,19 +563,6 @@ class _PlusRecordingsScreenState extends State<PlusRecordingsScreen> {
             child: const Text('Stop'),
           ),
         ),
-      _section('Catch-up'),
-      ListTile(
-        leading: const Icon(Icons.history),
-        title: Text(
-          _catchup.isEmpty
-              ? 'Off for every channel'
-              : 'On for ${_catchup.length} channel${_catchup.length == 1 ? '' : 's'}',
-        ),
-        subtitle: const Text(
-          'Up to three channels keep their last 24 hours on your NAS. Turn it '
-          'on or off for a channel from the TV guide.',
-        ),
-      ),
     ];
   }
 
