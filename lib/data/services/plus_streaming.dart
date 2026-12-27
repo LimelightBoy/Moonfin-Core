@@ -147,6 +147,12 @@ final plusExtraTrendingServices = <PlusStreamingService>[
     searchUrl: (t) => 'https://pluto.tv/search/details?query=${_q(t)}',
   ),
   PlusStreamingService(
+    name: 'BBC iPlayer',
+    tmdbProvider: 38,
+    packages: const ['uk.co.bbc.iplayer', 'bbc.iplayer.android'],
+    searchUrl: (t) => 'https://www.bbc.co.uk/iplayer/search?q=${_q(t)}',
+  ),
+  PlusStreamingService(
     name: 'ITVX',
     tmdbProvider: 41,
     packages: const ['air.ITVMobilePlayer', 'com.itv.itvx'],
@@ -382,9 +388,10 @@ Future<void> setPlusStreamingInBrowser(bool v) async =>
 
 Future<String> openPlusStreamingApp(
   PlusStreamingService service,
-  String title,
-) async {
-  if (await plusStreamingInBrowser()) {
+  String title, {
+  bool browser = false,
+}) async {
+  if (browser || await plusStreamingInBrowser()) {
     final context = appRouter.routerDelegate.navigatorKey.currentContext;
     if (context != null && context.mounted) {
       unawaited(PlusWebScreen.open(context, url: service.searchUrl(title), title: title));
@@ -432,6 +439,7 @@ const plusMyServiceNames = [
   'Apple TV',
   'Disney+',
   'Tubi',
+  'BBC iPlayer',
   'ITVX',
   'Channel 4',
   'Channel 5',

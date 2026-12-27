@@ -3,6 +3,8 @@ import 'package:server_plex/server_plex.dart' show PlexMediaServerClient, plexIp
 import '../../../data/services/plus_companion.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_remote_activity.dart';
+import '../../../data/services/plus_start_elsewhere.dart';
+import '../../../data/services/plus_streaming.dart';
 import '../../widgets/playback/still_watching_dialog.dart';
 import '../../widgets/plus/lenny_glass.dart';
 import '../playback/plus_direct_player_screen.dart';
@@ -1152,50 +1154,39 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     }
   }
 
-  /// Lenny: plays the programme that's on from its start, from a recording
-  /// of it or the channel's catch-up on the NAS, in place of the live channel.
-  Future<void> _lennyWatchFromStart() async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    void tell(String text) => messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-    final program = _currentProgram;
-    final channel = _currentChannel;
-    if (program == null) {
-      tell("Lenny doesn't know when this programme started.");
-      return;
-    }
-    final url = await PlusRecorder.instance.fromStartUrl(channel.id, program.startDate);
-    if (!mounted) return;
-    if (url == null) {
-      final catchup = await PlusRecorder.instance.hasCatchup(channel.id);
-      if (!mounted) return;
-      tell(catchup
-          ? "Catch-up doesn't go back to the start of this one."
-          : 'To watch from the start, turn catch-up on for this channel in the guide (press OK on a programme, then Catch-up on or off).');
-      return;
-    }
-    if (_leavingPlayer || _isStopping) return;
-    _leavingPlayer = true;
-    try {
-      _isStopping = true;
-      await _manager.stop(userInitiated: false);
-      await PlusRecorder.instance.stopWatching();
-      await _releasePlayerDisplayMode();
-      if (!mounted) return;
-      final nav = Navigator.of(context);
-      nav.pop();
-      unawaited(
-        nav.push(
-          MaterialPageRoute<void>(
-            builder: (_) => PlusDirectPlayerScreen(url: url, title: program.name),
-          ),
-        ),
-      );
-    } finally {
-      _leavingPlayer = false;
-    }
+  /// Lenny: the programme that's on, from its start on the broadcaster's
+  /// player or one of your services, in Lenny's browser. The button only
+  /// shows when there's somewhere to watch it.
+  String? _lennyStartKey;
+  List<PlusStreamingService> _lennyStartPlaces = const [];
+
+  void _lennyCheckStartPlaces() {
+    final p = _currentProgram;
+    if (_syncedChannels.isEmpty || _currentIndex >= _syncedChannels.length) return;
+    final key = p == null ? null : '${_currentChannel.name}|${p.name}';
+    if (key == _lennyStartKey) return;
+    _lennyStartKey = key;
+    _lennyStartPlaces = const [];
+    if (p == null) return;
+    PlusStartElsewhere.find(_currentChannel.name, p.name).then((v) {
+      if (mounted && _lennyStartKey == key) setState(() => _lennyStartPlaces = v);
+    });
   }
+
+  Future<void> _lennyWatchFromStart() async {
+    final program = _currentProgram;
+    if (program == null) return;
+    final places = await PlusStartElsewhere.find(_currentChannel.name, program.name);
+    if (!mounted) return;
+    if (places.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text("This programme isn't on catch-up anywhere.")));
+      return;
+    }
+    await PlusStartElsewhere.choose(context, places, program.name);
+  }
+
 
   /// Lenny: starts recording the channel to the NAS recordings folder, or
   /// stops the recording that's running and keeps what was recorded.
@@ -1718,9 +1709,13 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     if (_canRewind) _tvSkipBackFocus,
     _tvPlayPauseFocus,
     if (_canRewind) ...[_tvSkipForwardFocus, _tvJumpToLiveFocus],
-    _tvChannelsFocus,
     _tvGuideFocus,
-    if (_lennyTvButtons) ...[_tvSplitFocus, _tvNasRecordFocus, _tvFromStartFocus, _tvAboutFocus],
+    if (_lennyTvButtons) ...[
+      _tvSplitFocus,
+      _tvNasRecordFocus,
+      if (_lennyStartPlaces.isNotEmpty) _tvFromStartFocus,
+      _tvAboutFocus,
+    ],
     if (_streamsOfType('Audio').length > 1) _tvAudioFocus,
     if (_hasSubtitleChoices) _tvSubtitleFocus,
     _tvBitrateFocus,
@@ -3273,9 +3268,9 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                   const SizedBox(height: 24),
                   Row(
                     children: [
-                      if (onNow)
-                        button('start', 'Watch from the start', icon: Icons.restart_alt_rounded, first: true)
-                      else
+                      if (onNow && _lennyStartPlaces.isNotEmpty)
+                        button('start', 'Watch from the start', icon: Icons.restart_alt_rounded, iconColour: const Color(0xFF2F7DF6), first: true)
+                      else if (!onNow)
                         button(
                           reminded ? 'unremind' : 'remind',
                           reminded ? 'Cancel reminder' : 'Remind me',
@@ -3634,6 +3629,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
 
   Widget _buildPlaybackControlsRow() {
     final l10n = AppLocalizations.of(context);
+    if (_lennyTvButtons) _lennyCheckStartPlaces();
     final hasAudioChoices = _streamsOfType('Audio').length > 1;
     final hasSubtitles = _hasSubtitleChoices;
     return Padding(
@@ -3706,15 +3702,6 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
               },
             ),
           ],
-          if (PlatformDetection.isTV) ...[
-            const SizedBox(width: AppSpacing.spaceSm),
-            _buildOverlayControlButton(
-              focusNode: _tvChannelsFocus,
-              icon: Icons.grid_view_rounded,
-              tooltip: l10n.channels,
-              onPressed: _showChannelCarousel,
-            ),
-          ],
           const SizedBox(width: AppSpacing.spaceSm),
           _buildOverlayControlButton(
             focusNode: PlatformDetection.isTV ? _tvGuideFocus : null,
@@ -3747,13 +3734,17 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
                   : 'Stop recording',
               onPressed: () => unawaited(_lennyToggleNasRecord()),
             ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            _buildOverlayControlButton(
-              focusNode: _tvFromStartFocus,
-              icon: Icons.restart_alt_rounded,
-              tooltip: 'Watch from the start',
-              onPressed: () => unawaited(_lennyWatchFromStart()),
-            ),
+            // Lenny: only when the programme is on catch-up somewhere.
+            if (_lennyStartPlaces.isNotEmpty) ...[
+              const SizedBox(width: AppSpacing.spaceSm),
+              _buildOverlayControlButton(
+                focusNode: _tvFromStartFocus,
+                icon: Icons.restart_alt_rounded,
+                iconColor: const Color(0xFF2F7DF6),
+                tooltip: 'Watch from the start on ${_lennyStartPlaces.first.name}',
+                onPressed: () => unawaited(_lennyWatchFromStart()),
+              ),
+            ],
             const SizedBox(width: AppSpacing.spaceSm),
             _buildOverlayControlButton(
               focusNode: _tvAboutFocus,

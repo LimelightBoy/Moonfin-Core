@@ -902,6 +902,7 @@ void main() async {
   unawaited(PlusUpdater.tidyUp());
   unawaited(PlusFastStart.init());
   PlusRemoteActivity.start();
+  unawaited(PlusRecorder.instance.stopAllCatchup());
   plusListenForReminders();
 
   if (!PlatformDetection.isWeb && PlatformDetection.isWindows) {

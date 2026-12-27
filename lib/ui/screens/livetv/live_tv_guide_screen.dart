@@ -5,6 +5,7 @@ import '../../widgets/plus/plus_web_listing_picker.dart';
 import '../../../data/services/plus_saved.dart';
 import '../playback/plus_direct_player_screen.dart';
 import '../../../data/services/plus_recorder.dart';
+import '../../../data/services/plus_start_elsewhere.dart';
 import '../../widgets/plus/plus_fix_guide_dialog.dart';
 import 'dart:async';
 
@@ -2703,6 +2704,11 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
             },
       onTopEdge: rowIndex == 0 ? _focusWindowBarFromGrid : null,
       onProgramFocused: (cell, _, _) {
+        // Lenny: looks up catch-up ahead, so Watch can offer it at once.
+        final fp = cell.program;
+        if (fp != null && fp.startDate.isBefore(DateTime.now())) {
+          PlusStartElsewhere.known(_lennyChannelName(fp.channelId), fp.name);
+        }
         _channelRailFocused.value = false;
         _focusedProgram.value = cell.program;
         _focusedChannel.value = _vm.channelForId(channelId);
@@ -2776,6 +2782,18 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
         await PlusWebScreen.open(context, url: url, title: channel!.name, liveChannel: true);
       }
       return;
+    }
+    // Lenny: a programme that's on catch-up too can be watched from its
+    // start instead (Watch live stays the default).
+    if (!widget.embedded && !widget.miniPlayerMode) {
+      final now = _vm.nowNextForChannel(channelId).now;
+      if (now != null && DateTime.now().difference(now.startDate) > const Duration(minutes: 2)) {
+        final places = PlusStartElsewhere.known(_lennyChannelName(channelId), now.name);
+        if (places != null && places.isNotEmpty) {
+          if (await PlusStartElsewhere.choose(context, places, now.name, withLive: true)) return;
+          if (!mounted) return;
+        }
+      }
     }
     unawaited(_prefs.set(UserPreferences.liveTvLastChannelId, channelId));
     if (widget.embedded && widget.onChannelSelected != null) {
@@ -2902,8 +2920,11 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     }
   }
 
-  /// Lenny: plays a programme from its start, from a recording of it or the
-  /// channel's catch-up on the NAS.
+  String _lennyChannelName(String channelId) =>
+      _vm.filteredChannels.where((c) => c.id == channelId).firstOrNull?.name ?? '';
+
+  /// Lenny: a programme that's on, from its start on the broadcaster's
+  /// player or one of your services, in Lenny's browser.
   Future<void> _lennyWatchFromStart(GuideProgram program) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     void tell(String text) => messenger
@@ -2913,22 +2934,15 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       tell("This programme hasn't started yet.");
       return;
     }
-    final url = await PlusRecorder.instance.fromStartUrl(program.channelId, program.startDate);
+    final places = await PlusStartElsewhere.find(_lennyChannelName(program.channelId), program.name);
     if (!mounted) return;
-    if (url == null) {
-      final catchup = await PlusRecorder.instance.hasCatchup(program.channelId);
-      if (!mounted) return;
-      tell(catchup
-          ? "Catch-up doesn't go back to the start of this one."
-          : 'To watch from the start, turn catch-up on for this channel (press OK on a programme, then Catch-up on or off).');
+    if (places.isEmpty) {
+      tell("This programme isn't on catch-up anywhere.");
       return;
     }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PlusDirectPlayerScreen(url: url, title: program.name),
-      ),
-    );
+    await PlusStartElsewhere.choose(context, places, program.name);
   }
+
 
   void _showProgramDetails(GuideProgram program) {
     _cancelPendingVerticalMove();
@@ -3051,7 +3065,9 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
           ),
           actions: [
             // Lenny: a programme that's on, from its start (or OK held).
-            if (!phone && lennyIptv && now.isAfter(program.startDate))
+            if (!phone &&
+                now.isAfter(program.startDate) &&
+                (PlusStartElsewhere.known(_lennyChannelName(program.channelId), program.name)?.isNotEmpty ?? false))
               adaptiveDialogAction(
                 onPressed: () {
                   if (dialogActionInProgress) return;
@@ -3275,33 +3291,6 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                       ? 'Stop series reminders'
                       : 'Remind me (series)',
                 ),
-              ),
-            if (!phone && lennyIptv)
-              adaptiveDialogAction(
-                onPressed: () async {
-                  if (dialogActionInProgress) return;
-                  dialogActionInProgress = true;
-                  Navigator.of(dialogContext).pop();
-                  final key = plexIptvKeyFromChannelId(program.channelId);
-                  final on = (await PlusRecorder.instance.catchupChannels())
-                      .contains(key);
-                  final problem = await PlusRecorder.instance.setCatchup(
-                    program.channelId,
-                    !on,
-                  );
-                  if (!pageContext.mounted) return;
-                  ScaffoldMessenger.of(pageContext).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        problem ??
-                            (on
-                                ? 'Catch-up is off for this channel.'
-                                : 'Catch-up is on: the last 24 hours of this channel are kept on your NAS.'),
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Catch-up on or off'),
               ),
             // That airing is over. Single-episode recording no longer applies.
             // Website channels can't be recorded, so no server Record for them.

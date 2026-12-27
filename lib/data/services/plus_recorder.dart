@@ -783,6 +783,20 @@ class PlusRecorder {
   Future<List<String>> catchupChannels() async =>
       (await _prefs).getStringList(_catchupKey) ?? const [];
 
+  /// Lenny: catch-up on the NAS is gone (watch from the start uses the
+  /// broadcasters' own players), so any channel still keeping one stops.
+  Future<void> stopAllCatchup() async {
+    final list = await catchupChannels();
+    if (list.isEmpty) return;
+    for (final key in list) {
+      try {
+        await cancel('catchup-$key');
+      } catch (_) {}
+    }
+    await (await _prefs).setStringList(_catchupKey, const []);
+    changed.value++;
+  }
+
   /// Turns catch-up on or off for a channel, at most three at once. Returns
   /// a message when it can't.
   Future<String?> setCatchup(String channelId, bool on) async {
