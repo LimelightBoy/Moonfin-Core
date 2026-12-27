@@ -69,6 +69,7 @@ h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .sbox b{font-size:17px}.sbox span{font-size:13px;color:#B8AFCB;margin-top:-6px}.sbox .btn{flex:none;height:48px;font-size:15px}
 .chlogo{width:56px;height:56px;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px;display:flex;align-items:center;justify-content:center}
 .chlogo img{width:100%;height:100%;object-fit:contain}
+.btn.blue{background:#2F7DF6;color:#fff;border-color:#2F7DF6}
 .ontv{position:relative;margin:2px 20px 14px;border-radius:16px;background:linear-gradient(135deg,#2A2140,#17112A);display:flex;align-items:center;overflow:hidden}
 .ontv-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px;background:none;border:0;color:inherit;font:inherit}
 .ontv .pic{flex:0 0 46px;height:46px;border-radius:10px;background:#231C33;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -288,7 +289,7 @@ function loadLive(){api('live?f='+S.live+'&q='+encodeURIComponent(S.q)).then(fun
 function setLive(v){S.live=v;S.chans=null;render();loadLive();}
 function nowCard(){var n=S.now;if(!n||n.kind!=='live')return '';var p=pct(n.start,n.end);var k=keep(n);
  return '<div class="nowcard"><span class="lbl">ON THE TV NOW</span><b style="font-size:17px">'+esc(n.title)+'</b><span class="sub" style="margin:0">'+esc(n.channel)+(n.start?' · '+hm(n.start)+' – '+hm(n.end):'')+'</span>'+(n.start?'<div class="prog"><div style="width:'+p+'%"></div></div>':'')+
- '<div class="btns"><button class="btn" onclick="fromStart()">Watch from the start</button><button class="btn rec" onclick="recNow(\''+k+'\')">Record</button></div></div>';}
+ '<div class="btns">'+(n.catchup?'<button class="btn blue" onclick="fromStart()">From the start on '+esc(n.catchup)+'</button>':'')+'<button class="btn rec" onclick="recNow(\''+k+'\')">Record</button></div></div>';}
 function fromStart(){api('fromstart',{}).then(function(d){toast(d.ok?'Going back to the start on the TV':(d.message||'Not available'));});}
 function recNow(k){var n=DATA[k];if(!n)return;api('record',{id:n.id,title:n.title,start:n.start,end:n.end,name:n.channel}).then(function(d){toast(d.message||(d.ok?'Recording set':'Could not record'));});}
 function liveView(){var h='<div class="top"><h1>Live TV</h1><div class="pill'+(S.online?'':' off')+'"><i></i>'+(S.online?'Online':'Offline')+'</div></div>'+searchBox('Search channels')+chips([['fav','Favourites'],['all','All'],['web','Websites']],S.live,'setLive')+nowCard();

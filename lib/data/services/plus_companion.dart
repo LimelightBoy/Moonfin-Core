@@ -18,6 +18,7 @@ import 'plus_companion_page.dart';
 import 'plus_plex.dart';
 import 'plus_recorder.dart';
 import 'plus_saved.dart';
+import 'plus_start_elsewhere.dart';
 import 'plus_streaming.dart';
 import 'plus_tmdb.dart';
 import 'plus_tv_search.dart';
@@ -852,6 +853,10 @@ class PlusCompanion {
         'title': live.programme ?? live.name,
         'start': live.start?.millisecondsSinceEpoch,
         'end': live.end?.millisecondsSinceEpoch,
+        // Lenny: Watch from the start only where it's on catch-up.
+        'catchup': (PlusStartElsewhere.known(live.name, live.programme ?? '') ?? const [])
+            .map((s) => s.name)
+            .firstOrNull,
       };
     }
     if (!GetIt.instance.isRegistered<PlaybackManager>()) return {'kind': 'none'};
