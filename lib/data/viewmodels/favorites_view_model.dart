@@ -1,4 +1,5 @@
 import '../services/plus_favourites.dart';
+import '../services/plus_recording_items.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -42,6 +43,7 @@ class FavoritesViewModel extends ChangeNotifier {
     FavoriteTypeFilter.watchlist,
     FavoriteTypeFilter.streaming,
     FavoriteTypeFilter.channels,
+    FavoriteTypeFilter.recordings,
   ];
 
   FavoritesState _state = FavoritesState.loading;
@@ -245,6 +247,16 @@ class FavoritesViewModel extends ChangeNotifier {
       final items = await PlusFavourites.load();
       _rowFetchedCounts[type] = items.length;
       return (items, items.length);
+    }
+    if (type == FavoriteTypeFilter.recordings) {
+      if (startIndex > 0) return (const <AggregatedItem>[], 0);
+      try {
+        final items = await PlusRecordingItems.load();
+        _rowFetchedCounts[type] = items.length;
+        return (items, items.length);
+      } catch (_) {
+        return (const <AggregatedItem>[], 0);
+      }
     }
     if (type == FavoriteTypeFilter.channels) {
       if (startIndex > 0) return (const <AggregatedItem>[], 0);

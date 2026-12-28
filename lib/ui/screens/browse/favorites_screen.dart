@@ -1,4 +1,6 @@
 import '../../../data/services/plus_favourites.dart';
+import '../../../data/services/plus_recorder.dart';
+import '../playback/plus_direct_player_screen.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../../../data/services/plus_streaming.dart';
 import 'dart:async';
@@ -245,6 +247,70 @@ class _FavoritesScreenState extends State<FavoritesScreen>
         }
       }),
     );
+  }
+
+  // Lenny: a recording on the NAS plays in Lenny's own player.
+  Future<void> _lennyPlayRecording(AggregatedItem item) async {
+    final url = await PlusRecorder.instance.playUrl('${item.rawData['LennyRecordingPath']}');
+    if (!mounted) return;
+    if (url == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't reach the recording on your NAS.")),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlusDirectPlayerScreen(url: url, title: item.name),
+      ),
+    );
+  }
+
+  /// Lenny: holding OK on a recording offers Play or Delete.
+  Future<void> _lennyRecordingOptions(AggregatedItem item) async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(item.name),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'play'),
+            child: const Text('Play'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'delete'),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'play') return _lennyPlayRecording(item);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete recording?'),
+        content: Text("${item.name} will be deleted from your NAS. This can't be undone."),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final ok = await PlusRecorder.instance.delete('${item.rawData['LennyRecordingPath']}');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? '${item.name} deleted.' : "Couldn't delete it.")),
+    );
+    await _vm.load();
   }
 
   Future<void> _lennyUnfavourite(AggregatedItem item) async {
@@ -711,7 +777,9 @@ class _FavoritesScreenState extends State<FavoritesScreen>
           : null,
       // Watchlist titles aren't library items, so they have no menu. Lenny's
       // streaming favourites: a long press takes it out of Favourites.
-      onLongPress: item.rawData['PlusStreamingService'] != null
+      onLongPress: item.rawData['LennyRecordingPath'] != null
+          ? () => _lennyRecordingOptions(item)
+          : item.rawData['PlusStreamingService'] != null
           ? () => _lennyUnfavourite(item)
           : item.serverId == 'seerr'
           ? null
@@ -720,7 +788,9 @@ class _FavoritesScreenState extends State<FavoritesScreen>
               item,
               onChanged: () => setState(() {}),
             ),
-      onTap: () => item.rawData['PlusStreamingService'] != null
+      onTap: () => item.rawData['LennyRecordingPath'] != null
+          ? _lennyPlayRecording(item)
+          : item.rawData['PlusStreamingService'] != null
           ? _lennyOpenService(item)
           : item.type == 'TvChannel'
           ? context.push(Destinations.liveTvChannel(item.id))

@@ -1060,7 +1060,9 @@ enum FavoriteTypeFilter {
   watchlist,
   // Lenny: titles from the streaming services, and Live TV channels.
   streaming,
-  channels;
+  channels,
+  // Lenny: recordings on the NAS.
+  recordings;
 
   String get displayName => switch (this) {
     all => 'All',
@@ -1076,6 +1078,7 @@ enum FavoriteTypeFilter {
     watchlist => 'Watchlist',
     streaming => 'On your services',
     channels => 'Live TV channels',
+    recordings => 'Recordings',
   };
 
   List<String>? get itemTypes => switch (this) {
@@ -1092,6 +1095,7 @@ enum FavoriteTypeFilter {
     watchlist => null,
     streaming => null,
     channels => null,
+    recordings => null,
   };
 
   static FavoriteTypeFilter fromRowId(String id) {
