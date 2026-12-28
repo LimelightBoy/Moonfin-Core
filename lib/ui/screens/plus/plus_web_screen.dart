@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../navigation/destinations.dart';
 
 import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_web_quality.dart';
@@ -1247,6 +1250,22 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     );
   }
 
+  bool _openingGuide = false;
+
+  /// Lenny: closes this page and shows the TV guide (going back to it when
+  /// the channel was opened from there).
+  Future<void> _openGuide() async {
+    if (_openingGuide || !mounted) return;
+    _openingGuide = true;
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final here = router.routerDelegate.currentConfiguration.uri.path;
+    if (here != Destinations.liveTvGuide) {
+      unawaited(router.push(Destinations.liveTvGuide));
+    }
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final okKey = event.logicalKey == LogicalKeyboardKey.select ||
         event.logicalKey == LogicalKeyboardKey.enter ||
@@ -1273,6 +1292,12 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
       return KeyEventResult.handled;
     }
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // Lenny: Guide on a website channel opens the TV guide, in split screen
+    // too. The channel carries on in the small window.
+    if (event.logicalKey == LogicalKeyboardKey.guide) {
+      if (event is KeyDownEvent && !_upNextShown) unawaited(_openGuide());
+      return KeyEventResult.handled;
+    }
     // Lenny: while Up next is showing, its buttons take the keys; Back
     // keeps watching.
     if (_upNextShown) {
@@ -1301,7 +1326,10 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     }
     // Lenny: blue opens split screen with an HDMI input beside the website.
     if (key == LogicalKeyboardKey.colorF3Blue) {
-      unawaited(showPlusSplitScreenMenu(context));
+      unawaited(showPlusSplitScreenMenu(
+        context,
+        onGuide: widget.liveChannel ? _openGuide : null,
+      ));
       return KeyEventResult.handled;
     }
     // Lenny: yellow switches between moving like an app and the cursor.

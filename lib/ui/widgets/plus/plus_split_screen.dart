@@ -281,7 +281,10 @@ class PlusHdmiView extends StatelessWidget {
 }
 
 /// The split screen menu: pick an input to start, or change or end it.
-Future<void> showPlusSplitScreenMenu(BuildContext context) async {
+Future<void> showPlusSplitScreenMenu(
+  BuildContext context, {
+  Future<void> Function()? onGuide,
+}) async {
   final split = PlusSplitScreen.instance;
   if (!split.active) {
     final inputs = await PlusSplitScreen.hdmiInputs();
@@ -334,6 +337,16 @@ Future<void> showPlusSplitScreenMenu(BuildContext context) async {
               },
             ),
           ),
+          // Lenny: the TV guide, for a website channel in split screen.
+          if (onGuide != null)
+            ListTile(
+              onTap: () {
+                Navigator.of(context).pop();
+                unawaited(onGuide());
+              },
+              leading: const Icon(Icons.view_list),
+              title: const Text('TV guide'),
+            ),
           ListTile(
             onTap: split.swapSides,
             leading: const Icon(Icons.swap_horiz),
