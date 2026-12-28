@@ -11,6 +11,10 @@ import 'package:get_it/get_it.dart';
 
 import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_web_quality.dart';
+import '../../../data/services/plus_start_elsewhere.dart';
+import '../../../data/services/plus_streaming.dart';
+import '../../../data/services/plus_web_guide.dart';
+import '../../navigation/app_router.dart';
 import '../../widgets/plus/plus_live_window.dart';
 import '../../../data/services/plus_watching.dart';
 import '../../../data/services/theme_music_service.dart';
@@ -973,6 +977,11 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
       _qualityReady = true;
     }
     if (widget.liveChannel) {
+      // Lenny: checks what's on for catch-up, now and as programmes change.
+      _startCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkStart());
+      Future<void>.delayed(const Duration(seconds: 8), _checkStart);
+    }
+    if (widget.liveChannel) {
       _liveBarTimer = Timer(const Duration(seconds: 30), () {
         if (mounted) setState(() => _liveBarGone = true);
       });
@@ -995,7 +1004,9 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     if (PlusWebScreen.liveUrl == widget.url) PlusWebScreen.liveUrl = null;
     // Lenny: a website channel that was playing carries on in the small
     // window, when that's switched on.
-    if (widget.liveChannel && _watching) {
+    _startCheckTimer?.cancel();
+    _startCardTimer?.cancel();
+    if (widget.liveChannel && _watching && !_leavingForCatchup) {
       final url = widget.url;
       final name = widget.title;
       final agent = _desktopSite ? _desktopAgent : '';
@@ -1238,6 +1249,128 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   Timer? _okTimer;
   bool _okHeld = false;
 
+  // ---- Lenny: watch from the start, on a website channel ------------------
+
+  Timer? _startCheckTimer;
+  Timer? _startCardTimer;
+  String? _startKey;
+  String? _startShownFor;
+  String? _startTitle;
+  List<PlusStreamingService> _startPlaces = const [];
+  bool _startCard = false;
+  bool _leavingForCatchup = false;
+
+  /// Looks up the programme on now in this channel's guide, and whether it's
+  /// on catch-up; a programme that's been on a while gets the card.
+  void _checkStart() {
+    if (!mounted || _leavingForCatchup) return;
+    final now = DateTime.now();
+    final on = PlusWebGuide.programmesFor(widget.url)
+        .where((p) => !p.$1.isAfter(now))
+        .firstOrNull;
+    if (on == null) return;
+    final title = on.$3;
+    final key = '${widget.title}|$title';
+    if (key == _startKey) return;
+    _startKey = key;
+    _startTitle = title;
+    _startPlaces = const [];
+    void got(List<PlusStreamingService> v) {
+      if (!mounted || _startKey != key || v.length < _startPlaces.length) return;
+      _startPlaces = v;
+      if (v.isNotEmpty &&
+          _startShownFor != key &&
+          !_upNextShown &&
+          DateTime.now().difference(on.$1) > const Duration(minutes: 2)) {
+        _startShownFor = key;
+        _showStartCard();
+      }
+    }
+    PlusStartElsewhere.quick(widget.title, title).then(got);
+    PlusStartElsewhere.find(widget.title, title).then(got);
+  }
+
+  void _showStartCard() {
+    _startCardTimer?.cancel();
+    setState(() => _startCard = true);
+    _startCardTimer = Timer(const Duration(seconds: 15), _hideStartCard);
+  }
+
+  void _hideStartCard() {
+    _startCardTimer?.cancel();
+    if (mounted && _startCard) setState(() => _startCard = false);
+  }
+
+  /// Leaves this channel (without the small window) and opens the
+  /// programme from its start.
+  Future<void> _watchFromStart() async {
+    final title = _startTitle;
+    final places = _startPlaces;
+    _hideStartCard();
+    if (title == null || places.isEmpty || !mounted) return;
+    _leavingForCatchup = true;
+    Navigator.of(context).pop();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final c = appRouter.routerDelegate.navigatorKey.currentContext;
+    if (c == null || !c.mounted) return;
+    await PlusStartElsewhere.choose(c, places, title);
+  }
+
+  Widget _startCardView() => Positioned(
+    right: 40,
+    bottom: 40,
+    child: IgnorePointer(
+      child: Material(
+        type: MaterialType.transparency,
+        child: LennyGlassBox(
+          radius: 18,
+          frosted: false,
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'ON CATCH-UP',
+                style: TextStyle(color: LennyGlass.softText, fontSize: 13, letterSpacing: 1.2),
+              ),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Text(
+                  _startTitle ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2F7DF6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _startPlaces.length == 1
+                      ? 'OK: watch from the start on ${_startPlaces.first.name}'
+                      : 'OK: watch from the start',
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Back: keep watching live',
+                style: TextStyle(color: LennyGlass.softText, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+
   Future<void> _toggleFit() async {
     final r = await _web?.evaluateJavascript(
       source: 'window.__lennyFitToggle ? window.__lennyFitToggle() : "none"',
@@ -1253,6 +1386,24 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    // Lenny: while the catch-up card shows, OK takes it, Back closes it, and
+    // any other key closes it and does its usual job.
+    if (_startCard) {
+      final k = event.logicalKey;
+      final ok = k == LogicalKeyboardKey.select ||
+          k == LogicalKeyboardKey.enter ||
+          k == LogicalKeyboardKey.numpadEnter ||
+          k == LogicalKeyboardKey.gameButtonA;
+      if (ok) {
+        if (event is KeyUpEvent) unawaited(_watchFromStart());
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.goBack || k == LogicalKeyboardKey.escape) {
+        if (event is KeyDownEvent) _hideStartCard();
+        return KeyEventResult.handled;
+      }
+      if (event is KeyDownEvent) _hideStartCard();
+    }
     final okKey = event.logicalKey == LogicalKeyboardKey.select ||
         event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter ||
@@ -1646,6 +1797,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
               ),
               // Lenny: Up next, over the page near the end of an episode.
               if (_upNextShown) _upNextCard(),
+              if (_startCard && !_upNextShown) _startCardView(),
             ],
           ),
         ),
