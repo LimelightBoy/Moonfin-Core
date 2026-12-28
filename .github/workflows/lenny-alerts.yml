@@ -2,7 +2,9 @@ name: Lenny phone alerts
 
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    # Lenny: four times a day (it was every 30 minutes, which helped get
+    # Actions switched off on this fork for using too much).
+    - cron: '7 7,12,17,21 * * *'
   workflow_dispatch:
 
 permissions:
