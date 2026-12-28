@@ -936,11 +936,21 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   bool _watching = false;
   Timer? _barTimer;
 
+  /// Lenny: on a live channel the button bar shows for its first 30
+  /// seconds, then goes, even while the stream keeps playing.
+  bool _liveBarGone = false;
+  Timer? _liveBarTimer;
+
   @override
   void initState() {
     super.initState();
     plusQuickSettingsHeld++;
     _hideBarSoon();
+    if (widget.liveChannel) {
+      _liveBarTimer = Timer(const Duration(seconds: 30), () {
+        if (mounted) setState(() => _liveBarGone = true);
+      });
+    }
     SystemUi.hold(this);
     unawaited(_loadMode());
     // Lenny: no theme music while this is showing a stream.
@@ -970,6 +980,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     _upNextFocus.dispose();
     SystemUi.release(this);
     _barTimer?.cancel();
+    _liveBarTimer?.cancel();
     _focus.dispose();
     super.dispose();
   }
@@ -1529,7 +1540,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
                 right: 24,
                 child: IgnorePointer(
                   child: AnimatedOpacity(
-                    opacity: _watching ? 0 : 1,
+                    opacity: _watching || _liveBarGone ? 0 : 1,
                     duration: const Duration(milliseconds: 250),
                     child: Row(
                       children: [
