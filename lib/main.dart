@@ -9,6 +9,7 @@ import 'data/services/plus_look.dart';
 import 'dart:async';
 import 'data/services/plus_updater.dart';
 import 'data/services/plus_fast_start.dart';
+import 'data/services/plus_itvx_channels.dart';
 import 'data/services/plus_remote_activity.dart';
 
 import 'package:audio_session/audio_session.dart';
@@ -898,6 +899,8 @@ void main() async {
   PlusNasWatch.start();
   // Lenny: stored listings and channel logos, ready before the guide opens.
   unawaited(PlusWebGuide.start());
+  // Lenny: ITVX's live channels, added once as website channels.
+  unawaited(PlusItvxChannels.addOnce());
   // Lenny: the last update's download isn't needed once it's installed.
   unawaited(PlusUpdater.tidyUp());
   unawaited(PlusFastStart.init());
