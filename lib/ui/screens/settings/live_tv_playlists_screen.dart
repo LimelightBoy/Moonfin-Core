@@ -2,6 +2,7 @@ import '../../widgets/plus/plus_web_listing_picker.dart';
 import 'dart:async';
 import '../../../data/services/plus_plex.dart';
 import '../../../data/services/plus_fast_start.dart';
+import '../../../data/services/plus_web_quality.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -835,6 +836,28 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                 onChanged: (v) async {
                   await PlusFastStart.set(v);
                   setTile(() {});
+                },
+              ),
+            ),
+            // Lenny: a smaller stream for website channels plays smoother.
+            StatefulBuilder(
+              builder: (context, setTile) => FutureBuilder<String>(
+                future: PlusWebQuality.get(),
+                builder: (context, snap) {
+                  final v = snap.data ?? 'auto';
+                  return ListTile(
+                    leading: const Icon(Icons.high_quality_outlined),
+                    title: const Text('Website channel quality'),
+                    subtitle: Text(
+                      '${PlusWebQuality.label(v)}. A lower quality plays smoother, '
+                      'most of all in split screen.',
+                    ),
+                    onTap: () async {
+                      const order = ['auto', '720', '480'];
+                      await PlusWebQuality.set(order[(order.indexOf(v) + 1) % order.length]);
+                      setTile(() {});
+                    },
+                  );
                 },
               ),
             ),

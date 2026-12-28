@@ -10,6 +10,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../data/services/plus_recorder.dart';
+import '../../../data/services/plus_web_quality.dart';
 import '../../widgets/plus/plus_live_window.dart';
 import '../../../data/services/plus_watching.dart';
 import '../../../data/services/theme_music_service.dart';
@@ -941,6 +942,11 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
   /// Lenny: on a live channel the button bar shows for its first 30
   /// seconds, then goes, even while the stream keeps playing.
   bool _liveBarGone = false;
+
+  /// Lenny: the tallest stream a live channel may pick (null: no limit),
+  /// worked out before the page loads.
+  int? _qualityCap;
+  bool _qualityReady = false;
   Timer? _liveBarTimer;
 
   @override
@@ -952,6 +958,16 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     // script it uses for website channels.
     PlusLiveWindow.webScript = _progressJs;
     unawaited(PlusLiveWindow.instance.close());
+    if (widget.liveChannel) {
+      PlusWebQuality.cap().then((c) {
+        if (mounted) setState(() {
+          _qualityCap = c;
+          _qualityReady = true;
+        });
+      });
+    } else {
+      _qualityReady = true;
+    }
     if (widget.liveChannel) {
       _liveBarTimer = Timer(const Duration(seconds: 30), () {
         if (mounted) setState(() => _liveBarGone = true);
@@ -1414,7 +1430,9 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
           child: Stack(
             children: [
               Positioned.fill(
-                child: InAppWebView(
+                child: !_qualityReady
+                    ? const SizedBox.shrink()
+                    : InAppWebView(
                   key: _webKey,
                   initialUrlRequest: URLRequest(url: WebUri(widget.url)),
                   initialSettings: InAppWebViewSettings(
@@ -1428,6 +1446,9 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
                     loadWithOverviewMode: true,
                     builtInZoomControls: false,
                     useShouldOverrideUrlLoading: true,
+                    // Lenny: live channels draw their video straight to the
+                    // screen, which is smoother on a TV than the default.
+                    useHybridComposition: !widget.liveChannel,
                     // Lenny: CBS shows its own player to a desktop browser;
                     // on a TV or phone it tries to push its app instead.
                     userAgent: _desktopSite ? _desktopAgent : '',
@@ -1456,6 +1477,14 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
                         action: PermissionResponseAction.GRANT,
                       ),
                   initialUserScripts: UnmodifiableListView([
+                    // Lenny: a smaller stream when the quality setting (or
+                    // split screen) asks for one.
+                    if (widget.liveChannel && _qualityCap != null)
+                      UserScript(
+                        source: PlusWebQuality.script(_qualityCap!),
+                        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                        forMainFrameOnly: false,
+                      ),
                     // Lenny: a live channel, so its stream gets its sound on.
                     if (widget.liveChannel)
                       UserScript(
