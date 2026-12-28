@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../data/services/plus_recorder.dart';
+import '../../widgets/plus/plus_live_window.dart';
 import '../../../data/services/plus_watching.dart';
 import '../../../data/services/theme_music_service.dart';
 import '../../screensaver/screensaver_controller.dart';
@@ -946,6 +948,10 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     super.initState();
     plusQuickSettingsHeld++;
     _hideBarSoon();
+    // Lenny: opening a page closes the small window, and gives it the page
+    // script it uses for website channels.
+    PlusLiveWindow.webScript = _progressJs;
+    unawaited(PlusLiveWindow.instance.close());
     if (widget.liveChannel) {
       _liveBarTimer = Timer(const Duration(seconds: 30), () {
         if (mounted) setState(() => _liveBarGone = true);
@@ -966,6 +972,16 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
 
   @override
   void dispose() {
+    // Lenny: a website channel that was playing carries on in the small
+    // window, when that's switched on.
+    if (widget.liveChannel && _watching) {
+      final url = widget.url;
+      final name = widget.title;
+      final agent = _desktopSite ? _desktopAgent : '';
+      unawaited(PlusRecorder.instance.liveWindowOn().then((on) {
+        if (on) unawaited(PlusLiveWindow.instance.showWeb(url, name, agent: agent));
+      }));
+    }
     plusQuickSettingsHeld--;
     PlusPhoneKeyboard.instance.webField.value = null;
     if (GetIt.instance.isRegistered<ThemeMusicService>()) {

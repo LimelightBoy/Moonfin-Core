@@ -254,7 +254,7 @@ class PlusRecorder {
   }
 
   Future<bool> liveWindowOn() async =>
-      (await _prefs).getBool(_windowKey) ?? false;
+      (await _prefs).getBool(_windowKey) ?? true;
 
   Future<void> setLiveWindow(bool on) async =>
       (await _prefs).setBool(_windowKey, on);

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -20,7 +22,23 @@ class PlusLiveWindow extends ChangeNotifier {
   String? title;
 
   VideoController? get video => _video;
-  bool get showing => _player != null;
+  bool get showing => _player != null || webUrl != null;
+
+  /// Lenny: a website channel carries on in the window too, on its own
+  /// page in a small browser (sign-ins are shared with Lenny's browser).
+  String? webUrl;
+  String webAgent = '';
+
+  /// The page script that pins the playing picture over the whole page.
+  static String webScript = '';
+
+  Future<void> showWeb(String url, String name, {String agent = ''}) async {
+    await close();
+    webUrl = url;
+    webAgent = agent;
+    title = name;
+    notifyListeners();
+  }
 
   Future<void> show(String url, String name) async {
     await close();
@@ -65,6 +83,11 @@ class PlusLiveWindow extends ChangeNotifier {
   }
 
   Future<void> close() async {
+    if (webUrl != null) {
+      webUrl = null;
+      title = null;
+      notifyListeners();
+    }
     final p = _player;
     if (p == null) return;
     _player = null;
@@ -109,7 +132,8 @@ class PlusLiveWindowView extends StatelessWidget {
       listenable: window,
       builder: (context, _) {
         final video = window.video;
-        if (video == null) return const SizedBox.shrink();
+        final web = window.webUrl;
+        if (video == null && web == null) return const SizedBox.shrink();
         final width = (MediaQuery.sizeOf(context).width * 0.28).clamp(240.0, 520.0);
         return Positioned(
           right: 28,
@@ -127,7 +151,44 @@ class PlusLiveWindowView extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Video(controller: video, controls: NoVideoControls),
+                  if (video != null)
+                    Video(controller: video, controls: NoVideoControls)
+                  else
+                    // Never takes focus, so the remote stays with the app.
+                    ExcludeFocus(
+                      child: InAppWebView(
+                        key: ValueKey(web),
+                        initialUrlRequest: URLRequest(url: WebUri(web!)),
+                        initialSettings: InAppWebViewSettings(
+                          javaScriptEnabled: true,
+                          mediaPlaybackRequiresUserGesture: false,
+                          allowsInlineMediaPlayback: true,
+                          supportMultipleWindows: false,
+                          javaScriptCanOpenWindowsAutomatically: false,
+                          useWideViewPort: true,
+                          loadWithOverviewMode: true,
+                          builtInZoomControls: false,
+                          userAgent: window.webAgent,
+                        ),
+                        onPermissionRequest: (controller, request) async => PermissionResponse(
+                          resources: request.resources,
+                          action: PermissionResponseAction.GRANT,
+                        ),
+                        initialUserScripts: UnmodifiableListView([
+                          UserScript(
+                            source: 'window.__lennyLive = true;',
+                            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                            forMainFrameOnly: false,
+                          ),
+                          if (PlusLiveWindow.webScript.isNotEmpty)
+                            UserScript(
+                              source: PlusLiveWindow.webScript,
+                              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                              forMainFrameOnly: false,
+                            ),
+                        ]),
+                      ),
+                    ),
                   Positioned(
                     left: 8,
                     bottom: 6,
