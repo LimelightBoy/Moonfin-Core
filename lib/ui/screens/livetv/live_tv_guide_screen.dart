@@ -2908,6 +2908,73 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
     }
   }
 
+  /// Lenny: "Just this one" (false) or "Every showing" (true); null if
+  /// closed.
+  Future<bool?> _lennyOneOrEvery(BuildContext context, String title) => showDialog<bool>(
+        context: context,
+        builder: (c) => SimpleDialog(
+          title: Text(title),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Just this one'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Every showing on this channel'),
+            ),
+          ],
+        ),
+      );
+
+  /// Lenny: a reminder before every showing of a programme on its channel.
+  Future<void> _lennyRemindSeries(
+    BuildContext pageContext,
+    GuideProgram program,
+    GuideChannel? channel,
+  ) async {
+    final lead = await showDialog<int>(
+      context: pageContext,
+      builder: (context) => SimpleDialog(
+        title: const Text('Remind me every time'),
+        children: [
+          for (final m in const [1, 5, 10, 15])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, m),
+              child: Text('$m minute${m == 1 ? '' : 's'} before'),
+            ),
+        ],
+      ),
+    );
+    if (lead == null) return;
+    await PlusRecorder.instance.remindSeries(
+      channelId: program.channelId,
+      channelName: channel?.name ?? '',
+      title: program.name,
+      leadMinutes: lead,
+      webUrl: channel?.rawData['LennyWebUrl'] as String?,
+      logo: channel == null
+          ? null
+          : channel.rawData['LennyPoster'] as String? ??
+              (channel.imageTag != null && !channel.id.startsWith('lennyweb:')
+                  ? _vm.imageApi.getPrimaryImageUrl(
+                      channel.id,
+                      maxHeight: 240,
+                      tag: channel.imageTag,
+                    )
+                  : null),
+    );
+    _lennyRecordingsChanged();
+    if (!pageContext.mounted) return;
+    ScaffoldMessenger.of(pageContext).showSnackBar(
+      SnackBar(
+        content: Text(
+          "Lenny will remind you $lead minute${lead == 1 ? '' : 's'} before every showing of ${program.name} on this channel.",
+        ),
+      ),
+    );
+  }
+
   String _lennyChannelName(String channelId) =>
       _vm.filteredChannels.where((c) => c.id == channelId).firstOrNull?.name ?? '';
 
@@ -3079,6 +3146,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                     program.startDate,
                   );
                   String? problem;
+                  var series = false;
                   if (already) {
                     await PlusRecorder.instance.cancel(
                       PlusRecorder.recordingId(
@@ -3087,6 +3155,19 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                       ),
                     );
                   } else {
+                    // Lenny: one Record button, which asks whether it's just
+                    // this one or every showing (it used to be two buttons).
+                    if (!pageContext.mounted) return;
+                    final pick = await _lennyOneOrEvery(pageContext, 'Record ${program.name}');
+                    if (pick == null) return;
+                    series = pick;
+                  }
+                  if (!already && series) {
+                    problem = await PlusRecorder.instance.recordSeries(
+                      channelId: program.channelId,
+                      title: program.name,
+                    );
+                  } else if (!already) {
                     problem = await PlusRecorder.instance.record(
                       channelId: program.channelId,
                       channelName: channel?.name,
@@ -3103,7 +3184,9 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                         problem ??
                             (already
                                 ? 'Recording cancelled.'
-                                : '${program.name} will be recorded to your NAS.'),
+                                : series
+                                    ? 'Every showing of ${program.name} on this channel will be recorded.'
+                                    : '${program.name} will be recorded to your NAS.'),
                       ),
                     ),
                   );
@@ -3113,29 +3196,6 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                     )
                     ? const PlusRecordLabel('Cancel recording', stop: true)
                     : const PlusRecordLabel('Record'),
-              ),
-            if (!phone && lennyIptv && !isEnded)
-              adaptiveDialogAction(
-                onPressed: () async {
-                  if (dialogActionInProgress) return;
-                  dialogActionInProgress = true;
-                  Navigator.of(dialogContext).pop();
-                  final problem = await PlusRecorder.instance.recordSeries(
-                    channelId: program.channelId,
-                    title: program.name,
-                  );
-                  if (!pageContext.mounted) return;
-                  _lennyRecordingsChanged();
-                  ScaffoldMessenger.of(pageContext).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        problem ??
-                            'Every showing of ${program.name} on this channel will be recorded.',
-                      ),
-                    ),
-                  );
-                },
-                child: const PlusRecordLabel('Record series'),
               ),
             if (!phone &&
                 plusGuideReminderIds.value.contains(
@@ -3164,6 +3224,14 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                   if (dialogActionInProgress) return;
                   dialogActionInProgress = true;
                   Navigator.of(dialogContext).pop();
+                  // Lenny: one Remind me, which asks whether it's just this
+                  // one or every showing.
+                  final every = await _lennyOneOrEvery(pageContext, 'Remind me about ${program.name}');
+                  if (every == null || !pageContext.mounted) return;
+                  if (every) {
+                    await _lennyRemindSeries(pageContext, program, channel);
+                    return;
+                  }
                   final lead = await showDialog<int>(
                     context: pageContext,
                     builder: (context) => SimpleDialog(
@@ -3212,8 +3280,13 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
                 },
                 child: const Text('Remind me'),
               ),
-            // Lenny: a reminder for every showing of this programme here.
-            if (!phone && (lennyIptv || program.channelId.startsWith('lennyweb:')))
+            // Lenny: series reminders are set from Remind me; this only stops
+            // them.
+            if (!phone &&
+                (lennyIptv || program.channelId.startsWith('lennyweb:')) &&
+                plusGuideRemindSeries.value.contains(
+                  '${program.channelId}|${PlusRecorder.seriesTitle(program.name)}',
+                ))
               adaptiveDialogAction(
                 onPressed: () async {
                   if (dialogActionInProgress) return;
