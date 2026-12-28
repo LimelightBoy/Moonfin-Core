@@ -48,6 +48,9 @@ class PlusWebScreen extends StatefulWidget {
   /// sound.
   final bool liveChannel;
 
+  /// Lenny: the website channel open full screen now, if any.
+  static String? liveUrl;
+
   /// Lenny: the next episode, for the Up next card near the end, and what
   /// opens it.
   final String? nextLabel;
@@ -958,6 +961,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
     // script it uses for website channels.
     PlusLiveWindow.webScript = _progressJs;
     unawaited(PlusLiveWindow.instance.close());
+    if (widget.liveChannel) PlusWebScreen.liveUrl = widget.url;
     if (widget.liveChannel) {
       PlusWebQuality.cap().then((c) {
         if (mounted) setState(() {
@@ -988,6 +992,7 @@ window.__lennySubmit=function(){var e=window.__lennyField;if(!e)return;['keydown
 
   @override
   void dispose() {
+    if (PlusWebScreen.liveUrl == widget.url) PlusWebScreen.liveUrl = null;
     // Lenny: a website channel that was playing carries on in the small
     // window, when that's switched on.
     if (widget.liveChannel && _watching) {

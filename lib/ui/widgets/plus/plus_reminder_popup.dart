@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../data/services/plus_companion.dart';
 import '../../../data/services/plus_recorder.dart';
+import 'plus_live_window.dart';
 import '../../navigation/app_router.dart';
 import '../../navigation/destinations.dart';
 import '../../screens/plus/plus_web_screen.dart';
@@ -28,7 +30,27 @@ void plusListenForReminders() {
 /// Reminders whose automatic switch was turned down.
 final Set<String> _skipped = {};
 
+/// Lenny: whether the reminder's channel is already on, full screen or in
+/// the small window, so its pop-up isn't needed.
+bool _alreadyOn(PlusReminder r) {
+  try {
+    final live = PlusCompanion.liveNow?.call();
+    if (live != null && live.id == r.channelId) return true;
+  } catch (_) {}
+  final web = r.webUrl;
+  if (web != null && (PlusWebScreen.liveUrl == web || PlusLiveWindow.instance.webUrl == web)) {
+    return true;
+  }
+  final win = PlusLiveWindow.instance;
+  if (win.showing && win.webUrl == null &&
+      (win.title ?? '').trim().toLowerCase() == r.channelName.trim().toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
 void _show(PlusReminder r) {
+  if (_alreadyOn(r)) return;
   final context = appRouter.routerDelegate.navigatorKey.currentContext;
   if (context == null || !context.mounted) return;
   unawaited(
