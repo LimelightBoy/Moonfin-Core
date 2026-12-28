@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'plus_companion.dart';
+import 'plus_device_copy.dart';
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -130,7 +131,10 @@ class PlusPhoneKeyboard {
     final response = request.response;
     try {
       final path = request.uri.path;
-      if (path == '/$_token' && request.method == 'GET') {
+      // Lenny: another device on the Wi-Fi asking to copy the settings.
+      if (await PlusDeviceCopy.serve(request)) {
+        // answered
+      } else if (path == '/$_token' && request.method == 'GET') {
         response
           ..headers.contentType = ContentType.html
           ..write(_page);

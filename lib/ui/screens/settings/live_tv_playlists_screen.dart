@@ -39,6 +39,7 @@ import '../../../preference/preference_constants.dart';
 import '../../../data/services/plus_trending.dart';
 import '../../../data/services/plus_country.dart';
 import '../../../data/services/plus_backup.dart';
+import '../../../data/services/plus_device_copy.dart';
 import '../../../data/services/plus_notify.dart';
 import '../../../data/services/plus_recorder.dart';
 import '../../../data/services/plus_channel_check.dart';
@@ -919,9 +920,10 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
               leading: const Icon(Icons.backup_rounded),
               title: const Text('Back up Lenny settings to the NAS now'),
               subtitle: const Text(
-                'Lenny does this by itself every half hour when something '
-                'changes. It saves your TMDB key, playlists, starred channels, '
-                'favourites, websites and other Lenny choices.',
+                'Lenny does this by itself every few minutes when something '
+                'changes, and takes in changes made on your other devices. It '
+                'saves your TMDB key, playlists, starred channels, favourites, '
+                'websites and other Lenny choices.',
               ),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
@@ -931,6 +933,52 @@ class _LiveTvPlaylistsScreenState extends State<LiveTvPlaylistsScreen> {
                     content: Text(error ?? 'Lenny settings backed up to the NAS.'),
                   ),
                 );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.devices_rounded),
+              title: const Text('Copy settings from another device'),
+              subtitle: const Text(
+                'Copies everything, keys and NAS details included, from Lenny '
+                'on another device on your Wi-Fi. You press Allow on that device.',
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Looking for Lenny on your Wi-Fi…')),
+                );
+                final found = await PlusDeviceCopy.find();
+                messenger.hideCurrentSnackBar();
+                if (!context.mounted) return;
+                if (found.isEmpty) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'No other device with Lenny settings found. Is Lenny open on it?',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                final pick = found.length == 1
+                    ? found.first
+                    : await showDialog<({String ip, String name})>(
+                        context: context,
+                        builder: (context) => SimpleDialog(
+                          title: const Text('Copy from…'),
+                          children: [
+                            for (final d in found)
+                              ListTile(
+                                autofocus: d == found.first,
+                                title: Text(d.name),
+                                subtitle: Text(d.ip),
+                                onTap: () => Navigator.of(context).pop(d),
+                              ),
+                          ],
+                        ),
+                      );
+                if (pick == null || !context.mounted) return;
+                await PlusDeviceCopy.run(context, pick);
               },
             ),
             ListTile(

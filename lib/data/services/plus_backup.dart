@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'plus_device_copy.dart';
 import 'plus_notify.dart';
 import 'plus_recorder.dart';
 import 'plus_quiet.dart';
@@ -20,10 +23,26 @@ class PlusBackup {
   static const fileName = 'lenny-settings-backup.json';
   static const _lastKey = 'lenny_backup_last';
 
+  /// Lenny: this device's own name for the shared copy, and the copy on the
+  /// NAS it last took in or wrote, so each device knows when another one
+  /// changed something.
+  static const _idKey = 'lenny_device_id';
+  static const _seenKey = 'lenny_sync_seen';
+
+  /// Settings that belong to this device only and are never shared.
+  static const deviceOnly = {
+    'plus_nas',
+    _lastKey,
+    _idKey,
+    _seenKey,
+    'lenny_phone_token',
+    'lenny_copy_declined',
+  };
+
   /// Saved settings worth keeping. Caches and timings are left out, and so
   /// are the NAS details themselves (they're needed to reach the backup).
   static bool _keep(String key) {
-    if (key == 'plus_nas' || key == _lastKey) return false;
+    if (deviceOnly.contains(key)) return false;
     const caches = [
       'plus_outside_',
       'plus_last_',
@@ -38,6 +57,8 @@ class PlusBackup {
         key == 'tmdbApiKey' ||
         key.startsWith('tmdbApiKey_');
   }
+
+  static Map<String, Object> snapshot(SharedPreferences p) => _snapshot(p);
 
   static Map<String, Object> _snapshot(SharedPreferences p) {
     final out = <String, Object>{};
@@ -65,22 +86,84 @@ class PlusBackup {
   static void start() {
     unawaited(Future<void>.delayed(const Duration(seconds: 20), () async {
       try {
-        if (await _looksWiped()) await restore(onlyMissing: true);
+        if (await _looksWiped()) {
+          if ((await PlusRecorder.instance.nas()).isSet) {
+            await restore(onlyMissing: true);
+          } else {
+            // Lenny: a new device: offer to copy everything from the TV.
+            await PlusDeviceCopy.offer();
+          }
+        }
       } catch (_) {}
       await _keyFromFile();
     }));
     unawaited(Future<void>.delayed(const Duration(minutes: 2), _both));
-    _timer ??= Timer.periodic(const Duration(minutes: 30), (_) {
-      // Lenny: waits while split screen is on.
-      if (PlusQuiet.hold('backup', () => unawaited(_both()))) return;
-      unawaited(_both());
+    // Lenny: every few minutes, so a change on one device reaches the rest.
+    _timer ??= Timer.periodic(const Duration(minutes: 5), (t) {
+      final notify = t.tick % 6 == 0;
+      Future<void> run() => notify ? _both() : sync();
+      // Waits while split screen is on.
+      if (PlusQuiet.hold('backup', () => unawaited(run()))) return;
+      unawaited(run());
     });
+  }
+
+  static bool _syncing = false;
+
+  /// Lenny: keeps every device's settings the same through the NAS copy.
+  /// A change here is written to the NAS; a newer copy written by another
+  /// device is taken in. A new device always takes in first.
+  static Future<void> sync() async {
+    if (_syncing) return;
+    _syncing = true;
+    try {
+      final nas = await PlusRecorder.instance.nas();
+      if (!nas.isSet) return;
+      final p = await SharedPreferences.getInstance();
+      var id = p.getString(_idKey);
+      if (id == null) {
+        final r = Random.secure();
+        id = List.generate(12, (_) => r.nextInt(36).toRadixString(36)).join();
+        await p.setString(_idKey, id);
+      }
+      final hash = jsonEncode(_snapshot(p)).hashCode.toString();
+      final changedHere = p.getString(_lastKey) != hash;
+      final seen = p.getString(_seenKey);
+      Map<String, dynamic>? remote;
+      try {
+        final text = await _channel.invokeMethod<String>('readText', {
+          'nas': nas.toJson(),
+          'path': fileName,
+        });
+        if (text != null && text.trim().isNotEmpty) {
+          remote = jsonDecode(text) as Map<String, dynamic>;
+        }
+      } catch (_) {}
+      final rDevice = remote?['device'] as String?;
+      final rSaved = remote?['savedAt'] as String?;
+      final rValues = (remote?['values'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final fromElsewhere =
+          rDevice != null && rDevice != id && rSaved != seen && rValues.isNotEmpty;
+      if (fromElsewhere && (!changedHere || seen == null)) {
+        await apply(rValues, removeMissing: true);
+        await p.setString(_lastKey, jsonEncode(_snapshot(p)).hashCode.toString());
+        await p.setString(_seenKey, rSaved ?? '');
+        return;
+      }
+      if (changedHere || remote == null || rDevice == null) {
+        await backup(force: true);
+      }
+    } catch (e) {
+      debugPrint('[PlusBackup] sync: $e');
+    } finally {
+      _syncing = false;
+    }
   }
 
   /// The settings backup, then the new-episode alerts' copy of your saved
   /// shows, so the NAS knows what to check.
   static Future<void> _both() async {
-    await backup();
+    await sync();
     await PlusNotify.sync();
   }
 
@@ -103,6 +186,8 @@ class PlusBackup {
       }
     } catch (_) {}
   }
+
+  static Future<bool> looksWiped() => _looksWiped();
 
   static Future<bool> _looksWiped() async {
     final p = await SharedPreferences.getInstance();
@@ -128,9 +213,11 @@ class PlusBackup {
       final body = jsonEncode(values);
       final hash = body.hashCode.toString();
       if (!force && p.getString(_lastKey) == hash) return null;
+      final savedAt = DateTime.now().toIso8601String();
       final text = const JsonEncoder.withIndent(' ').convert({
         'app': 'Lenny',
-        'savedAt': DateTime.now().toIso8601String(),
+        'savedAt': savedAt,
+        'device': p.getString(_idKey),
         'values': values,
       });
       final ok = await _channel.invokeMethod<bool>('writeText', {
@@ -138,7 +225,10 @@ class PlusBackup {
         'path': fileName,
         'text': text,
       });
-      if (ok == true) await p.setString(_lastKey, hash);
+      if (ok == true) {
+        await p.setString(_lastKey, hash);
+        await p.setString(_seenKey, savedAt);
+      }
       return ok == true ? null : "Couldn't write to the NAS.";
     } catch (e) {
       debugPrint('[PlusBackup] backup: $e');
@@ -159,10 +249,28 @@ class PlusBackup {
     if (text == null) throw StateError('No backup on the NAS yet.');
     final data = jsonDecode(text) as Map<String, dynamic>;
     final values = (data['values'] as Map?)?.cast<String, dynamic>() ?? {};
+    return apply(values, onlyMissing: onlyMissing);
+  }
+
+  /// Writes saved settings in. With [removeMissing], shared settings this
+  /// device has but [values] doesn't are removed, so a removal on another
+  /// device carries over. [alsoAllow] lets device-only keys in (the NAS
+  /// details, when copying from the TV).
+  static Future<int> apply(
+    Map<String, dynamic> values, {
+    bool onlyMissing = false,
+    bool removeMissing = false,
+    Set<String> alsoAllow = const {},
+  }) async {
     final p = await SharedPreferences.getInstance();
     var count = 0;
+    if (removeMissing && values.isNotEmpty) {
+      for (final key in p.getKeys().toList()) {
+        if (_keep(key) && !values.containsKey(key)) await p.remove(key);
+      }
+    }
     for (final MapEntry(:key, :value) in values.entries) {
-      if (!_keep(key) || value is! Map) continue;
+      if (!(_keep(key) || alsoAllow.contains(key)) || value is! Map) continue;
       if (onlyMissing) {
         final now = p.get(key);
         final blank = now == null || (now is String && now.trim().isEmpty);
