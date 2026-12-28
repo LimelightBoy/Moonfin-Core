@@ -2989,7 +2989,7 @@ class _LiveTvGuideScreenState extends State<LiveTvGuideScreen>
       tell("This programme hasn't started yet.");
       return;
     }
-    final places = await PlusStartElsewhere.find(_lennyChannelName(program.channelId), program.name);
+    final places = await PlusStartElsewhere.ready(_lennyChannelName(program.channelId), program.name);
     if (!mounted) return;
     if (places.isEmpty) {
       tell("This programme isn't on catch-up anywhere.");

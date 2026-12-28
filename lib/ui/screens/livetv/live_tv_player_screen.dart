@@ -1169,8 +1169,9 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
     _lennyStartKey = key;
     _lennyStartPlaces = const [];
     if (p == null) return;
-    PlusStartElsewhere.find(_currentChannel.name, p.name).then((v) {
+    void got(List<PlusStreamingService> v) {
       if (!mounted || _lennyStartKey != key) return;
+      if (v.length < _lennyStartPlaces.length) return;
       setState(() => _lennyStartPlaces = v);
       // A programme that's already been on a while, and is on catch-up,
       // gets the card offering its start.
@@ -1180,7 +1181,10 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
         _lennyStartCardShown = key;
         _lennyShowStartCard();
       }
-    });
+    }
+    // Lenny: the services first; your websites, which take longer, after.
+    PlusStartElsewhere.quick(_currentChannel.name, p.name).then(got);
+    PlusStartElsewhere.find(_currentChannel.name, p.name).then(got);
   }
 
   // ---- Lenny: "Watch from the start" card, like Skip intro and Up next ----
@@ -1271,7 +1275,7 @@ class _LiveTvPlayerScreenState extends State<LiveTvPlayerScreen>
   Future<void> _lennyWatchFromStart() async {
     final program = _currentProgram;
     if (program == null) return;
-    final places = await PlusStartElsewhere.find(_currentChannel.name, program.name);
+    final places = await PlusStartElsewhere.ready(_currentChannel.name, program.name);
     if (!mounted) return;
     if (places.isEmpty) {
       ScaffoldMessenger.maybeOf(context)

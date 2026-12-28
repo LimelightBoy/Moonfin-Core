@@ -1,18 +1,37 @@
 import 'package:flutter/material.dart';
 
 import '../viewmodels/search_view_model.dart';
+import 'plus_site_search.dart';
 import 'plus_streaming.dart';
 
 /// Lenny: where a live programme can be watched from its start: the
 /// broadcaster's own player (BBC iPlayer, ITVX, Channel 4, My5 let you
 /// restart a live programme or watch it soon after), then your streaming
-/// services if they have it under the same title. Always opened on the
-/// website in Lenny's browser.
+/// services if they have it under the same title, then the websites you
+/// added if a search on them finds it. Always opened on the website in
+/// Lenny's browser.
 class PlusStartElsewhere {
   PlusStartElsewhere._();
 
   static final _kept = <String, (DateTime, Future<List<PlusStreamingService>>)>{};
   static final _known = <String, List<PlusStreamingService>>{};
+  static final _quick = <String, Future<List<PlusStreamingService>>>{};
+
+  /// The broadcaster and streaming services only, without waiting for the
+  /// websites (which [find] adds later).
+  static Future<List<PlusStreamingService>> quick(String channel, String title) {
+    find(channel, title);
+    return _quick['$channel|$title'] ?? find(channel, title);
+  }
+
+  /// For a button press: everything if it's ready within a few seconds,
+  /// else what's known so far.
+  static Future<List<PlusStreamingService>> ready(String channel, String title) {
+    final all = find(channel, title);
+    return all.timeout(const Duration(seconds: 3), onTimeout: () async {
+      return _known['$channel|$title'] ?? await quick(channel, title);
+    });
+  }
 
   /// What [find] has already worked out, without waiting; null if it
   /// hasn't yet (it starts looking).
@@ -39,7 +58,32 @@ class PlusStartElsewhere {
     _kept.removeWhere((_, v) => now.difference(v.$1) > const Duration(minutes: 30));
     final hit = _kept[key];
     if (hit != null) return hit.$2;
-    final f = _find(channel, title).then((v) => _known[key] = v);
+    final q = _find(channel, title).then((v) => _known[key] = v);
+    _quick[key] = q;
+    _quick.removeWhere((k, _) => !_kept.containsKey(k) && k != key);
+    final f = q.then((v) async {
+      // Lenny: then your websites, which take longer; what's found so far
+      // shows meanwhile.
+      if (title.trim().isEmpty) return v;
+      final sites = await PlusSiteSearch.find(title);
+      if (sites == null) {
+        // Skipped for newer searches: look again next time.
+        _kept.remove(key);
+        return v;
+      }
+      final all = [
+        ...v,
+        for (final (site, link) in sites)
+          if (!v.any((s) => s.name.toLowerCase() == site.name.toLowerCase()))
+            PlusStreamingService(
+              name: site.name,
+              tmdbProvider: 0,
+              packages: const [],
+              searchUrl: (_) => link,
+            ),
+      ];
+      return _known[key] = all;
+    });
     _kept[key] = (now, f);
     return f;
   }
