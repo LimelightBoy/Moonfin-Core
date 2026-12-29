@@ -58,7 +58,6 @@ import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../widgets/plus/plus_service_logo.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../plus/plus_collections_row.dart';
-import '../plus/plus_documentaries_screen.dart';
 import '../plus/plus_universes_screen.dart';
 import '../../../data/services/plus_collections.dart';
 import '../../../data/services/plus_websites.dart';
@@ -1247,7 +1246,6 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       onDisplay: _vm.isMusicBrowse ? null : () => _showSettingsDialog(context),
       onShuffle: _isSongsBrowse ? _shuffleSongsLibrary : null,
       onUniverses: _vm.lennyIsFilms ? () => unawaited(PlusUniversesScreen.open(context)) : null,
-      onDocumentaries: _vm.lennyIsFilms ? () => unawaited(PlusDocumentariesScreen.open(context)) : null,
       alphabetApplies: _alphabetApplies,
       alphabetOn: _prefs.get(UserPreferences.showAlphabeticalFilters),
       onToggleAlphabet: () => _prefs.set(
@@ -1378,7 +1376,6 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             onSettings: () => _showSettingsDialog(context),
             onShuffle: _isSongsBrowse ? () => _shuffleSongsLibrary() : null,
             onUniverses: _vm.lennyIsFilms ? () => unawaited(PlusUniversesScreen.open(context)) : null,
-            onDocumentaries: _vm.lennyIsFilms ? () => unawaited(PlusDocumentariesScreen.open(context)) : null,
             onLetterChanged: (l) => _jumpToLetter(l),
           ),
           Expanded(child: _buildGridArea(context)),

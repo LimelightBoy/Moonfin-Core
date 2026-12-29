@@ -41,6 +41,7 @@ import 'overlay_sheet.dart';
 import 'navigation_layout.dart';
 import 'settings/settings_panel.dart';
 import '../screens/downloads/downloads_panel.dart';
+import '../screens/plus/plus_documentaries_screen.dart';
 import '../screens/settings/settings_side_panel.dart';
 import '../screens/watch_party/watch_together_route.dart';
 import 'seerr_icons.dart';
@@ -1831,6 +1832,22 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                           iconColor: nextNavColor(),
                           alwaysExpanded: alwaysExpanded,
                         ),
+                ),
+              ],
+              // Lenny: Documentaries, next to the Films and TV shows libraries.
+              if (showLibraries && navLibraries.isNotEmpty) ...[
+                _gap(),
+                _orderButton(
+                  order: (order++).toDouble(),
+                  child: _navButton(
+                    key: const ValueKey('toolbar_documentaries'),
+                    atlasKey: 'lenny-documentaries',
+                    forceExpanded: alwaysExpanded,
+                    icon: Icons.movie_filter_outlined,
+                    label: 'Documentaries',
+                    baseColor: nextNavColor(),
+                    onPressed: () => unawaited(PlusDocumentariesScreen.open(context)),
+                  ),
                 ),
               ],
               _gap(),

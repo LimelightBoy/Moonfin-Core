@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/services/plus_documentaries.dart';
-import '../../../data/services/plus_saved.dart';
-import 'plus_saved_details_screen.dart';
 import 'plus_web_screen.dart';
 
 /// Lenny: free documentaries from Top Documentary Films and Tubi, by
@@ -52,25 +50,14 @@ class _PlusDocumentariesScreenState extends State<PlusDocumentariesScreen> {
     return [for (final n in names) (n, count[n]!, pic[n])];
   }
 
+  /// Both kinds open in Lenny's browser: Tubi's on the Tubi website (not
+  /// the app), Top Documentary Films' on the film's own page.
   void _open(PlusDoc d) {
-    if (d.source == 'tubi' && d.tmdbId != null) {
-      final url = 'tmdb:${d.isShow ? 'tv' : 'movie'}:${d.tmdbId}';
-      unawaited(
-        PlusSavedDetailsScreen.open(
-          context,
-          url,
-          preview: PlusSavedTitle(
-            url: url,
-            title: d.title,
-            kind: d.isShow ? PlusSavedKind.show : PlusSavedKind.film,
-            poster: d.poster,
-            year: d.year,
-          ),
-        ),
-      );
-    } else if (d.url != null) {
-      unawaited(PlusWebScreen.open(context, url: d.url!, title: d.title));
-    }
+    final url = d.source == 'tubi'
+        ? 'https://tubitv.com/search/${Uri.encodeComponent(d.title)}'
+        : d.url;
+    if (url == null) return;
+    unawaited(PlusWebScreen.open(context, url: url, title: d.title));
   }
 
   @override
