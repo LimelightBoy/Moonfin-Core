@@ -388,6 +388,8 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
             '${r['title'] ?? r['name'] ?? ''}',
             _img(r['poster_path'], 'w342'),
             show,
+            (r['id'] as num?)?.toInt(),
+            int.tryParse('${r['release_date'] ?? r['first_air_date'] ?? ''}'.split('-').first),
           ),
       ];
       if (show) {
@@ -1138,9 +1140,12 @@ class _PlusSavedDetailsScreenState extends State<PlusSavedDetailsScreen> {
     ),
   );
 
-  Widget _similarCard(_Similar s) => _Focusable(
+  Widget _similarCard(_Similar s) => s.tmdbId != null
+      // Lenny: OK opens the title's own details page, with Play, Trailer and
+      // Save to Lenny there.
+      ? _personTitleCard(s)
+      : _Focusable(
     radius: 14,
-    // OK offers to save it to Lenny too.
     onPressed: () => unawaited(
       plusAskToSave(
         context,
