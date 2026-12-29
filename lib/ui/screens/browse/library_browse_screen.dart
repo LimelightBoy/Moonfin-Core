@@ -58,6 +58,7 @@ import '../../widgets/plus/plus_save_dialogs.dart';
 import '../../widgets/plus/plus_service_logo.dart';
 import '../plus/plus_saved_details_screen.dart';
 import '../plus/plus_collections_row.dart';
+import '../plus/plus_documentaries_screen.dart';
 import '../plus/plus_universes_screen.dart';
 import '../../../data/services/plus_collections.dart';
 import '../../../data/services/plus_websites.dart';
@@ -1246,6 +1247,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       onDisplay: _vm.isMusicBrowse ? null : () => _showSettingsDialog(context),
       onShuffle: _isSongsBrowse ? _shuffleSongsLibrary : null,
       onUniverses: _vm.lennyIsFilms ? () => unawaited(PlusUniversesScreen.open(context)) : null,
+      onDocumentaries: _vm.lennyIsFilms ? () => unawaited(PlusDocumentariesScreen.open(context)) : null,
       alphabetApplies: _alphabetApplies,
       alphabetOn: _prefs.get(UserPreferences.showAlphabeticalFilters),
       onToggleAlphabet: () => _prefs.set(
@@ -1376,6 +1378,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             onSettings: () => _showSettingsDialog(context),
             onShuffle: _isSongsBrowse ? () => _shuffleSongsLibrary() : null,
             onUniverses: _vm.lennyIsFilms ? () => unawaited(PlusUniversesScreen.open(context)) : null,
+            onDocumentaries: _vm.lennyIsFilms ? () => unawaited(PlusDocumentariesScreen.open(context)) : null,
             onLetterChanged: (l) => _jumpToLetter(l),
           ),
           Expanded(child: _buildGridArea(context)),
@@ -2602,6 +2605,9 @@ class _LibraryHeader extends StatelessWidget {
 
   /// Lenny: opens Universes, on the Films tab.
   final VoidCallback? onUniverses;
+
+  /// Lenny: opens Documentaries, on the Films tab.
+  final VoidCallback? onDocumentaries;
   final ValueChanged<String> onLetterChanged;
   final FocusNode? homeFocusNode;
   final KeyEventResult Function(FocusNode, KeyEvent)? onTvSearchKey;
@@ -2632,6 +2638,7 @@ class _LibraryHeader extends StatelessWidget {
     required this.onSettings,
     this.onShuffle,
     this.onUniverses,
+    this.onDocumentaries,
     required this.onLetterChanged,
     this.searchController,
     this.searchFocusNode,
@@ -2723,6 +2730,18 @@ class _LibraryHeader extends StatelessWidget {
                   iconSize: 20 * desktopScale,
                   unfocusedIconAlpha: 128,
                   onTap: onUniverses!,
+                  onUpKey: _focusSearch,
+                ),
+              ],
+              if (onDocumentaries != null) ...[
+                SizedBox(width: 2 * desktopScale),
+                FocusableToolbarButton(
+                  icon: Icons.movie_filter_outlined,
+                  label: 'Documentaries',
+                  size: 30 * desktopScale,
+                  iconSize: 20 * desktopScale,
+                  unfocusedIconAlpha: 128,
+                  onTap: onDocumentaries!,
                   onUpKey: _focusSearch,
                 ),
               ],

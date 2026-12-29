@@ -57,6 +57,7 @@ class LibraryHeaderModel {
     this.onDisplay,
     this.onShuffle,
     this.onUniverses,
+    this.onDocumentaries,
     this.hud,
   });
 
@@ -95,6 +96,9 @@ class LibraryHeaderModel {
 
   /// Lenny: opens Universes, on the Films tab.
   final VoidCallback? onUniverses;
+
+  /// Lenny: opens Documentaries, on the Films tab.
+  final VoidCallback? onDocumentaries;
 
   /// Whether the current sort can jump by letter at all.
   final bool alphabetApplies;
@@ -230,6 +234,17 @@ class ModernLibraryHeader extends StatelessWidget {
                                 onTap: m.onUniverses!,
                               ),
                             ],
+                            if (m.onDocumentaries != null) ...[
+                              gap,
+                              FocusableToolbarButton(
+                                icon: Icons.movie_filter_outlined,
+                                label: 'Documentaries',
+                                tooltip: 'Documentaries',
+                                size: 44 * scale,
+                                iconSize: 22 * scale,
+                                onTap: m.onDocumentaries!,
+                              ),
+                            ],
                             if (m.onShuffle != null) ...[
                               gap,
                               FocusableToolbarButton(
@@ -313,6 +328,15 @@ class CompactLibraryHeader extends StatelessWidget {
                   size: 40,
                   iconSize: 22,
                   onTap: m.onUniverses!,
+                ),
+              if (showControls && m.onDocumentaries != null)
+                FocusableToolbarButton(
+                  icon: Icons.movie_filter_outlined,
+                  label: 'Documentaries',
+                  tooltip: 'Documentaries',
+                  size: 40,
+                  iconSize: 22,
+                  onTap: m.onDocumentaries!,
                 ),
               if (showControls && m.onShuffle != null)
                 FocusableToolbarButton(
@@ -505,6 +529,14 @@ class DockedLibraryPanel extends StatelessWidget {
                   onTap: m.onUniverses!,
                 ),
               ],
+              if (m.onDocumentaries != null) ...[
+                rowGap,
+                _PanelRow(
+                  icon: Icons.movie_filter_outlined,
+                  label: 'Documentaries',
+                  onTap: m.onDocumentaries!,
+                ),
+              ],
               if (m.onShuffle != null) ...[
                 rowGap,
                 _PanelRow(
@@ -597,6 +629,12 @@ class DockedLibraryBar extends StatelessWidget {
               icon: Icons.route_rounded,
               label: 'Universes',
               onTap: m.onUniverses!,
+            ),
+          if (m.onDocumentaries != null)
+            _BarButton(
+              icon: Icons.movie_filter_outlined,
+              label: 'Documentaries',
+              onTap: m.onDocumentaries!,
             ),
           if (m.onShuffle != null)
             _BarButton(
