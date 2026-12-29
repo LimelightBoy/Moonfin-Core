@@ -365,7 +365,7 @@ class PlusUniverses {
           year: DateTime.tryParse('${f['d']}')?.year,
           tmdbId: id,
           poster: f['p'] is String ? '${PlusTmdb.imageBase}w342${f['p']}' : null,
-          backdrop: f['b'] is String ? '${PlusTmdb.imageBase}w1280${f['b']}' : null,
+          backdrop: f['b'] is String ? '${PlusTmdb.imageBase}w780${f['b']}' : null,
         );
         if (mine != null) {
           film.plexId = '${mine['Id']}';
@@ -652,7 +652,7 @@ class PlusUniverses {
       if (first == null) return;
       f.tmdbId ??= (first['id'] as num?)?.toInt();
       if (first['poster_path'] is String) f.poster = '${PlusTmdb.imageBase}w342${first['poster_path']}';
-      if (first['backdrop_path'] is String) f.backdrop = '${PlusTmdb.imageBase}w1280${first['backdrop_path']}';
+      if (first['backdrop_path'] is String) f.backdrop = '${PlusTmdb.imageBase}w780${first['backdrop_path']}';
     } catch (_) {}
   }
 }

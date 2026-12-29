@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -242,7 +243,7 @@ class _UniverseCardState extends State<_UniverseCard> {
               fit: StackFit.expand,
               children: [
                 if (backdrop != null)
-                  Image.network(backdrop, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  _lennyImage(backdrop, width: 1280),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -441,7 +442,7 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
                   ? const SizedBox.expand(key: ValueKey('nopage'))
                   : SizedBox.expand(
                       key: ValueKey('page$page'),
-                      child: Image.network(page, fit: BoxFit.cover, filterQuality: FilterQuality.low, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                      child: _lennyImage(page, width: 1280),
                     ),
             ),
           ),
@@ -488,7 +489,7 @@ class _PlusUniverseScreenState extends State<PlusUniverseScreen> {
                             child: FractionallySizedBox(
                               widthFactor: 0.72,
                               heightFactor: 1,
-                              child: Image.network(backdrop, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                              child: _lennyImage(backdrop, width: 1280),
                             ),
                           ),
                   ),
@@ -1003,7 +1004,7 @@ class _Stop extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (poster != null) Image.network(poster, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            if (poster != null) _lennyImage(poster, width: 360),
             if (film.played || !film.owned)
               Center(
                 child: Container(
@@ -1218,3 +1219,15 @@ class _BigState extends State<_Big> {
     );
   }
 }
+
+/// Lenny: box art kept on the device after the first look, so it doesn't
+/// load again each visit, and decoded no larger than it's shown.
+Widget _lennyImage(String url, {required int width}) => CachedNetworkImage(
+  imageUrl: url,
+  fit: BoxFit.cover,
+  memCacheWidth: width,
+  fadeInDuration: const Duration(milliseconds: 120),
+  fadeOutDuration: Duration.zero,
+  placeholder: (_, _) => const SizedBox.shrink(),
+  errorWidget: (_, _, _) => const SizedBox.shrink(),
+);
