@@ -36,6 +36,43 @@ class _PlusDocumentariesScreenState extends State<PlusDocumentariesScreen> {
     }
   }
 
+  /// Lenny: a stock photo for each category (free Unsplash photos), like
+  /// the Genres tiles.
+  static const _stock = {
+    '9/11': '1496588152823-86ff7695e68f',
+    'Art and Artists': '1541961017774-22349e4a1262',
+    'Biography': '1579618218290-24a26f63a738',
+    'Conspiracy': '1618482914248-29272d021005',
+    'Crime': '1532077795300-c4b487f601f6',
+    'Cryptocurrency': '1518546305927-5a555bb7020d',
+    'Drugs': '1631549916768-4119b2e5f926',
+    'Economics': '1611974789855-9c2a0a7236a3',
+    'Environment': '1615092296061-e2ccfeb2f3d6',
+    'Health': '1655313719493-16ebe4906441',
+    'History': '1513733582371-0adb4dac50f6',
+    'Media': '1504711434969-e33886168f5c',
+    'Military and War': '1575419268007-a9a5e6b1ce0b',
+    'Mystery': '1448375240586-882707db888b',
+    'Nature': '1474511320723-9a56873867b5',
+    'Performing Arts': '1459749411175-04bf5292ceea',
+    'Philosophy': '1524995997946-a1c2e315a42f',
+    'Politics': '1486299267070-83823f5448dd',
+    'Psychology': '1617791160536-598cf32026fb',
+    'Religion': '1780384131608-1f9ae1991ffd',
+    'Science': '1614935151651-0bea6508db6b',
+    'Sexuality': '1506014299253-3725319c0f69',
+    'Society': '1517732306149-e8f829eb588a',
+    'Sports': '1522778119026-d647f0596c20',
+    'Technology': '1562408590-e32931084e23',
+  };
+
+  static String? _stockUrl(String category) {
+    final id = _stock[category];
+    return id == null
+        ? null
+        : 'https://images.unsplash.com/photo-$id?w=640&h=360&fit=crop&q=70&auto=format';
+  }
+
   /// Categories, biggest first, each with how many and a picture.
   List<(String, int, String?)> get _categories {
     final count = <String, int>{};
@@ -47,7 +84,7 @@ class _PlusDocumentariesScreenState extends State<PlusDocumentariesScreen> {
       }
     }
     final names = count.keys.toList()..sort();
-    return [for (final n in names) (n, count[n]!, pic[n])];
+    return [for (final n in names) (n, count[n]!, _stockUrl(n) ?? pic[n])];
   }
 
   /// Both kinds open in Lenny's browser: Tubi's on the Tubi website (not
