@@ -171,6 +171,18 @@ class PlusUniverses {
       out.addAll(await _automatic(p, library, usedTitles));
     }
     await _applyManual(p, out, library);
+    // Lenny: only franchises of more than 4 films or shows count as a
+    // universe. One you made yourself always stays.
+    final made = ((await _manual(p))['made'] as Map? ?? const {}).keys.toSet();
+    out.removeWhere((u) {
+      if (made.contains(u.id)) return false;
+      var most = 0;
+      for (final list in u.orders.values) {
+        final n = {for (final f in list) f.tmdbId ?? f.plexId ?? f.title}.length;
+        if (n > most) most = n;
+      }
+      return most <= 4;
+    });
     out.sort((a, b) {
       final started = (b.watched > 0 ? 1 : 0) - (a.watched > 0 ? 1 : 0);
       if (started != 0) return started;
@@ -432,8 +444,8 @@ class PlusUniverses {
         all.add(f);
       }
       all.sort((a, b) => (a.year ?? 0).compareTo(b.year ?? 0));
-      // Lenny: a film and its sequel are enough (Frozen and Frozen II).
-      if (all.length < 2 || !all.any((f) => f.owned)) return;
+      // Lenny: more than 4 films make a universe.
+      if (all.length <= 4 || !all.any((f) => f.owned)) return;
       out.add(PlusUniverse(
         id: 'tmdb-${main.id}',
         name: list.length > 1 ? _display(main.name) : main.name,
