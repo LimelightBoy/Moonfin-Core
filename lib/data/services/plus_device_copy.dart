@@ -20,8 +20,8 @@ class PlusDeviceCopy {
   PlusDeviceCopy._();
 
   static const _declinedKey = 'lenny_copy_declined';
-  static const _hello = '/lenny-copy/hello';
-  static const _get = '/lenny-copy/get';
+  static const _helloPath = '/lenny-copy/hello';
+  static const _getPath = '/lenny-copy/get';
 
   static String? _name;
 
@@ -48,10 +48,10 @@ class PlusDeviceCopy {
   /// other address.
   static Future<bool> serve(HttpRequest request) async {
     final path = request.uri.path;
-    if (path != _hello && path != _get) return false;
+    if (path != _helloPath && path != _getPath) return false;
     final response = request.response;
     response.headers.contentType = ContentType.json;
-    if (path == _hello) {
+    if (path == _helloPath) {
       final ready = !(await PlusBackup.looksWiped());
       response.write(jsonEncode({
         'app': 'Lenny',
@@ -165,7 +165,7 @@ class PlusDeviceCopy {
   static Future<String?> _hello(HttpClient client, String host) async {
     try {
       final req = await client
-          .getUrl(Uri.parse('http://$host:${PlusPhoneKeyboard.port}$_hello'))
+          .getUrl(Uri.parse('http://$host:${PlusPhoneKeyboard.port}$_helloPath'))
           .timeout(const Duration(milliseconds: 800));
       final res = await req.close().timeout(const Duration(seconds: 2));
       if (res.statusCode != 200) return null;
@@ -185,7 +185,7 @@ class PlusDeviceCopy {
     try {
       final me = Uri.encodeQueryComponent(await deviceName());
       final req = await client
-          .getUrl(Uri.parse('http://$ip:${PlusPhoneKeyboard.port}$_get?from=$me'))
+          .getUrl(Uri.parse('http://$ip:${PlusPhoneKeyboard.port}$_getPath?from=$me'))
           .timeout(const Duration(seconds: 5));
       final res = await req.close().timeout(const Duration(seconds: 75));
       if (res.statusCode == HttpStatus.forbidden) {
